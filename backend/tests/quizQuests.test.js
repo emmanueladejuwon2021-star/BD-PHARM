@@ -38,8 +38,10 @@ beforeEach(async () => {
 let counter = 0;
 async function createUser({ level = '300L', role = 'student', verified = true } = {}) {
   counter += 1;
+  const names = ['Ada', 'Bola', 'Chidi', 'Dapo', 'Efe', 'Femi', 'Gina', 'Hadi', 'Ife', 'Jide', 'Kemi', 'Lola', 'Musa', 'Ngozi', 'Olu', 'Pemi'];
+  const last = names[(counter - 1) % names.length];
   const res = await request(app).post('/api/auth/register').send({
-    fullName: `User ${counter}`,
+    fullName: `Quiz ${last}`,
     email: `qq${counter}${Date.now()}@live.unilag.edu.ng`,
     matricNumber: `19081${1000 + counter}`,
     level,

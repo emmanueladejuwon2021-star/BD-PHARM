@@ -299,8 +299,8 @@ exports.updateTicket = async (req, res, next) => {
       return bad(res, 'No valid ticket updates provided.');
     }
 
-    const updated = await SupportTicket.findByIdAndUpdate(id, { $set: updates }, { new: true })
-      .populate('user', 'fullName email matricNumber level verificationStatus');
+    const updated = await SupportTicket.findByIdAndUpdate(id, { $set: updates }, { new: true });
+    if (updated) await updated.populate('user', 'fullName email matricNumber level verificationStatus');
 
     if (notifyMessage && ticket.user) {
       await sendNotification({
@@ -393,8 +393,8 @@ exports.updateFeedback = async (req, res, next) => {
       return bad(res, 'No valid feedback updates provided.');
     }
 
-    const feedback = await Feedback.findByIdAndUpdate(id, { $set: updates }, { new: true })
-      .populate('user', 'fullName email matricNumber level');
+    const feedback = await Feedback.findByIdAndUpdate(id, { $set: updates }, { new: true });
+    if (feedback) await feedback.populate('user', 'fullName email matricNumber level');
     if (!feedback) return bad(res, 'Feedback item not found.', 404);
 
     return res.status(200).json({ success: true, feedback });

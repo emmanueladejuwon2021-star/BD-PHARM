@@ -49,7 +49,7 @@ describe('EPIC-003: Student Verification System API', () => {
       ...TEST_PROOF_FIELDS
     });
 
-    await VerificationRequest.deleteMany({ user: studentRes.body.user._id });
+    await VerificationRequest.deleteMany({});
     await User.findByIdAndUpdate(studentRes.body.user._id, { verificationStatus: 'unverified' });
     await User.findByIdAndUpdate(adminRes.body.user._id, { role: USER_ROLES.ADMIN, verificationStatus: 'verified' });
 

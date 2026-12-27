@@ -27,18 +27,21 @@ beforeEach(async () => {
 });
 
 describe('EPIC-010: Following and Social Connections API', () => {
+  let seq = 0;
   async function createStudent(overrides = {}) {
-    const matricNum = overrides.matricNumber || '190805' + Math.floor(100 + Math.random() * 900);
-    const emailAddr = overrides.email || `student${Math.floor(100 + Math.random() * 900)}@live.unilag.edu.ng`;
+    seq += 1;
+    const matricNum = overrides.matricNumber || String(190806000 + seq);
+    const emailAddr = overrides.email || `follow_student_${seq}_${Date.now()}@live.unilag.edu.ng`;
+    const safeName = overrides.fullName ? String(overrides.fullName).replace(/\d+/g, 'Peer').trim() : 'Oluwaseyi Martins';
 
     const defaultData = {
-      fullName: 'Oluwaseyi Martins',
       email: emailAddr,
       matricNumber: matricNum,
       level: '300L',
       password: 'StrongPassword123!',
       ...TEST_PROOF_FIELDS,
-      ...overrides
+      ...overrides,
+      fullName: safeName
     };
 
     const res = await request(app).post('/api/auth/register').send(defaultData);

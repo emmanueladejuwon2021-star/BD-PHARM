@@ -24,8 +24,59 @@ describe('EPIC-013 to EPIC-017 Core Operations & Governance API Suite', () => {
   let testMaterial;
 
   beforeAll(async () => {
-  await connectDatabase(':memory:');
-}, 120000);
+    await connectDatabase(':memory:');
+    adminUser = await User.create({
+      fullName: 'Core Admin',
+      email: `core.admin.${Date.now()}@live.unilag.edu.ng`,
+      matricNumber: '190809001',
+      level: '500L',
+      department: 'CPH',
+      password: 'StrongPassword123!',
+      role: 'admin',
+      verificationStatus: 'verified'
+    });
+    studentUser = await User.create({
+      fullName: 'Core Student',
+      email: `core.student.${Date.now()}@live.unilag.edu.ng`,
+      matricNumber: '190809002',
+      level: '300L',
+      department: 'PCG',
+      password: 'StrongPassword123!',
+      role: 'student',
+      verificationStatus: 'verified'
+    });
+    unverifiedUser = await User.create({
+      fullName: 'Core Unverified',
+      email: `core.unverified.${Date.now()}@live.unilag.edu.ng`,
+      matricNumber: '190809003',
+      level: '200L',
+      password: 'StrongPassword123!',
+      role: 'student',
+      verificationStatus: 'unverified'
+    });
+    adminToken = generateToken(adminUser);
+    studentToken = generateToken(studentUser);
+    unverifiedToken = generateToken(unverifiedUser);
+    testPost = await Post.create({
+      author: studentUser._id,
+      title: 'Pharmacognosy Study Notes',
+      content: 'Sharing Pharmacognosy notes for 300L revision.',
+      category: 'Academic Discussion',
+      level: '300L',
+      department: 'PCG'
+    });
+    testMaterial = await Material.create({
+      uploader: studentUser._id,
+      title: 'Pharmacognosy Past Questions',
+      courseCode: 'PCG 301',
+      department: 'PCG',
+      level: '300L',
+      semester: 'First Semester',
+      materialType: 'Past Questions',
+      fileUrl: 'https://example.com/pcg301.pdf',
+      fileName: 'pcg301.pdf'
+    });
+  }, 120000);
 
   afterAll(async () => {
     try {

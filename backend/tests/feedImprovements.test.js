@@ -38,18 +38,26 @@ beforeEach(async () => {
 });
 
 describe('Feed Improvements & Edge Cases', () => {
+  let seq = 0;
   async function createStudent(overrides = {}) {
-    const rand = Math.floor(100 + Math.random() * 899);
-    const matricNumber = overrides.matricNumber || `190805${rand}`;
-    const email = overrides.email || `student${rand}_${Date.now()}@live.unilag.edu.ng`;
+    seq += 1;
+    const matricNumber = overrides.matricNumber || String(190807000 + seq);
+    const email = overrides.email || `feed_student_${seq}_${Date.now()}@live.unilag.edu.ng`;
+    const { fullName: rawName, ...restOverrides } = overrides;
+    const names = ['Ada', 'Bola', 'Chidi', 'Dapo', 'Efe', 'Femi', 'Gina', 'Hadi'];
+    const fallbackLast = names[(seq - 1) % names.length];
+    const cleanRaw = rawName ? String(rawName).replace(/[^a-zA-Z\s'-]/g, '').trim() : '';
+    const fullName = cleanRaw && cleanRaw.split(/\s+/).length >= 2 && cleanRaw.split(/\s+/).every((p) => p.length >= 2)
+      ? cleanRaw
+      : `Adaeze ${fallbackLast}`;
     const res = await request(app).post('/api/auth/register').send({
-      fullName: 'Adaeze Okonkwo',
+      fullName,
       email,
       matricNumber,
       level: '300L',
       password: 'StrongPassword123!',
       ...TEST_PROOF_FIELDS,
-      ...overrides
+      ...restOverrides
     });
     const token = res.body.token;
     const userId = res.body.user._id || res.body.user.id;
