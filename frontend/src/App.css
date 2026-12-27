@@ -3927,7 +3927,7 @@ html.dark .x-profile-banner {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #34c759;
+  background: #16a34a;
   border: 2.5px solid var(--surface);
 }
 
@@ -4969,13 +4969,13 @@ html.dark .dm-shell.has-active .dm-thread-pane {
 }
 
 .dm-bubble.mine {
-  background: linear-gradient(180deg, #059669 0%, var(--primary) 100%);
+  background: linear-gradient(180deg, #047857 0%, #035c42 100%);
   color: #ffffff;
   border-radius: 18px 18px 4px 18px;
 }
 
 html.dark .dm-bubble.mine {
-  background: linear-gradient(180deg, #2fb858 0%, #249e47 100%);
+  background: linear-gradient(180deg, #0f8a5f 0%, #0b6e4b 100%);
   color: #ffffff;
 }
 

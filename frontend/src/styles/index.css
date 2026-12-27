@@ -1,9 +1,9 @@
 :root {
   color-scheme: light;
-  --primary: #047857; /* Deep Pharmacy Emerald */
-  --primary-hover: #065f46;
-  --primary-light: rgba(4, 120, 87, 0.10);
-  --primary-border: rgba(4, 120, 87, 0.28);
+  --primary: #036647; /* Rich Deep Pharmacy Emerald */
+  --primary-hover: #024e37;
+  --primary-light: rgba(3, 102, 71, 0.10);
+  --primary-border: rgba(3, 102, 71, 0.28);
   --secondary: #007aff; /* iOS System Blue */
   --accent: #d97706; /* Academic Amber/Gold */
   --background: #f2f2f7; /* iOS System Grouped Background */
@@ -20,11 +20,11 @@
   --text-main: #000000;
   --text-secondary: #3c3c43;
   --text-muted: rgba(60, 60, 67, 0.62);
-  --success: #34c759; /* iOS System Green */
+  --success: #16a34a;
   --danger: #ff3b30; /* iOS System Red */
-  --success-bg: rgba(52, 199, 89, 0.12);
-  --success-border: rgba(52, 199, 89, 0.28);
-  --success-text: #065f46;
+  --success-bg: rgba(3, 102, 71, 0.10);
+  --success-border: rgba(3, 102, 71, 0.28);
+  --success-text: #024e37;
   --info-bg: rgba(0, 122, 255, 0.10);
   --info-border: rgba(0, 122, 255, 0.24);
   --info-text: #0055b3;
@@ -80,10 +80,10 @@
 
 html.dark {
   color-scheme: dark;
-  --primary: #30d158; /* iOS System Green (Emerald-leaning vibrancy on OLED) */
-  --primary-hover: #28b84c;
-  --primary-light: rgba(48, 209, 88, 0.14);
-  --primary-border: rgba(48, 209, 88, 0.34);
+  --primary: #0f8a5f; /* Deeper Rich Emerald on OLED (less bright/lemony) */
+  --primary-hover: #0b6e4b;
+  --primary-light: rgba(15, 138, 95, 0.18);
+  --primary-border: rgba(15, 138, 95, 0.42);
   --secondary: #0a84ff; /* iOS Dark System Blue */
   --accent: #ffd60a;
   --background: #000000; /* True OLED Black */
@@ -100,10 +100,10 @@ html.dark {
   --text-main: #ffffff;
   --text-secondary: rgba(235, 235, 245, 0.82);
   --text-muted: rgba(235, 235, 245, 0.56);
-  --success: #30d158;
+  --success: #15803d;
   --danger: #ff453a;
-  --success-bg: rgba(48, 209, 88, 0.14);
-  --success-border: rgba(48, 209, 88, 0.32);
+  --success-bg: rgba(15, 138, 95, 0.16);
+  --success-border: rgba(15, 138, 95, 0.38);
   --success-text: #6ee7b7;
   --info-bg: rgba(10, 132, 255, 0.14);
   --info-border: rgba(10, 132, 255, 0.32);
