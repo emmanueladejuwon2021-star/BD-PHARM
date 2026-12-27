@@ -206,50 +206,34 @@ export default function GamificationSection({ token, user, onSelectStudent = nul
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setPeriod('weekly')}
-              data-testid="lb-tab-weekly"
-              style={{
-                padding: '5px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-                background: period === 'weekly' ? 'var(--primary, #2563eb)' : 'transparent',
-                color: period === 'weekly' ? '#fff' : 'inherit',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              Weekly
-            </button>
-            <button
-              onClick={() => setPeriod('all-time')}
-              data-testid="lb-tab-all-time"
-              style={{
-                padding: '5px 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-                background: period === 'all-time' ? 'var(--primary, #2563eb)' : 'transparent',
-                color: period === 'all-time' ? '#fff' : 'inherit',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              All-Time
-            </button>
+            <div className="segmented-tabs" role="tablist" aria-label="Leaderboard period">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={period === 'weekly'}
+                onClick={() => setPeriod('weekly')}
+                className={`segmented-tab-btn ${period === 'weekly' ? 'active' : ''}`}
+                data-testid="lb-tab-weekly"
+              >
+                Weekly
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={period === 'all-time'}
+                onClick={() => setPeriod('all-time')}
+                className={`segmented-tab-btn ${period === 'all-time' ? 'active' : ''}`}
+                data-testid="lb-tab-all-time"
+              >
+                All-Time
+              </button>
+            </div>
             <select
               value={level}
               onChange={(e) => setLevel(e.target.value)}
               data-testid="lb-level-select"
-              style={{
-                padding: '5px 8px',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-                background: 'var(--surface, transparent)',
-                color: 'inherit',
-                fontSize: '12px'
-              }}
+              className="ui-select"
+              style={{ width: 'auto' }}
             >
               {LEVELS.map((lvl) => (
                 <option key={lvl || 'all'} value={lvl}>

@@ -47,12 +47,20 @@ async function requireAuth(req, res, next) {
       }
     }
 
-    req.user = user;
-    // Throttled presence heartbeat (max once per 60s per user)
+    // Throttled presence heartbeat (max once per 60s per user).
+    // Awaited BEFORE next() so the full-row INSERT OR REPLACE can never race
+    // with a controller's user.save() and silently wipe profile/verification updates.
     const lastMs = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
     if (Date.now() - lastMs > 60 * 1000) {
-      User.findByIdAndUpdate(user._id, { $set: { lastActiveAt: new Date() } }).catch(() => {});
+      const nowIso = new Date();
+      try {
+        await User.findByIdAndUpdate(user._id, { $set: { lastActiveAt: nowIso } });
+        user.lastActiveAt = nowIso;
+      } catch (_) {
+        // Non-fatal heartbeat failure
+      }
     }
+    req.user = user;
     next();
   } catch (error) {
     next(error);

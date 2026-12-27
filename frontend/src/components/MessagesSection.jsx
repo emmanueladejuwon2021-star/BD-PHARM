@@ -21,6 +21,7 @@ import {
   Flag
 } from 'lucide-react';
 import ReportModal from './ReportModal';
+import MoreMenu from './ui/MoreMenu';
 import {
   fetchConversations,
   startConversation,
@@ -494,37 +495,34 @@ export default function MessagesSection({
                 </button>
               </div>
               <div className="dm-thread-tools">
-                <button
-                  type="button"
-                  className="btn-icon-close"
-                  onClick={() => {
-                    setShowThreadSearch((v) => !v);
-                    setThreadSearch('');
-                  }}
-                  title="Search in conversation"
-                  aria-label="Search in conversation"
-                >
-                  <Search size={17} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-icon-close"
-                  onClick={() => setShowWallpaperPicker((v) => !v)}
-                  title="Change chat wallpaper"
-                  aria-label="Change chat wallpaper"
-                >
-                  <Palette size={17} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-icon-close"
-                  onClick={handleDeleteChat}
-                  title="Delete conversation"
-                  aria-label="Delete conversation"
-                  style={{ color: 'var(--danger, #ef4444)' }}
-                >
-                  <Trash2 size={17} />
-                </button>
+                <MoreMenu
+                  label="Conversation options"
+                  testId="dm-thread-more-btn"
+                  items={[
+                    {
+                      key: 'search',
+                      label: showThreadSearch ? 'Hide search' : 'Search in chat',
+                      icon: Search,
+                      onClick: () => {
+                        setShowThreadSearch((v) => !v);
+                        setThreadSearch('');
+                      }
+                    },
+                    {
+                      key: 'wallpaper',
+                      label: showWallpaperPicker ? 'Hide wallpaper picker' : 'Change wallpaper',
+                      icon: Palette,
+                      onClick: () => setShowWallpaperPicker((v) => !v)
+                    },
+                    {
+                      key: 'delete',
+                      label: 'Delete conversation',
+                      icon: Trash2,
+                      danger: true,
+                      onClick: handleDeleteChat
+                    }
+                  ]}
+                />
               </div>
             </header>
 

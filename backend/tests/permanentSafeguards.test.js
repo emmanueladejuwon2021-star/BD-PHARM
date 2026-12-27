@@ -185,4 +185,49 @@ describe('Permanent Safeguards: Views, Vercel Runtime, and Sign-up Errors', () =
       expect(res.body.success).toBe(false);
     });
   });
+
+  describe('Activity Notifications Modal & Profile persistence safeguards', () => {
+    it('GET /api/notifications returns 200 with unread default and marks read cleanly', async () => {
+      const User = require('../src/models/User');
+      const Notification = require('../src/models/Notification');
+      const { generateToken } = require('../src/utils/token');
+
+      const u = await User.create({
+        fullName: 'Notif Test User',
+        email: 'notif_safe@live.unilag.edu.ng',
+        matricNumber: '190809888',
+        level: '300L',
+        password: 'Password123!',
+        verificationStatus: 'verified'
+      });
+      const token = generateToken(u);
+
+      const n = await Notification.create({
+        recipient: u._id,
+        sender: u._id,
+        type: 'like',
+        message: 'Liked your post'
+      });
+
+      const listRes = await request(app)
+        .get('/api/notifications?page=1&limit=20')
+        .set('Authorization', `Bearer ${token}`);
+      expect(listRes.statusCode).toBe(200);
+      expect(listRes.body.success).toBe(true);
+      expect(listRes.body.unreadCount).toBeGreaterThanOrEqual(1);
+      expect(listRes.body.notifications[0].isRead).toBe(false);
+
+      const unreadRes = await request(app)
+        .get('/api/notifications?page=1&limit=20&unreadOnly=true')
+        .set('Authorization', `Bearer ${token}`);
+      expect(unreadRes.statusCode).toBe(200);
+      expect(unreadRes.body.notifications.length).toBeGreaterThanOrEqual(1);
+
+      const readRes = await request(app)
+        .patch(`/api/notifications/${n._id}/read`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(readRes.statusCode).toBe(200);
+      expect(readRes.body.notification.isRead).toBe(true);
+    });
+  });
 });
