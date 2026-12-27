@@ -1631,7 +1631,7 @@ export default function FeedSection({
                 boxShadow: '0 4px 14px rgba(4, 120, 87, 0.28)'
               }}
             >
-              ↑ New posts available — Tap to refresh
+              ↑ New posts available - Tap to refresh
             </button>
           )}
           {(activeView === 'bookmarks' ? posts.slice(0, bookmarksVisibleCount) : posts).map((post) => (

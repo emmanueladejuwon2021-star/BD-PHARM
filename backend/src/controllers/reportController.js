@@ -135,7 +135,7 @@ async function getReports(req, res, next) {
             targetPreview = !c || c.isDeleted ? '[Deleted comment]' : String(c.content || '').slice(0, 160);
           } else if (r.contentType === 'material') {
             const m = await Material.findById(r.contentId);
-            targetPreview = !m || m.isDeleted ? '[Deleted material]' : `${m.courseCode || ''} — ${m.title || ''}`.trim();
+            targetPreview = !m || m.isDeleted ? '[Deleted material]' : `${m.courseCode || ''} - ${m.title || ''}`.trim();
           } else if (r.contentType === 'user') {
             const u = await User.findById(r.contentId);
             targetPreview = !u ? '[Deleted user]' : `${u.fullName} (${u.level || ''} • ${u.matricNumber || ''})`;

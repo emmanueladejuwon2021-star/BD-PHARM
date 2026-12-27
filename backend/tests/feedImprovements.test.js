@@ -186,7 +186,7 @@ describe('Feed Improvements & Edge Cases', () => {
       .set('Authorization', `Bearer ${carol.token}`)
       .send({ content: 'Me too!', parentCommentId: bobCommentId });
 
-    // Alice replies to her own post's comment by Bob — no self notification
+    // Alice replies to her own post's comment by Bob - no self notification
     await request(app)
       .post(`/api/posts/${postId}/comments`)
       .set('Authorization', `Bearer ${alice.token}`)

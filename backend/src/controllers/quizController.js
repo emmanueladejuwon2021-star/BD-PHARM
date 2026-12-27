@@ -12,7 +12,7 @@ const {
   safeAward
 } = require('../services/quizEngine');
 
-const isObjectId = (id) => /^[a-f\d]{24}$/i.test(String(id));
+const isObjectId = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(id.trim());
 
 function levelFilter(user) {
   return { $in: ['All Levels', user.level] };
@@ -97,6 +97,11 @@ async function attemptQuiz(req, res, next) {
     const result = scoreAnswers(quiz.questions, req.body && req.body.answers);
     if (result.error) return res.status(400).json({ success: false, message: result.error });
 
+    const existingAttempt = await QuizAttempt.findOne({ user: req.user._id, dateKey: today });
+    if (existingAttempt) {
+      return res.status(409).json({ success: false, message: "You've already taken today's Daily Dose." });
+    }
+
     let attempt;
     try {
       attempt = await QuizAttempt.create({
@@ -108,7 +113,8 @@ async function attemptQuiz(req, res, next) {
         total: result.total
       });
     } catch (err) {
-      if (err.code === 11000) {
+      const msg = String(err.message || '');
+      if (err.code === 11000 || msg.includes('UNIQUE constraint') || msg.includes('SQLITE_CONSTRAINT')) {
         return res.status(409).json({ success: false, message: "You've already taken today's Daily Dose." });
       }
       throw err;

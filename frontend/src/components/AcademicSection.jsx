@@ -232,7 +232,7 @@ export default function AcademicSection({ user, token }) {
             Courses & Academic Sessions
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
-            Levels 100L–600L. Every student takes all compulsory courses across all course areas — only electives are optional.
+            Levels 100L–600L. Every student takes all compulsory courses across all course areas - only electives are optional.
           </p>
         </div>
 

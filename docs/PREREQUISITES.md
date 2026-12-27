@@ -4,7 +4,7 @@ This repository currently contains **foundation documents only**. No application
 
 ## What Exists Now
 
-- Complete Product Development Blueprint (`BLUEPRINT.md`) — full text preserved.
+- Complete Product Development Blueprint (`BLUEPRINT.md`) - full text preserved.
 - Agent instructions (`AGENTS.md` and `.agents/RULES.md`).
 - README with product overview and master feature checklist (all Not Started).
 - PRD guidance and this prerequisites file.
@@ -12,7 +12,7 @@ This repository currently contains **foundation documents only**. No application
 ## What Coding Agents Must Do First
 
 1. Read all foundation documents listed above.
-2. Begin with **EPIC-001 — Project Foundation and Architecture**.
+2. Begin with **EPIC-001 - Project Foundation and Architecture**.
 3. Establish the MERN structure, environment configuration, linting, testing, and documentation patterns.
 4. Do not skip ahead to product features until the foundation is solid and documented.
 

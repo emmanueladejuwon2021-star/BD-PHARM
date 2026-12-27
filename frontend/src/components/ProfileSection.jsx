@@ -432,7 +432,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
 
                 {profile?.department ? (
                   <div className="profile-dept-line">
-                    {profile.department}{deptName ? ` — ${deptName}` : ''}
+                    {profile.department}{deptName ? ` - ${deptName}` : ''}
                   </div>
                 ) : null}
 

@@ -232,12 +232,12 @@ describe('EPIC-010: Following and Social Connections API', () => {
   describe('GET /api/profile/:id/follow-status', () => {
     it('returns isFollowing true when actively following and false otherwise', async () => {
       const studentA = await createStudent({
-        fullName: 'Student A',
+        fullName: 'Adebola Taiwo',
         email: 'studenta@live.unilag.edu.ng',
         matricNumber: '190805777'
       });
       const studentB = await createStudent({
-        fullName: 'Student B',
+        fullName: 'Chidi Okonkwo',
         email: 'studentb@live.unilag.edu.ng',
         matricNumber: '190805888'
       });

@@ -71,6 +71,7 @@ describe('EPIC-003: Student Verification System API', () => {
         .send({
           documentType: 'Faculty ID Card',
           documentUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           fileName: 'faculty_id_card.png',
           fileSize: 1024
         });
@@ -97,7 +98,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'International Passport',
-          documentUrl: 'https://example.com/passport.jpg'
+          documentUrl: 'https://example.com/passport.jpg',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       expect(res.statusCode).toBe(400);
@@ -117,7 +119,7 @@ describe('EPIC-003: Student Verification System API', () => {
         });
 
       expect(res.statusCode).toBe(400);
-      expect(res.body.message).toContain('attachment is required');
+      expect(res.body.message).toMatch(/(attachment is required|photo or PDF is required)/i);
     });
 
     it('prevents duplicate active pending submissions', async () => {
@@ -129,7 +131,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Faculty ID Card',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/doc1.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/doc1.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       // Duplicate submission attempt
@@ -138,7 +141,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Course Registration Form (Duly Signed)',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/doc2.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/doc2.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       expect(resDup.statusCode).toBe(409);
@@ -155,7 +159,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Faculty ID Card',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/doc1.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/doc1.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       expect(res.statusCode).toBe(400);
@@ -184,7 +189,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Course Registration Form (Duly Signed)',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/form.pdf'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/form.pdf',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       const res = await request(app)
@@ -206,7 +212,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Docket / Exam Slip',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/docket.pdf'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/docket.pdf',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       const res = await request(app)
@@ -240,7 +247,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Faculty ID Card',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
       const requestId = subRes.body.verificationRequest._id;
 
@@ -270,7 +278,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Faculty ID Card',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
       const requestId = subRes.body.verificationRequest._id;
 
@@ -297,7 +306,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Course Registration Form (Duly Signed)',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/signed_form.pdf'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/signed_form.pdf',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
 
       expect(resReSubmit.statusCode).toBe(201);
@@ -312,7 +322,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Faculty ID Card',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
       const requestId = subRes.body.verificationRequest._id;
 
@@ -335,7 +346,8 @@ describe('EPIC-003: Student Verification System API', () => {
         .set('Authorization', `Bearer ${studentToken}`)
         .send({
           documentType: 'Faculty ID Card',
-          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png'
+          documentUrl: 'https://storage.pharmalink.unilag.edu.ng/card.png',
+          studentPhotoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
         });
       const requestId = subRes.body.verificationRequest._id;
 

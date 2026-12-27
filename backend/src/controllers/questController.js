@@ -3,7 +3,7 @@ const QuestAttempt = require('../models/QuestAttempt');
 const { ELIGIBLE_LEVELS } = require('@pharmalink/shared');
 const { validateQuestions, publicQuestions, scoreAnswers, safeAward } = require('../services/quizEngine');
 
-const isObjectId = (id) => /^[a-f\d]{24}$/i.test(String(id));
+const isObjectId = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(id.trim());
 const LEVELS = [...ELIGIBLE_LEVELS, 'All Levels'];
 
 function summary(q, attempt, withQuestions) {
@@ -66,15 +66,23 @@ async function attemptQuest(req, res, next) {
   try {
     if (!isObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid quest id.' });
     const quest = await Quest.findById(req.params.id);
-    const now = new Date();
-    if (!quest || quest.status !== 'published' || !quest.targetLevels.some((l) => l === 'All Levels' || l === req.user.level)) {
+    const now = Date.now();
+    const targetLevels = Array.isArray(quest?.targetLevels) ? quest.targetLevels : ['All Levels'];
+    if (!quest || quest.status !== 'published' || !targetLevels.some((l) => l === 'All Levels' || l === req.user.level)) {
       return res.status(404).json({ success: false, message: 'Quest not found.' });
     }
-    if (now < quest.startsAt || now > quest.endsAt) {
+    const startsMs = quest.startsAt ? new Date(quest.startsAt).getTime() : 0;
+    const endsMs = quest.endsAt ? new Date(quest.endsAt).getTime() : Infinity;
+    if (now < startsMs || now > endsMs) {
       return res.status(400).json({ success: false, message: 'This quest is not currently open.' });
     }
     const result = scoreAnswers(quest.questions, req.body && req.body.answers);
     if (result.error) return res.status(400).json({ success: false, message: result.error });
+
+    const existingAttempt = await QuestAttempt.findOne({ user: req.user._id, quest: quest._id });
+    if (existingAttempt) {
+      return res.status(409).json({ success: false, message: "You've already attempted this quest." });
+    }
 
     const passed = (result.score / result.total) * 100 >= quest.passMark;
     let attempt;
@@ -85,10 +93,12 @@ async function attemptQuest(req, res, next) {
         answers: req.body.answers.map((a) => (a === null ? -1 : a)),
         score: result.score,
         total: result.total,
-        passed
+        passed,
+        pointsAwarded: 0
       });
     } catch (err) {
-      if (err.code === 11000) {
+      const msg = String(err.message || '');
+      if (err.code === 11000 || msg.includes('UNIQUE constraint') || msg.includes('SQLITE_CONSTRAINT')) {
         return res.status(409).json({ success: false, message: "You've already attempted this quest." });
       }
       throw err;
@@ -111,7 +121,7 @@ async function attemptQuest(req, res, next) {
       total: result.total,
       passed,
       passMark: quest.passMark,
-      pointsAwarded: attempt.pointsAwarded,
+      pointsAwarded: Number(attempt.pointsAwarded) || 0,
       review: passed ? result.review : result.review.map(({ questionId, selected, correct }) => ({ questionId, selected, correct })),
       points
     });

@@ -56,7 +56,7 @@ export default function DeletePostModal({ isOpen, postTitle, onConfirm, onClose,
 
         <p style={{ margin: '0 0 12px', fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
           {postTitle ? `Removing "${postTitle.slice(0, 70)}". ` : ''}
-          Choose a template reason below — the poster will receive a notification explaining why it was removed.
+          Choose a template reason below - the poster will receive a notification explaining why it was removed.
         </p>
 
         <div className="admin-reject-presets" style={{ marginBottom: '12px' }}>

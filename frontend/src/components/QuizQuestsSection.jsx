@@ -213,7 +213,7 @@ export default function QuizQuestsSection({ user, token }) {
                     <div className="quiz-completed-banner" data-testid="quiz-completed-summary">
                       <CheckCircle2 size={16} />
                       <span>
-                        Completed today — Score: <strong>{quiz.score}/{quiz.total}</strong>
+                        Completed today - Score: <strong>{quiz.score}/{quiz.total}</strong>
                       </span>
                     </div>
                   ) : quiz.questions ? (
@@ -255,7 +255,7 @@ export default function QuizQuestsSection({ user, token }) {
                       <div className="quiz-submit-row">
                         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                           {answeredCount === totalQ
-                            ? 'All questions answered — ready to submit.'
+                            ? 'All questions answered - ready to submit.'
                             : `${Math.max(0, totalQ - answeredCount)} remaining`}
                         </span>
                         <button
@@ -285,7 +285,7 @@ export default function QuizQuestsSection({ user, token }) {
                         {(quizResult.review || []).map((r, i) => (
                           <li key={i} style={{ marginBottom: '3px' }}>
                             Q{i + 1}: {r.correct ? 'Correct' : 'Incorrect'}
-                            {r.explanation ? ` — ${r.explanation}` : ''}
+                            {r.explanation ? ` - ${r.explanation}` : ''}
                           </li>
                         ))}
                       </ul>
@@ -448,7 +448,7 @@ export default function QuizQuestsSection({ user, token }) {
                       }}
                     >
                       {localResult.passed
-                        ? `Passed (${localResult.score}/${localResult.total}) — Earned ${localResult.pointsAwarded} pts!`
+                        ? `Passed (${localResult.score}/${localResult.total}) - Earned ${localResult.pointsAwarded} pts!`
                         : `Not passed (${localResult.score}/${localResult.total}). Pass mark: ${localResult.passMark}%.`}
                     </div>
                   )}

@@ -136,7 +136,7 @@ async function createInvite(req, res, next) {
 
     return res.status(201).json({
       success: true,
-      message: 'One-time invite link created. Share it securely — it works only once.',
+      message: 'One-time invite link created. Share it securely - it works only once.',
       invite: safeInviteView(invite),
       inviteUrl
     });
@@ -206,7 +206,7 @@ async function revokeInvite(req, res, next) {
 }
 
 /**
- * Read-only invite validation (does NOT consume token — safe for link previews!)
+ * Read-only invite validation (does NOT consume token - safe for link previews!)
  * GET /api/admin/invites/validate/:token
  */
 async function validateInvite(req, res, next) {

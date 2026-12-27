@@ -563,7 +563,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
 
   const handleShareMaterial = async (material) => {
     const shareUrl = `${window.location.origin}/#vault`;
-    const shareText = `${material.courseCode ? `${material.courseCode} · ` : ''}${material.title} — BD-Pharm Academic Vault`;
+    const shareText = `${material.courseCode ? `${material.courseCode} · ` : ''}${material.title} - BD-Pharm Academic Vault`;
     try {
       if (navigator.share) {
         await navigator.share({ title: material.title, text: shareText, url: shareUrl });
@@ -1280,7 +1280,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                   <label>Lecturer / Instructor Name *</label>
                   <input
                     type="text"
-                    placeholder="e.g. Dr. Adebayo — PCH 301 Slides"
+                    placeholder="e.g. Dr. Adebayo - PCH 301 Slides"
                     value={formData.sourceAttribution}
                     onChange={(e) => setFormData({ ...formData, sourceAttribution: e.target.value })}
                     maxLength={120}
@@ -1343,7 +1343,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                 >
                   {DEPARTMENTS.map((dept) => (
                     <option key={dept.code} value={dept.code}>
-                      {dept.code} — {dept.name}
+                      {dept.code} - {dept.name}
                     </option>
                   ))}
                 </select>
@@ -1925,7 +1925,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                 </div>
                 <div>
                   <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '11px' }}>Session</span>
-                  <strong>{viewingMaterial.academicSession || '—'}</strong>
+                  <strong>{viewingMaterial.academicSession || '-'}</strong>
                 </div>
                 <div>
                   <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '11px' }}>File Name</span>

@@ -78,7 +78,7 @@ const DEPARTMENTS = [
   {
     code: 'PCH',
     name: 'Pharmaceutical Chemistry',
-    description: 'The chemistry of medicines — how drugs are designed, made, and checked for purity and quality (owns PCH courses).'
+    description: 'The chemistry of medicines - how drugs are designed, made, and checked for purity and quality (owns PCH courses).'
   },
   {
     code: 'PCT',

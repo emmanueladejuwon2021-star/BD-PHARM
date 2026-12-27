@@ -307,7 +307,7 @@ export default function AuthModal({ onAuthSuccess }) {
           <Clock size={16} style={{ flexShrink: 0, marginTop: '2px', color: 'var(--accent, #eab308)' }} />
           <span>
             <strong>Approval Required:</strong> New accounts are placed on a verification waiting list.
-            Submit all required UNILAG Pharmacy details and your photo below — content unlocks only after an admin approves you.
+            Submit all required UNILAG Pharmacy details and your photo below - content unlocks only after an admin approves you.
           </span>
         </div>
       )}

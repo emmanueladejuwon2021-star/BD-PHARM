@@ -28,7 +28,7 @@ Important notes get buried in group chats, new students often don’t know who t
 ### 2. Home Feed & Discussions
 - Share study tips, questions, updates, and discussions with your class or the entire faculty.
 - Reply in organized comment threads, like helpful posts, re-share posts to your network, and bookmark important ones for later.
-- Post view counts are fair and real—each student is counted properly rather than inflating numbers.
+- Post view counts are fair and real-each student is counted properly rather than inflating numbers.
 
 ### 3. Direct Messages
 - Send private one-on-one messages to classmates and seniors in a clean, familiar messaging layout with instant updates and unread badges.
@@ -47,12 +47,12 @@ Important notes get buried in group chats, new students often don’t know who t
   - Pharmacology, Therapeutics & Toxicology
   - Social & Administrative Pharmacy
   - General & Basic Sciences
-- Reflects how Pharmacy actually works: students aren’t locked into a single department—everyone takes all compulsory courses together, and only electives are optional.
+- Reflects how Pharmacy actually works: students aren’t locked into a single department-everyone takes all compulsory courses together, and only electives are optional.
 
 ### 6. Community Hub
-One calm, easy-to-swipe space built to keep every level engaged—including seniors:
+One calm, easy-to-swipe space built to keep every level engaged-including seniors:
 - **One-Tap Polls:** Start quick votes with 2 to 4 choices, pick how long they stay open, and watch results update live.
-- **Ask a Senior:** Honest Q&A about courses, practicals, SIWES, exams, and campus life—with an **optional anonymous mode** so students can ask freely without feeling shy.
+- **Ask a Senior:** Honest Q&A about courses, practicals, SIWES, exams, and campus life-with an **optional anonymous mode** so students can ask freely without feeling shy.
 - **Class Battle & Monthly Leader:** Friendly live scoreboard tracking 200L, 300L, 400L, 500L, and 600L points earned automatically from participating, plus a Monthly Leader highlight.
 - **Community Reviews:** Honest 1–5 star ratings and short tips for SIWES placements, hostels, food spots, reading rooms, labs, and more.
 - **Campus Moments:** A lightweight photo wall for PANS events, lab days, white-coat moments, Pharmacy Week recaps, and study squads, with previews and likes.
@@ -85,7 +85,7 @@ One calm, easy-to-swipe space built to keep every level engaged—including seni
 
 Instead of listing confusing buzzwords, here is what powers the app behind the scenes:
 
-- **What you see and tap (The Interface):** Built with modern web tools that make pages feel fast, smooth, and responsive—like a real mobile app—on both phones and laptops. Each section only loads when you visit it so the site stays light even on slower campus data connections.
+- **What you see and tap (The Interface):** Built with modern web tools that make pages feel fast, smooth, and responsive-like a real mobile app-on both phones and laptops. Each section only loads when you visit it so the site stays light even on slower campus data connections.
 - **Behind the scenes (The Engine):** A custom-built online engine handles accounts, verification, messaging, polls, quizzes, uploads, safety checks, notifications, and spam protection securely around the clock.
 - **Where information is safely stored (The Database):** Student accounts, courses, discussions, reviews, votes, and materials live in a fast, reliable cloud database designed to keep records organized and prevent duplicates or lost data.
 - **Hosting & Delivery:** Hosted on a global cloud platform that automatically puts updates live whenever improvements are completed, keeping the site fast and dependable worldwide.
@@ -98,8 +98,8 @@ Instead of listing confusing buzzwords, here is what powers the app behind the s
 
 BD-Pharm is built and led by University of Lagos Pharm. D. students:
 
-- **Adejuwon Emmanuel** — *Web Developer* (200 Level, UNILAG Pharm. D.)
-- **Ifeka Chidera Charles** — *Innovator* (200 Level, UNILAG Pharm. D.)
+- **Adejuwon Emmanuel** - *Web Developer* (200 Level, UNILAG Pharm. D.)
+- **Ifeka Chidera Charles** - *Innovator* (200 Level, UNILAG Pharm. D.)
 
 ---
 
@@ -107,7 +107,7 @@ BD-Pharm is built and led by University of Lagos Pharm. D. students:
 
 - BD-Pharm is an independent student-built platform for UNILAG Faculty of Pharmacy students and does not claim official university endorsement unless formally granted.
 - Every official announcement is clearly marked with its sender and category.
-- There are no paid materials or marketplace clutter—just students helping students.
+- There are no paid materials or marketplace clutter-just students helping students.
 
 ---
 

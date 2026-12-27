@@ -56,7 +56,7 @@ describe('EPIC-002: Authentication & Account Security API', () => {
       expect(res.body.message).toMatch(/(UNILAG students?|valid UNILAG email)/i);
     });
 
-    it('rejects registration with invalid academic level (100L or 600L)', async () => {
+    it('rejects registration with invalid academic level (100L or 700L)', async () => {
       const res100 = await request(app)
         .post('/api/auth/register')
         .send({ ...validStudent, level: '100L' });
@@ -64,12 +64,12 @@ describe('EPIC-002: Authentication & Account Security API', () => {
       expect(res100.statusCode).toBe(400);
       expect(res100.body.success).toBe(false);
 
-      const res600 = await request(app)
+      const res700 = await request(app)
         .post('/api/auth/register')
-        .send({ ...validStudent, level: '600L' });
+        .send({ ...validStudent, level: '700L' });
 
-      expect(res600.statusCode).toBe(400);
-      expect(res600.body.success).toBe(false);
+      expect(res700.statusCode).toBe(400);
+      expect(res700.body.success).toBe(false);
     });
 
     it('rejects registration with invalid matric number format', async () => {

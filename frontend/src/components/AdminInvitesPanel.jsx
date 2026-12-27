@@ -78,7 +78,7 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
         expiresAt: data.invite?.expiresAt
       });
       setLabel('');
-      setSuccessMsg('One-time invite link generated! Send it securely — it works only once.');
+      setSuccessMsg('One-time invite link generated! Send it securely - it works only once.');
       setInvites((prev) => [data.invite, ...prev]);
     } catch (err) {
       setError(err.message || 'Failed to generate invite link.');
@@ -115,7 +115,7 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      setError('Copy blocked by browser — select the link manually and copy it.');
+      setError('Copy blocked by browser - select the link manually and copy it.');
     }
   }
 
@@ -213,7 +213,7 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600 }}>
             <Link2 size={15} color="var(--primary)" />
-            <span>Share this link now — for security, it will not be shown again:</span>
+            <span>Share this link now - for security, it will not be shown again:</span>
           </div>
           <input
             type="text"

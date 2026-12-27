@@ -1,4 +1,4 @@
-# Deployment Guide — BD-Pharm (PharmaLink UNILAG)
+# Deployment Guide - BD-Pharm (PharmaLink UNILAG)
 
 ## 1. Database Setup (Turso / libSQL)
 
@@ -6,7 +6,7 @@ BD-Pharm uses **Turso (libSQL)** and automatically creates all required tables a
 
 ### Option A: Turso Dashboard (Web)
 1. Sign in at [app.turso.tech](https://app.turso.tech) and open your database (e.g. `pharma-link-unilag`).
-2. Copy the **Database URL** — it must have the exact form:
+2. Copy the **Database URL** - it must have the exact form:
    `libsql://<database-name>-<org>.<region>.turso.io`
    *(Double-check that `.turso.io` appears only once.)*
 3. Click **Create Token** (Read & Write), set an expiration (or Never), and copy the generated token immediately.

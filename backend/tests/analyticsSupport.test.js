@@ -91,15 +91,16 @@ describe('EPIC-023 Help, Support and Feedback', () => {
   it('manages FAQs with admin-only writes', async () => {
     const a = await mk('admin');
     const s = await mk();
-    const body = { question: 'How do I verify?', answer: 'Upload your ID.', category: 'Verification' };
+    const body = { question: 'How do I verify my custom test badge?', answer: 'Upload your ID.', category: 'Verification' };
     expect((await request(app).post('/api/support/faqs').set(auth(s.token)).send(body)).status).toBe(403);
     expect((await request(app).post('/api/support/faqs').set(auth(a.token)).send({ question: 'x' })).status).toBe(400);
     const c = await request(app).post('/api/support/faqs').set(auth(a.token)).send(body);
     expect(c.status).toBe(201);
     await request(app).post('/api/support/faqs').set(auth(a.token)).send({ ...body, question: 'Hidden', isPublished: false });
     const list = await request(app).get('/api/support/faqs').set(auth(s.token));
-    expect(list.body.faqs).toHaveLength(1);
-    expect((await request(app).get('/api/support/faqs?q=verify').set(auth(s.token))).body.faqs).toHaveLength(1);
+    expect(list.body.faqs.some((f) => f._id === c.body.faq._id)).toBe(true);
+    expect(list.body.faqs.some((f) => f.question === 'Hidden')).toBe(false);
+    expect((await request(app).get('/api/support/faqs?q=custom test badge').set(auth(s.token))).body.faqs).toHaveLength(1);
     const up = await request(app).patch(`/api/support/faqs/${c.body.faq._id}`).set(auth(a.token)).send({ answer: 'New' });
     expect(up.body.faq.answer).toBe('New');
     expect((await request(app).delete(`/api/support/faqs/${c.body.faq._id}`).set(auth(a.token))).status).toBe(200);

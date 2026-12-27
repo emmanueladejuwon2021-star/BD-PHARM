@@ -209,7 +209,7 @@ async function consumePasswordResetToken(req, res, next) {
 }
 
 /**
- * List recent password reset links (metadata only — never returns raw tokens or hashes)
+ * List recent password reset links (metadata only - never returns raw tokens or hashes)
  * GET /api/admin/password-resets
  */
 async function listPasswordResetLinks(req, res, next) {

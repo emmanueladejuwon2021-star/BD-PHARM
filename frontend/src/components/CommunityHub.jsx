@@ -493,7 +493,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                 <div className="card hub-empty">
                   <MessageCircleQuestion size={28} color="var(--text-muted)" />
                   <strong>No questions yet</strong>
-                  <span>Ask anything about courses, practicals, or campus life — publicly or anonymously.</span>
+                  <span>Ask anything about courses, practicals, or campus life - publicly or anonymously.</span>
                 </div>
               ) : (
                 questions.map((q) => (
@@ -592,7 +592,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
 
               <div className="card hub-card">
                 <h3 className="hub-card-title" style={{ marginBottom: '10px' }}>
-                  Class Battle — {battle.monthLabel || 'Current Month'}
+                  Class Battle - {battle.monthLabel || 'Current Month'}
                 </h3>
                 <div className="hub-battle-list">
                   {battle.standings.map((row, idx) => {
@@ -855,7 +855,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                       <textarea
                         rows="3"
                         required
-                        placeholder="Ask anything honestly — courses, practicals, SIWES, or survival tips..."
+                        placeholder="Ask anything honestly - courses, practicals, SIWES, or survival tips..."
                         value={qaForm.question}
                         onChange={(e) => setQaForm({ ...qaForm, question: e.target.value })}
                       />

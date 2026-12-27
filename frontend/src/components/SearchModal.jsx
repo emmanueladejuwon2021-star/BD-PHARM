@@ -5,14 +5,14 @@ import { searchAll } from '../api/search';
 const SEARCH_LEVELS = ['', '200L', '300L', '400L', '500L', '600L'];
 const SEARCH_DEPTS = [
   { value: '', label: 'All Course Areas' },
-  { value: 'CPH', label: 'CPH — Clinical Pharmacy' },
-  { value: 'PCH', label: 'PCH — Pharmaceutical Chemistry' },
-  { value: 'PCT', label: 'PCT — Pharmaceutics & Tech' },
-  { value: 'PCG', label: 'PCG — Pharmacognosy' },
-  { value: 'PHM', label: 'PHM — Pharm. Microbiology' },
-  { value: 'PCL', label: 'PCL — Pharmacology' },
-  { value: 'SAP', label: 'SAP — Social & Admin Pharmacy' },
-  { value: 'GEN', label: 'GEN — General / Basic Sciences' }
+  { value: 'CPH', label: 'CPH - Clinical Pharmacy' },
+  { value: 'PCH', label: 'PCH - Pharmaceutical Chemistry' },
+  { value: 'PCT', label: 'PCT - Pharmaceutics & Tech' },
+  { value: 'PCG', label: 'PCG - Pharmacognosy' },
+  { value: 'PHM', label: 'PHM - Pharm. Microbiology' },
+  { value: 'PCL', label: 'PCL - Pharmacology' },
+  { value: 'SAP', label: 'SAP - Social & Admin Pharmacy' },
+  { value: 'GEN', label: 'GEN - General / Basic Sciences' }
 ];
 
 export default function SearchModal({

@@ -7,7 +7,7 @@ The Blueprint (see `../BLUEPRINT.md`) translates the master Product Requirements
 ## Relationship Between Documents
 
 - **Master PRD** (external / product authority): Explains *what* the product is and *why* it exists.
-- **This Blueprint** (`BLUEPRINT.md`): Explains *how* to divide the work, implement it, and verify completeness. It defines the full intended product scope — it is **not** a reduced MVP.
+- **This Blueprint** (`BLUEPRINT.md`): Explains *how* to divide the work, implement it, and verify completeness. It defines the full intended product scope - it is **not** a reduced MVP.
 
 ## How Coding Agents Should Use This
 

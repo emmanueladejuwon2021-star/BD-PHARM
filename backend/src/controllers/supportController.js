@@ -20,7 +20,7 @@ const DEFAULT_FAQS = [
   {
     question: 'Which documents are accepted for student verification?',
     answer:
-      'You can upload a clear JPG, PNG, WebP image or PDF (under 3 MB) of your Faculty ID Card, UNILAG Student ID Card, duly signed Course Registration Form, or Exam Docket / Slip — plus a clear photo of yourself so admins can confirm your identity.',
+      'You can upload a clear JPG, PNG, WebP image or PDF (under 3 MB) of your Faculty ID Card, UNILAG Student ID Card, duly signed Course Registration Form, or Exam Docket / Slip - plus a clear photo of yourself so admins can confirm your identity.',
     category: 'Verification',
     order: 2,
     isPublished: true
@@ -60,7 +60,7 @@ const DEFAULT_FAQS = [
   {
     question: 'What is the story behind the Faculty of Pharmacy at UNILAG?',
     answer:
-      'The University of Lagos was started in April 1962. Pharmacy began there in 1980 as a small school inside the College of Medicine, with just two foundation units. In May 1984 it was officially approved to train pharmacists, and in September 1984 its very first graduates finished. In 2003 it grew into a full Faculty on its own. On 29 January 2020, a newer department — Pharmaceutical Microbiology & Biotechnology — was added to keep up with modern science.',
+      'The University of Lagos was started in April 1962. Pharmacy began there in 1980 as a small school inside the College of Medicine, with just two foundation units. In May 1984 it was officially approved to train pharmacists, and in September 1984 its very first graduates finished. In 2003 it grew into a full Faculty on its own. On 29 January 2020, a newer department - Pharmaceutical Microbiology & Biotechnology - was added to keep up with modern science.',
     category: 'About Faculty',
     order: 7,
     isPublished: true
@@ -68,7 +68,7 @@ const DEFAULT_FAQS = [
   {
     question: 'What are the Vision and Mission of UNILAG and the Faculty of Pharmacy?',
     answer:
-      'In plain words, UNILAG wants to be a top university known for strong learning, useful research, good character, and helping people everywhere — giving students a supportive place to compete with peers across Nigeria and the world. The Faculty of Pharmacy shares that goal: training skilled, ethical, practice-ready pharmacists who discover, make, test, and guide the safe use of medicines for Nigeria and humanity.',
+      'In plain words, UNILAG wants to be a top university known for strong learning, useful research, good character, and helping people everywhere - giving students a supportive place to compete with peers across Nigeria and the world. The Faculty of Pharmacy shares that goal: training skilled, ethical, practice-ready pharmacists who discover, make, test, and guide the safe use of medicines for Nigeria and humanity.',
     category: 'About Faculty',
     order: 8,
     isPublished: true
@@ -76,7 +76,7 @@ const DEFAULT_FAQS = [
   {
     question: 'What does the Faculty of Pharmacy stand for?',
     answer:
-      'Pharmacy here puts patients first and is built on real science. Students learn how to make, package, store, check, and give out medicines safely — and how to explain medicines clearly to patients and other health workers. The training blends classroom lectures, hands-on lab work, hospital and community experience, research, and teamwork.',
+      'Pharmacy here puts patients first and is built on real science. Students learn how to make, package, store, check, and give out medicines safely - and how to explain medicines clearly to patients and other health workers. The training blends classroom lectures, hands-on lab work, hospital and community experience, research, and teamwork.',
     category: 'About Faculty',
     order: 9,
     isPublished: true
@@ -116,7 +116,7 @@ const DEFAULT_FAQS = [
   {
     question: 'What do the 3-letter course codes in Pharmacy stand for?',
     answer:
-      'Here is the quick guide: PCH (Pharmaceutical Chemistry — designing and testing medicines), PCT (Pharmaceutics — turning drugs into tablets, syrups, and injections), PCG (Pharmacognosy — medicines from plants and nature), PHM (Pharmaceutical Microbiology & Biotechnology — germs, sterility, and biotech drugs), CLI (Clinical Pharmacy & Biopharmacy — helping patients use medicines safely), PHA (Pharmacology — how drugs work in the body), SAP (Pharmacy Administration — running pharmacies and health rules), BTG (Biotechnology), PIO (Physiology), ANA (Anatomy), BCH (Biochemistry), PAT (Pathology), SWS (SIWES industrial training), COS (Computing), ZOO (Zoology), GST (General Studies), and PAA (Pharm. D. Project).',
+      'Here is the quick guide: PCH (Pharmaceutical Chemistry - designing and testing medicines), PCT (Pharmaceutics - turning drugs into tablets, syrups, and injections), PCG (Pharmacognosy - medicines from plants and nature), PHM (Pharmaceutical Microbiology & Biotechnology - germs, sterility, and biotech drugs), CLI (Clinical Pharmacy & Biopharmacy - helping patients use medicines safely), PHA (Pharmacology - how drugs work in the body), SAP (Pharmacy Administration - running pharmacies and health rules), BTG (Biotechnology), PIO (Physiology), ANA (Anatomy), BCH (Biochemistry), PAT (Pathology), SWS (SIWES industrial training), COS (Computing), ZOO (Zoology), GST (General Studies), and PAA (Pharm. D. Project).',
     category: 'Courses',
     order: 14,
     isPublished: true
@@ -212,7 +212,7 @@ const DEFAULT_FAQS = [
   {
     question: 'How many total credit units are available across the whole Pharm. D. degree (100L–600L)?',
     answer:
-      'Full Pharm. D. unit breakdown (Compulsory / Elective): 100L — 1st Sem 21/0, 2nd Sem 17/0 (Total 38C / 0E). 200L — 1st Sem 22/0, 2nd Sem 17/4 (Total 39C / 4E). 300L — 1st Sem 20/2, 2nd Sem 23/2 (Total 43C / 4E). 400L — 1st Sem 22/2, 2nd Sem 23/6 (Total 45C / 8E). 500L — 1st Sem 23/2, 2nd Sem 23/8 (Total 46C / 10E). 600L — 1st Sem 17/5, 2nd Sem 18/6 (Total 35C / 11E). Grand Total across the degree: 1st Semesters 125C / 11E, 2nd Semesters 121C / 26E — overall 246 compulsory units and 37 elective units available.',
+      'Full Pharm. D. unit breakdown (Compulsory / Elective): 100L - 1st Sem 21/0, 2nd Sem 17/0 (Total 38C / 0E). 200L - 1st Sem 22/0, 2nd Sem 17/4 (Total 39C / 4E). 300L - 1st Sem 20/2, 2nd Sem 23/2 (Total 43C / 4E). 400L - 1st Sem 22/2, 2nd Sem 23/6 (Total 45C / 8E). 500L - 1st Sem 23/2, 2nd Sem 23/8 (Total 46C / 10E). 600L - 1st Sem 17/5, 2nd Sem 18/6 (Total 35C / 11E). Grand Total across the degree: 1st Semesters 125C / 11E, 2nd Semesters 121C / 26E - overall 246 compulsory units and 37 elective units available.',
     category: 'Course Lists',
     order: 26,
     isPublished: true
@@ -440,6 +440,9 @@ exports.updateTicket = async (req, res, next) => {
       const nextStatus = str(req.body.status);
       if (!TICKET_STATUSES.includes(nextStatus)) {
         return bad(res, `Invalid status. Must be one of: ${TICKET_STATUSES.join(', ')}.`);
+      }
+      if ((ticket.status === 'resolved' || ticket.status === 'closed') && nextStatus === 'open') {
+        return bad(res, `Cannot move a ${ticket.status} ticket back to open.`);
       }
       updates.status = nextStatus;
       if (nextStatus === 'resolved' || nextStatus === 'closed') {

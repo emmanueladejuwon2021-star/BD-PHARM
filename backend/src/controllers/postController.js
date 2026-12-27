@@ -674,7 +674,7 @@ async function deletePost(req, res, next) {
     const rawNote = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
     const fullReason = rawReason
       ? rawNote
-        ? `${rawReason} — ${rawNote}`
+        ? `${rawReason} - ${rawNote}`
         : rawReason
       : rawNote || 'Removed by platform administration for violating community guidelines.';
 

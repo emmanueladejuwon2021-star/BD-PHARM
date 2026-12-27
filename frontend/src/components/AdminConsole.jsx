@@ -2209,10 +2209,10 @@ export default function AdminConsole({
       {/* SIDE-BY-SIDE VERIFICATION REVIEW MODAL */}
       {reviewItem && (() => {
         const displayName = reviewItem.user?.fullName || reviewItem.fullName || 'Unknown Student';
-        const displayEmail = reviewItem.user?.email || reviewItem.email || '—';
-        const displayMatric = reviewItem.user?.matricNumber || reviewItem.matricNumber || '—';
-        const displayLevel = reviewItem.user?.level || reviewItem.level || '—';
-        const displayDept = reviewItem.department || reviewItem.user?.department || '—';
+        const displayEmail = reviewItem.user?.email || reviewItem.email || '-';
+        const displayMatric = reviewItem.user?.matricNumber || reviewItem.matricNumber || '-';
+        const displayLevel = reviewItem.user?.level || reviewItem.level || '-';
+        const displayDept = reviewItem.department || reviewItem.user?.department || '-';
         const submittedAt = reviewItem.submittedAt || reviewItem.createdAt;
         const safePhoto = isSafePreviewUrl(reviewItem.studentPhotoUrl);
         const safeDoc = isSafePreviewUrl(reviewItem.documentUrl);
@@ -2306,11 +2306,11 @@ export default function AdminConsole({
                       </div>
                       <div>
                         <dt>Document</dt>
-                        <dd>{reviewItem.documentType || '—'}</dd>
+                        <dd>{reviewItem.documentType || '-'}</dd>
                       </div>
                       <div>
                         <dt>Submitted</dt>
-                        <dd>{submittedAt ? new Date(submittedAt).toLocaleString() : '—'}</dd>
+                        <dd>{submittedAt ? new Date(submittedAt).toLocaleString() : '-'}</dd>
                       </div>
                     </dl>
                   </div>

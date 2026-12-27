@@ -108,11 +108,15 @@ async function buildTimeSeries(metric, days) {
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
   start.setUTCDate(start.getUTCDate() - (days - 1));
-  const rows = await Model.aggregate([
-    { $match: { createdAt: { $gte: start } } },
-    { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } }
-  ]);
-  const map = new Map(rows.map((r) => [r._id, r.count]));
+  const docs = await Model.find({ createdAt: { $gte: start } }).select('createdAt');
+  const map = new Map();
+  for (const doc of docs) {
+    if (!doc.createdAt) continue;
+    const d = new Date(doc.createdAt);
+    if (Number.isNaN(d.getTime())) continue;
+    const key = d.toISOString().slice(0, 10);
+    map.set(key, (map.get(key) || 0) + 1);
+  }
   const points = [];
   for (let i = 0; i < days; i += 1) {
     const d = new Date(start);

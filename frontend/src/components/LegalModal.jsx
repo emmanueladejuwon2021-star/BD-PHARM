@@ -79,12 +79,12 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
             <>
               <p style={{ margin: 0 }}><strong>About the Faculty of Pharmacy, UNILAG</strong></p>
               <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-                The University of Lagos began in April 1962. Pharmacy started inside the College of Medicine in <strong>1980</strong>, received official approval in <strong>May 1984</strong>, graduated its first class in <strong>September 1984</strong>, and became a full Faculty in <strong>2003</strong>. In <strong>January 2020</strong>, a newer department — Pharmaceutical Microbiology &amp; Biotechnology — was added.
+                The University of Lagos began in April 1962. Pharmacy started inside the College of Medicine in <strong>1980</strong>, received official approval in <strong>May 1984</strong>, graduated its first class in <strong>September 1984</strong>, and became a full Faculty in <strong>2003</strong>. In <strong>January 2020</strong>, a newer department - Pharmaceutical Microbiology &amp; Biotechnology - was added.
               </p>
 
               <p style={{ margin: '4px 0 0' }}><strong>What We Stand For (in simple terms)</strong></p>
               <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                <li><strong>UNILAG Goal:</strong> Excellence in learning, useful research, good character, and service to humanity — helping students compete anywhere in the world.</li>
+                <li><strong>UNILAG Goal:</strong> Excellence in learning, useful research, good character, and service to humanity - helping students compete anywhere in the world.</li>
                 <li><strong>Faculty Goal:</strong> Training skilled, honest, practice-ready pharmacists who discover, make, test, and guide the safe use of medicines so patients get better.</li>
               </ul>
 
@@ -92,7 +92,7 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
               <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                 <li><strong>Work Study Programme:</strong> Lets students work 2 hours in a lab during free periods to earn extra money toward school expenses.</li>
                 <li><strong>Student Insurance:</strong> Enhanced cover that protects students wherever they are.</li>
-                <li><strong>Open-Door Help:</strong> Take academic questions or complaints to your <strong>Course Adviser</strong>, <strong>Sub-Dean</strong>, or <strong>Dean</strong> — or use the Counselling Centre and Quality Assurance &amp; SERVICOM.</li>
+                <li><strong>Open-Door Help:</strong> Take academic questions or complaints to your <strong>Course Adviser</strong>, <strong>Sub-Dean</strong>, or <strong>Dean</strong> - or use the Counselling Centre and Quality Assurance &amp; SERVICOM.</li>
               </ul>
 
               <p style={{ margin: '4px 0 0' }}><strong>Professional Dress Code &amp; Ceremonies</strong></p>

@@ -390,7 +390,7 @@ export default function AnnouncementsSection({ user, token }) {
           <ShieldCheck size={14} style={{ flexShrink: 0 }} />
           <span>
             <strong>Student Verification Notice:</strong> Account status is{' '}
-            <strong>{user?.verificationStatus?.toUpperCase() || 'UNVERIFIED'}</strong> — verify your student ID for level-targeted notices.
+            <strong>{user?.verificationStatus?.toUpperCase() || 'UNVERIFIED'}</strong> - verify your student ID for level-targeted notices.
           </span>
         </div>
       )}
