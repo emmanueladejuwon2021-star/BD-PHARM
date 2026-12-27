@@ -14,11 +14,11 @@ const {
   REPORT_STATUSES
 } = require('./constants');
 
-// Eligible student academic levels in UNILAG Faculty of Pharmacy
-const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L'];
+// Eligible student academic levels in UNILAG Faculty of Pharmacy (Pharm. D.)
+const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L', '600L'];
 
 // Target audience levels for discussion posts
-const POST_AUDIENCE_LEVELS = ['All Levels', '200L', '300L', '400L', '500L'];
+const POST_AUDIENCE_LEVELS = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
 
 // System roles
 const USER_ROLES = {
@@ -73,27 +73,42 @@ const DEPARTMENTS = [
   {
     code: 'CPH',
     name: 'Clinical Pharmacy and Biopharmacy',
-    description: 'Helping patients use medicines safely in hospitals and communities, and choosing the right dose.'
+    description: 'Helping patients use medicines safely in hospitals and communities, and choosing the right dose (owns CLI courses).'
   },
   {
     code: 'PCH',
     name: 'Pharmaceutical Chemistry',
-    description: 'The chemistry of medicines — how drugs are designed, made, and checked for purity and quality.'
+    description: 'The chemistry of medicines — how drugs are designed, made, and checked for purity and quality (owns PCH courses).'
   },
   {
     code: 'PCT',
     name: 'Pharmaceutics and Pharmaceutical Technology',
-    description: 'Turning raw medicine ingredients into real tablets, capsules, syrups, creams, and safe injections.'
+    description: 'Turning raw medicine ingredients into real tablets, capsules, syrups, creams, and safe injections (owns PCT courses).'
   },
   {
     code: 'PCG',
     name: 'Pharmacognosy',
-    description: 'Studying medicines from plants and nature, and checking that herbal products are safe and genuine.'
+    description: 'Studying medicines from plants and nature, and checking that herbal products are safe and genuine (owns PCG courses).'
+  },
+  {
+    code: 'PHM',
+    name: 'Pharmaceutical Microbiology and Biotechnology',
+    description: 'Germs, sterile products, antimicrobial drugs, vaccines, and biotechnology medicines (created Jan 2020; owns PHM & BTG courses).'
   },
   {
     code: 'PCL',
     name: 'Pharmacology, Therapeutics and Toxicology',
-    description: 'How medicines work inside the body, what they treat, and understanding side effects or poisons.'
+    description: 'How medicines work inside the body, what they treat, and understanding side effects or poisons (owns PHA courses).'
+  },
+  {
+    code: 'SAP',
+    name: 'Pharmacy Administration and Social Pharmacy',
+    description: 'Pharmacy laws, ethics, supply chain, drug informatics, communication, and running pharmacies (owns SAP courses).'
+  },
+  {
+    code: 'GEN',
+    name: 'General & Cognate Courses',
+    description: 'Shared university and basic science courses taught outside core Pharmacy departments (GST, ENT, BIO, CHM, PHY, MTH, ANA, PIO, BCH, PAT, COS, ZOO, PSM, SWS, PCY, PAA).'
   }
 ];
 

@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Search, X, MessageSquare, BookOpen, Users, GraduationCap, Loader2, ShieldAlert } from 'lucide-react';
 import { searchAll } from '../api/search';
 
-const SEARCH_LEVELS = ['', '200L', '300L', '400L', '500L'];
-const SEARCH_DEPTS = ['', 'PCH', 'PHC', 'PCG', 'CPH', 'PMI'];
+const SEARCH_LEVELS = ['', '200L', '300L', '400L', '500L', '600L'];
+const SEARCH_DEPTS = ['', 'CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN'];
 
 export default function SearchModal({
   isOpen,

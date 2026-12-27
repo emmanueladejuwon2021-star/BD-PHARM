@@ -3,7 +3,7 @@ import { Award, Trophy, Star, RefreshCw } from 'lucide-react';
 import { fetchMyGamification, fetchLeaderboard } from '../api/gamification';
 import { SkeletonList } from './ui/StatePrimitives';
 
-const LEVELS = ['', '200L', '300L', '400L', '500L'];
+const LEVELS = ['', '200L', '300L', '400L', '500L', '600L'];
 
 const ACTION_LABELS = {
   post_created: 'Created a post',

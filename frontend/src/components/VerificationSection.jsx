@@ -177,7 +177,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
             Student Verification
           </h3>
           <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Strict community boundary: Only verified 200L–500L Pharmacy students can access vault materials and discussions.
+            Strict community boundary: Only verified 200L–600L Pharmacy students can access vault materials and discussions.
           </p>
         </div>
 

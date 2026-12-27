@@ -105,11 +105,11 @@ async function register(req, res, next) {
       });
     }
 
-    // Eligible level check (200L to 500L) (Guard 5)
+    // Eligible level check (200L to 600L) (Guard 5)
     if (!isValidLevel(level)) {
       return res.status(400).json({
         success: false,
-        message: 'BD-Pharm is strictly for Faculty of Pharmacy students in 200L, 300L, 400L, or 500L.'
+        message: 'BD-Pharm is strictly for Faculty of Pharmacy students in 200L, 300L, 400L, 500L, or 600L.'
       });
     }
 

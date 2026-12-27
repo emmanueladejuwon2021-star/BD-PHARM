@@ -405,7 +405,7 @@ async function redeemInvite(req, res, next) {
       if (!isValidLevel(level)) {
         return res.status(400).json({
           success: false,
-          message: 'Academic level must be 200L, 300L, 400L, or 500L.'
+          message: 'Academic level must be 200L, 300L, 400L, 500L, or 600L.'
         });
       }
 

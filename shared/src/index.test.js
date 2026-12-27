@@ -22,8 +22,8 @@ const {
   isValidReportReason
 } = require('./main');
 
-test('shared constants contains 200L to 500L', () => {
-  assert.deepStrictEqual(ELIGIBLE_LEVELS, ['200L', '300L', '400L', '500L']);
+test('shared constants contains 200L to 600L', () => {
+  assert.deepStrictEqual(ELIGIBLE_LEVELS, ['200L', '300L', '400L', '500L', '600L']);
   assert.strictEqual(ELIGIBLE_LEVELS.includes('100L'), false, '100L must not be eligible');
 });
 
@@ -39,10 +39,10 @@ test('verification lifecycle statuses', () => {
   assert.strictEqual(VERIFICATION_STATUS.VERIFIED, 'verified');
 });
 
-test('contains 5 official UNILAG Pharmacy departments', () => {
-  assert.strictEqual(DEPARTMENTS.length, 5);
+test('contains all 8 UNILAG Pharmacy course-owning departments', () => {
+  assert.strictEqual(DEPARTMENTS.length, 8);
   const codes = DEPARTMENTS.map(d => d.code);
-  assert.deepStrictEqual(codes, ['CPH', 'PCH', 'PCT', 'PCG', 'PCL']);
+  assert.deepStrictEqual(codes, ['CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN']);
 });
 
 test('contains first and second semesters', () => {

@@ -133,7 +133,7 @@ async function uploadMaterial(req, res, next) {
     if (!department || typeof department !== 'string' || !isValidDepartmentCode(department)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid department code. Must be CPH, PCH, PCT, PCG, or PCL.'
+        message: 'Invalid department code. Must be CPH, PCH, PCT, PCG, PHM, PCL, SAP, or GEN.'
       });
     }
 
@@ -141,7 +141,7 @@ async function uploadMaterial(req, res, next) {
     if (!level || typeof level !== 'string' || !isValidLevel(level)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid academic level. Must be 200L, 300L, 400L, or 500L.'
+        message: 'Invalid academic level. Must be 200L, 300L, 400L, 500L, or 600L.'
       });
     }
 

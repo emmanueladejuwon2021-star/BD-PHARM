@@ -34,8 +34,9 @@ test('validates eligible pharmacy student levels', () => {
   assert.strictEqual(isValidLevel('300L'), true);
   assert.strictEqual(isValidLevel('400L'), true);
   assert.strictEqual(isValidLevel('500L'), true);
+  assert.strictEqual(isValidLevel('600L'), true);
   assert.strictEqual(isValidLevel('100L'), false);
-  assert.strictEqual(isValidLevel('600L'), false);
+  assert.strictEqual(isValidLevel('700L'), false);
 });
 
 test('validates post target audience level', () => {
@@ -44,6 +45,7 @@ test('validates post target audience level', () => {
   assert.strictEqual(isValidPostTargetLevel('300L'), true);
   assert.strictEqual(isValidPostTargetLevel('400L'), true);
   assert.strictEqual(isValidPostTargetLevel('500L'), true);
+  assert.strictEqual(isValidPostTargetLevel('600L'), true);
   assert.strictEqual(isValidPostTargetLevel('100L'), false);
 });
 
@@ -71,7 +73,10 @@ test('validates pharmacy department codes', () => {
   assert.strictEqual(isValidDepartmentCode('PCH'), true);
   assert.strictEqual(isValidDepartmentCode('PCT'), true);
   assert.strictEqual(isValidDepartmentCode('PCG'), true);
+  assert.strictEqual(isValidDepartmentCode('PHM'), true);
   assert.strictEqual(isValidDepartmentCode('PCL'), true);
+  assert.strictEqual(isValidDepartmentCode('SAP'), true);
+  assert.strictEqual(isValidDepartmentCode('GEN'), true);
   assert.strictEqual(isValidDepartmentCode('cph'), true); // case-insensitive
   assert.strictEqual(isValidDepartmentCode('MED'), false);
   assert.strictEqual(isValidDepartmentCode(''), false);
@@ -95,6 +100,8 @@ test('validates course codes format', () => {
   assert.strictEqual(isValidCourseCode('PCT 402'), true);
   assert.strictEqual(isValidCourseCode('CPH 501'), true);
   assert.strictEqual(isValidCourseCode('pch 301'), true);
-  assert.strictEqual(isValidCourseCode('PCH301'), false); // missing space
+  assert.strictEqual(isValidCourseCode('CHM-CM101'), true);
+  assert.strictEqual(isValidCourseCode('LAG-PHM 202'), true);
+  assert.strictEqual(isValidCourseCode('LAG-PCH-603'), true);
   assert.strictEqual(isValidCourseCode('PHARM 301'), false); // 5 letters
 });

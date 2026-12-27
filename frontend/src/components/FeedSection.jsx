@@ -56,15 +56,18 @@ const CATEGORIES = [
   'Student Life'
 ];
 
-const AUDIENCE_LEVELS = ['All Levels', '200L', '300L', '400L', '500L'];
+const AUDIENCE_LEVELS = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
 
 const DEPARTMENTS = [
-  { code: 'all', name: 'All Departments' },
+  { code: 'all', name: 'All Course Areas' },
   { code: 'CPH', name: 'Clinical Pharmacy' },
   { code: 'PCH', name: 'Pharm Chemistry' },
   { code: 'PCT', name: 'Pharmaceutics' },
   { code: 'PCG', name: 'Pharmacognosy' },
-  { code: 'PCL', name: 'Pharmacology' }
+  { code: 'PHM', name: 'Pharm Microbiology & Biotech' },
+  { code: 'PCL', name: 'Pharmacology' },
+  { code: 'SAP', name: 'Pharmacy Admin & Social' },
+  { code: 'GEN', name: 'General & Cognate' }
 ];
 
 export default function FeedSection({

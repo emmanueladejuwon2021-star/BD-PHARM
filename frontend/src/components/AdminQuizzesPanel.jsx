@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Trash2, CheckCircle2, AlertCircle, Loader2, HelpCircle, Award } from 'lucide-react';
 import { parseJsonResponse } from '../api/http';
 
-const LEVELS = ['All Levels', '200L', '300L', '400L', '500L'];
+const LEVELS = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
 const emptyQuestion = () => ({ prompt: '', options: ['', '', '', ''], correctIndex: 0 });
 
 export default function AdminQuizzesPanel({ token }) {

@@ -12,7 +12,7 @@ const DEFAULT_FAQS = [
   {
     question: 'Why am I on the verification waiting list?',
     answer:
-      'BD-Pharm is restricted strictly to verified 200L–500L UNILAG Faculty of Pharmacy students. After you register, an administrator reviews your UNILAG email, matric number, proof document, and selfie before unlocking the feed, vault, and other features.',
+      'BD-Pharm is restricted strictly to verified 200L–600L UNILAG Faculty of Pharmacy students. After you register, an administrator reviews your UNILAG email, matric number, proof document, and selfie before unlocking the feed, vault, and other features.',
     category: 'Verification',
     order: 1,
     isPublished: true

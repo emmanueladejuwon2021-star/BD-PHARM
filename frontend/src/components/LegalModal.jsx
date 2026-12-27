@@ -117,7 +117,7 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
             <>
               <p style={{ margin: 0 }}><strong>Community Guidelines (Faculty of Pharmacy, UNILAG)</strong></p>
               <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <li><strong>Verified Pharmacy Students Only:</strong> Accounts are strictly for verified 200L–500L UNILAG Faculty of Pharmacy students and authorized faculty/PANS executives.</li>
+                <li><strong>Verified Pharmacy Students Only:</strong> Accounts are strictly for verified 200L–600L UNILAG Faculty of Pharmacy students and authorized faculty/PANS executives. Every student takes all compulsory courses across every department; only electives are optional.</li>
                 <li><strong>Academic Integrity:</strong> Never share leaked exam papers, malpractice tools, or unverified medical/drug misinformation.</li>
                 <li><strong>Respectful Conduct:</strong> Harassment, hate speech, bullying, impersonation, and unsolicited commercial spam are not allowed.</li>
                 <li><strong>Moderation:</strong> Admins may remove violating posts with a reason sent to the author, or suspend accounts for repeated violations. Use the <strong>Report</strong> or <strong>Block/Mute</strong> tools anytime.</li>

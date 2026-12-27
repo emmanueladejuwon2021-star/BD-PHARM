@@ -273,14 +273,14 @@ async function createCourse(req, res, next) {
     if (!department || !isValidDepartmentCode(department)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid department code. Must be one of CPH, PCH, PCT, PCG, PCL.'
+        message: 'Invalid department code. Must be one of CPH, PCH, PCT, PCG, PHM, PCL, SAP, or GEN.'
       });
     }
 
     if (!level || !isValidLevel(level)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid academic level. Must be 200L, 300L, 400L, or 500L.'
+        message: 'Invalid academic level. Must be 200L, 300L, 400L, 500L, or 600L.'
       });
     }
 

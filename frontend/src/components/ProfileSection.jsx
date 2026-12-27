@@ -31,10 +31,13 @@ const DEPARTMENTS = [
   { code: 'PCH', name: 'Pharmaceutical Chemistry' },
   { code: 'PCT', name: 'Pharmaceutics and Pharmaceutical Technology' },
   { code: 'PCG', name: 'Pharmacognosy' },
-  { code: 'PCL', name: 'Pharmacology, Therapeutics and Toxicology' }
+  { code: 'PHM', name: 'Pharmaceutical Microbiology and Biotechnology' },
+  { code: 'PCL', name: 'Pharmacology, Therapeutics and Toxicology' },
+  { code: 'SAP', name: 'Pharmacy Administration and Social Pharmacy' },
+  { code: 'GEN', name: 'General & Cognate Courses' }
 ];
 
-const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L'];
+const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L', '600L'];
 
 export default function ProfileSection({ user, token, onProfileUpdated, onSelectPeer = null }) {
   const [activeTab, setActiveTab] = useState('me'); // 'me' | 'directory'
@@ -535,19 +538,22 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
               </h4>
 
               <div className="form-group">
-                <label>Academic Department</label>
+                <label>Area of Interest (optional)</label>
                 <select
                   value={formData.department}
                   onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                   data-testid="profile-dept-select"
                 >
-                  <option value="">Select Primary Department (Optional)</option>
+                  <option value="">No preference (All Pharmacy Courses)</option>
                   {DEPARTMENTS.map((dept) => (
                     <option key={dept.code} value={dept.code}>
                       {dept.code} - {dept.name}
                     </option>
                   ))}
                 </select>
+                <small style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block', marginTop: '4px' }}>
+                  Every Pharmacy student takes all compulsory courses across every department; only electives are optional.
+                </small>
               </div>
 
               <div className="form-group">
@@ -653,7 +659,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
                 onChange={(e) => setDirDept(e.target.value)}
                 data-testid="dir-dept-select"
               >
-                <option value="all">All Departments</option>
+                <option value="all">All Areas of Interest</option>
                 {DEPARTMENTS.map((dept) => (
                   <option key={dept.code} value={dept.code}>
                     {dept.code}

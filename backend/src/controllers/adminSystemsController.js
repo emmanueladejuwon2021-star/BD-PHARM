@@ -324,7 +324,7 @@ async function adminUpdateUserProfile(req, res, next) {
     const { fullName, matricNumber, level, department, verificationStatus } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) target.fullName = fullName.trim();
     if (typeof matricNumber === 'string' && matricNumber.trim()) target.matricNumber = matricNumber.trim();
-    if (['200L', '300L', '400L', '500L', 'Graduate'].includes(level)) target.level = level;
+    if (['200L', '300L', '400L', '500L', '600L', 'Graduate'].includes(level)) target.level = level;
     if (typeof department === 'string') target.department = department.trim().toUpperCase() || null;
     if (['unverified', 'pending', 'verified', 'rejected'].includes(verificationStatus)) {
       target.verificationStatus = verificationStatus;
@@ -351,24 +351,32 @@ async function promoteCohortLevels(req, res, next) {
     const verifiedOnly = req.body?.verifiedOnly !== false;
 
     const baseFilter = verifiedOnly ? { verificationStatus: 'verified' } : {};
-    const [c200, c300, c400, c500] = await Promise.all([
+    const [c200, c300, c400, c500, c600] = await Promise.all([
       User.countDocuments({ ...baseFilter, level: '200L' }),
       User.countDocuments({ ...baseFilter, level: '300L' }),
       User.countDocuments({ ...baseFilter, level: '400L' }),
-      User.countDocuments({ ...baseFilter, level: '500L' })
+      User.countDocuments({ ...baseFilter, level: '500L' }),
+      User.countDocuments({ ...baseFilter, level: '600L' })
     ]);
 
     if (previewOnly) {
       return res.status(200).json({
         success: true,
-        preview: { '200L->300L': c200, '300L->400L': c300, '400L->500L': c400, '500L->Graduate': includeGraduates ? c500 : 0 }
+        preview: {
+          '200L->300L': c200,
+          '300L->400L': c300,
+          '400L->500L': c400,
+          '500L->600L': c500,
+          '600L->Graduate': includeGraduates ? c600 : 0
+        }
       });
     }
 
     // Order top-down so cohorts never cascade twice
     if (includeGraduates) {
-      await User.updateMany({ ...baseFilter, level: '500L' }, { $set: { level: 'Graduate' } });
+      await User.updateMany({ ...baseFilter, level: '600L' }, { $set: { level: 'Graduate' } });
     }
+    await User.updateMany({ ...baseFilter, level: '500L' }, { $set: { level: '600L' } });
     await User.updateMany({ ...baseFilter, level: '400L' }, { $set: { level: '500L' } });
     await User.updateMany({ ...baseFilter, level: '300L' }, { $set: { level: '400L' } });
     await User.updateMany({ ...baseFilter, level: '200L' }, { $set: { level: '300L' } });
@@ -377,12 +385,12 @@ async function promoteCohortLevels(req, res, next) {
       actor: req.user._id,
       action: 'bulk_level_promotion',
       targetType: 'system',
-      meta: { c200, c300, c400, graduated: includeGraduates ? c500 : 0 }
+      meta: { c200, c300, c400, c500, graduated: includeGraduates ? c600 : 0 }
     });
     return res.status(200).json({
       success: true,
-      message: `Promoted ${c200 + c300 + c400 + (includeGraduates ? c500 : 0)} students successfully.`,
-      promoted: { c200, c300, c400, graduated: includeGraduates ? c500 : 0 }
+      message: `Promoted ${c200 + c300 + c400 + c500 + (includeGraduates ? c600 : 0)} students successfully.`,
+      promoted: { c200, c300, c400, c500, graduated: includeGraduates ? c600 : 0 }
     });
   } catch (err) {
     next(err);

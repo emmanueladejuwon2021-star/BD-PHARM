@@ -178,11 +178,11 @@ export function AdminUserActionsModal({ user, token, isAdmin, onClose, onUpdated
               <input className="ui-select" placeholder="Matric Number" value={editForm.matricNumber} onChange={(e) => setEditForm({ ...editForm, matricNumber: e.target.value })} />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <select className="ui-select" value={editForm.level} onChange={(e) => setEditForm({ ...editForm, level: e.target.value })}>
-                  {['200L', '300L', '400L', '500L', 'Graduate'].map((l) => <option key={l} value={l}>{l}</option>)}
+                  {['200L', '300L', '400L', '500L', '600L', 'Graduate'].map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
                 <select className="ui-select" value={editForm.department} onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}>
-                  <option value="">No dept</option>
-                  {['PCH', 'PHC', 'PCG', 'CPH', 'PMI', 'PCT', 'PCL'].map((d) => <option key={d} value={d}>{d}</option>)}
+                  <option value="">No interest selected</option>
+                  {['CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN'].map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
               <select className="ui-select" value={editForm.verificationStatus} onChange={(e) => setEditForm({ ...editForm, verificationStatus: e.target.value })}>

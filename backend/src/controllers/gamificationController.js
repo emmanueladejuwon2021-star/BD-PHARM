@@ -2,7 +2,7 @@ const PointTransaction = require('../models/PointTransaction');
 const UserBadge = require('../models/UserBadge');
 const { getTotalPoints, BADGES } = require('../services/pointsService');
 
-const LEVELS = ['200L', '300L', '400L', '500L'];
+const LEVELS = ['200L', '300L', '400L', '500L', '600L'];
 
 function startOfWeek(d = new Date()) {
   const s = new Date(d);

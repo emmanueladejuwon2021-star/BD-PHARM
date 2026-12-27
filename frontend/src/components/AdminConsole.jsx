@@ -72,8 +72,8 @@ import {
 } from './admin/AdminGovernancePanels';
 import { exportToCsv } from '../utils/exportCsv';
 
-const LEVELS = ['200L', '300L', '400L', '500L'];
-const DEPARTMENTS = ['CPH', 'PCH', 'PCT', 'PCG', 'PCL'];
+const LEVELS = ['200L', '300L', '400L', '500L', '600L'];
+const DEPARTMENTS = ['CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN'];
 
 const SECONDARY_TOOL_LABELS = {
   support: 'Support',
@@ -1038,6 +1038,7 @@ export default function AdminConsole({
                       <option value="300L">300L</option>
                       <option value="400L">400L</option>
                       <option value="500L">500L</option>
+                      <option value="600L">600L</option>
                     </select>
                     <label className="admin-select-all">
                       <input

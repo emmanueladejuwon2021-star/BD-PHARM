@@ -64,10 +64,10 @@ describe('EPIC-004: Academic Structure & Session Management API', () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.departments).toHaveLength(5);
+      expect(res.body.departments).toHaveLength(8);
 
       const deptCodes = res.body.departments.map((d) => d.code);
-      expect(deptCodes).toEqual(expect.arrayContaining(['CPH', 'PCH', 'PCT', 'PCG', 'PCL']));
+      expect(deptCodes).toEqual(expect.arrayContaining(['CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN']));
     });
   });
 

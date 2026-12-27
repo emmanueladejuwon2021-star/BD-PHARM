@@ -31,7 +31,7 @@ const CATEGORIES = [
   'Emergency'
 ];
 
-const LEVEL_FILTERS = ['All Levels', '200L', '300L', '400L', '500L'];
+const LEVEL_FILTERS = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
 
 const LONG_BODY_THRESHOLD = 220;
 
@@ -619,6 +619,7 @@ export default function AnnouncementsSection({ user, token }) {
                     <option value="300L">300L Only</option>
                     <option value="400L">400L Only</option>
                     <option value="500L">500L Only</option>
+                    <option value="600L">600L Only</option>
                   </select>
                 </div>
               </div>

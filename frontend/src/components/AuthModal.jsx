@@ -257,7 +257,7 @@ export default function AuthModal({ onAuthSuccess }) {
             : 'Apply for Verification'}
         </h3>
         <p className="auth-subtitle">
-          Faculty of Pharmacy, University of Lagos (200L–500L)
+          Faculty of Pharmacy, University of Lagos (200L–600L)
         </p>
       </div>
 
@@ -392,6 +392,7 @@ export default function AuthModal({ onAuthSuccess }) {
                   <option value="300L">300L</option>
                   <option value="400L">400L</option>
                   <option value="500L">500L</option>
+                  <option value="600L">600L</option>
                 </select>
               </div>
             </div>

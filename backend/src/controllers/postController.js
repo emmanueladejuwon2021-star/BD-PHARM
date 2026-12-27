@@ -128,7 +128,7 @@ async function createPost(req, res, next) {
       if (!isValidDepartmentCode(department)) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid department code. Must be CPH, PCH, PCT, PCG, or PCL.'
+          message: 'Invalid department code. Must be CPH, PCH, PCT, PCG, PHM, PCL, SAP, or GEN.'
         });
       }
       targetDept = department.trim().toUpperCase();

@@ -194,7 +194,7 @@ export default function AcademicSection({ user, token }) {
             Courses & Academic Sessions
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
-            UNILAG Faculty of Pharmacy: 5 Specialized Departments, Levels 200L–500L, and Accredited Curricula.
+            UNILAG Faculty of Pharmacy: All Course-Owning Departments (incl. PHM, SAP &amp; General/Cognate), Levels 100L–600L. Every Pharmacy student takes all compulsory courses across every department — only electives are optional.
           </p>
         </div>
 

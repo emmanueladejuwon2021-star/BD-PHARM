@@ -45,7 +45,7 @@ async function updateMyProfile(req, res, next) {
       if (department && !isValidDepartmentCode(department)) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid department code. Must be CPH, PCH, PCT, PCG, or PCL.'
+          message: 'Invalid department code. Must be CPH, PCH, PCT, PCG, PHM, PCL, SAP, or GEN.'
         });
       }
       student.department = department ? department.trim().toUpperCase() : null;

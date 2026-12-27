@@ -37,11 +37,14 @@ const DEPARTMENTS = [
   { code: 'PCH', name: 'Pharmaceutical Chemistry' },
   { code: 'PCT', name: 'Pharmaceutics and Pharmaceutical Technology' },
   { code: 'PCG', name: 'Pharmacognosy' },
-  { code: 'PCL', name: 'Pharmacology, Therapeutics and Toxicology' }
+  { code: 'PHM', name: 'Pharmaceutical Microbiology and Biotechnology' },
+  { code: 'PCL', name: 'Pharmacology, Therapeutics and Toxicology' },
+  { code: 'SAP', name: 'Pharmacy Administration and Social Pharmacy' },
+  { code: 'GEN', name: 'General & Cognate Courses' }
 ];
 
-const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L'];
-const LEVEL_FILTERS = ['All Levels', '200L', '300L', '400L', '500L'];
+const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L', '600L'];
+const LEVEL_FILTERS = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
 
 const MATERIAL_TYPES = [
   'Lecture Note',
