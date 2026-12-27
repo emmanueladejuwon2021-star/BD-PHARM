@@ -1000,6 +1000,15 @@ export default function App() {
         {' · '}
         <button
           type="button"
+          onClick={() => setLegalTab('team')}
+          data-testid="open-tech-team-btn"
+          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+        >
+          Tech Team
+        </button>
+        {' · '}
+        <button
+          type="button"
           onClick={() => setLegalTab('guidelines')}
           data-testid="open-guidelines-btn"
           style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}

@@ -1,11 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { X, ShieldCheck, Lock, FileText, BookOpen } from 'lucide-react';
+import { X, ShieldCheck, Lock, FileText, BookOpen, Users } from 'lucide-react';
 
 const TABS = [
   { id: 'about', label: 'About Faculty', icon: BookOpen },
+  { id: 'team', label: 'Tech Team', icon: Users },
   { id: 'guidelines', label: 'Guidelines', icon: ShieldCheck },
   { id: 'privacy', label: 'Privacy', icon: Lock },
   { id: 'terms', label: 'Terms', icon: FileText }
+];
+
+const TECH_TEAM = [
+  {
+    initials: 'AE',
+    name: 'Adejuwon Emmanuel',
+    role: 'Web Developer',
+    level: '200 Level · UNILAG Pharm. D.'
+  },
+  {
+    initials: 'IC',
+    name: 'Ifeka Chidera Charles',
+    role: 'Innovator',
+    level: '200 Level · UNILAG Pharm. D.'
+  }
 ];
 
 export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose }) {
@@ -110,6 +126,61 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
               <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
                 Includes compulsory courses, an elective in your project area, a supervised research project (30–60 pages typed and bound), a seminar presentation, and an oral exam. Across 100L–600L there are <strong>246 compulsory</strong> and <strong>37 elective</strong> units available (including 12-week SIWES at 400L and 500L, plus Clinical Clerkships I–III). Full course lists live under <strong>Help &amp; Support → FAQs</strong>.
               </p>
+            </>
+          )}
+
+          {tab === 'team' && (
+            <>
+              <p style={{ margin: 0 }}><strong>About the Tech Team</strong></p>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                BD-Pharm was conceived and built by UNILAG Pharm. D. students to give the Faculty of Pharmacy a clean, private home for study materials, discussions, and updates.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+                {TECH_TEAM.map((member) => (
+                  <div
+                    key={member.name}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px 14px',
+                      borderRadius: 'var(--radius-lg, 14px)',
+                      border: '0.5px solid var(--border)',
+                      background: 'var(--surface-muted)'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '44px',
+                        height: '44px',
+                        borderRadius: '50%',
+                        background: 'var(--primary)',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700,
+                        fontSize: '0.92rem',
+                        flexShrink: 0
+                      }}
+                      aria-hidden="true"
+                    >
+                      {member.initials}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
+                        {member.name}
+                      </div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)' }}>
+                        {member.role}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {member.level}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </>
           )}
 
