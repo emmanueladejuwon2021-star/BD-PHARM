@@ -120,6 +120,70 @@ const DEFAULT_FAQS = [
     category: 'Courses',
     order: 14,
     isPublished: true
+  },
+  {
+    question: 'How do exams, tests, and pass marks work in Pharmacy?',
+    answer:
+      'Every course has an end-of-semester exam. Tests, reports, and classwork (Continuous Assessment) count for 30% of your final score, and the final exam makes up the remaining 70%. The normal pass mark for compulsory courses is 50% (grade C). However, to meet Pharmacy Council of Nigeria (PCN) rules, you must score at least 60% in Dispensing Practicals (PCT-CM 203, 204, 303, and 306) and Forensic Pharmacy (CLI 323). If you fail a compulsory course, you repeat it the next time the department offers it.',
+    category: 'Exams & Grading',
+    order: 15,
+    isPublished: true
+  },
+  {
+    question: 'How are grades, GP, GPA, and CGPA calculated?',
+    answer:
+      'Courses are worth between 1 and 3 credit units. Scoring scale: 70–100% is A (5 points), 60–69% is B (4), 50–59% is C (3), 45–49% is D (2), 40–44% is E (1), and below 50% counts as F (0) for Pharmacy pass/fail. Grade Point (GP) = grade points × credit units. Your Semester GPA = total GP ÷ total credit units for that semester. Your CGPA = total GP across all semesters ÷ total credit units taken so far. A CGPA of 2.50–5.00 is PASS; 0.00–2.49 is FAIL.',
+    category: 'Exams & Grading',
+    order: 16,
+    isPublished: true
+  },
+  {
+    question: 'What do Good Standing, Warning, Probation, and Withdrawal mean?',
+    answer:
+      'Good Standing: Both your semester GPA and CGPA are 2.50 or higher. Warning (not for 1st-year entrants): You were in Good Standing, your CGPA is still 2.50+, but this semester dipped below 2.50. Probation: You drop onto Probation if (a) you were on Warning and scored below 2.50 again, (b) you were in Good Standing and BOTH your GPA and CGPA fell below 2.50, or (c) you were on Probation, scored 2.50+ this semester, but your CGPA is still below 2.50 (2nd Probation). Withdrawal (asked to leave): You must withdraw if (a) you have 2 consecutive probations and your CGPA is still below 2.50 on the 3rd check (even with a 2.50+ semester), (b) you were on Probation and your semester GPA drops below 2.50 again, or (c) you are absent for 3 consecutive semesters.',
+    category: 'Exams & Grading',
+    order: 17,
+    isPublished: true
+  },
+  {
+    question: 'What are the rules for new students (100L UTME, 200L Direct Entry) and moving to 200L?',
+    answer:
+      'To move from 100L into 200L Pharmacy, you must score at least 50% in every single 100L course (including GST) AND have a CGPA of at least 2.50. For first-year entrants (100L UTME or 200L Direct Entry): (1) 1st semester below 2.50 = Probation; 2nd semester below 2.50 = Withdrawal. (2) 1st semester 2.50+, 2nd semester below 2.50 = Probation; next semester below 2.50 = Withdrawal. (3) 1st semester below 2.50 = Probation; 2nd semester 2.50+ but CGPA still below 2.50 = 2nd Probation; next semester CGPA still below 2.50 = Withdrawal.',
+    category: 'Exams & Grading',
+    order: 18,
+    isPublished: true
+  },
+  {
+    question: 'What is required for the Final Year (600L) Pharm. D. Project?',
+    answer:
+      'In Part VI (600L), you take compulsory courses, one research project, and at least one elective in that same subject area. Your department assigns a supervisor. You will do background reading, run experiments, analyze results, and submit a typed and bound project report of 30–60 pages. Afterwards, you present a seminar and take an oral exam in front of a panel of departmental examiners before your final mark is awarded.',
+    category: 'Courses',
+    order: 19,
+    isPublished: true
+  },
+  {
+    question: 'What are the exact 100 Level Pharmacy courses and units?',
+    answer:
+      '100L 1st Semester (21 compulsory units): GST 111 Communication in English (2), BIO 101 General Biology I (2), BIO 107 Practical I (1), CHM-CM101 General Chemistry I (2), CHM 107 Practical I (1), MTH 101 Elementary Mathematics I (2), PHY-CM101 General Physics I (2), PHY-CM103 General Physics III (2), PHY-CM107 Practical III (1), PCY 101 Introduction to Pharmacy (1), COS 101 Introduction to Computing Science (3), ZOO 101 Mammalian Body (2). 100L 2nd Semester (17 compulsory units): GST 112 Nigerian Peoples and Culture (2), BIO 102 General Biology II (2), BIO 108 Practical II (1), CHM-CM102 General Chemistry II (2), CHM-CM108 Practical II (1), MTH 102 Elementary Mathematics II Calculus (2), PHY-CM102 General Physics II (2), PHY-CM104 General Physics IV (2), PHY-CM108 Practical II (1), ZOO 102 Animal Diversity (2).',
+    category: 'Course Lists',
+    order: 20,
+    isPublished: true
+  },
+  {
+    question: 'What are the exact 200 Level Pharmacy courses and units?',
+    answer:
+      '200L 1st Semester (22 compulsory units): ENT 211 Entrepreneurship and Innovation (2), LAG-ANA 211 Introduction to Anatomy (2), ANA-CM202 Histology of Basic Tissues (1), BCH-CM201 General Biochemistry I (2), BCH-CM203 Practical (1), PIO 201 Introductory Physiology and Blood (2), PCG-CM201A Introduction to Pharmacognosy (2), PCG-CM201B Practical (1), PCH 201A Physical Pharmaceutical Chemistry (2), PCH 201B Practical (1), PCT-CM 201 Pharmaceutics (2), PCT-CM 203 Dispensing Practical I (1, 60% pass mark), PHM 201A Introduction to Pharmaceutical Microbiology (2), PHM 201B Practical (1). 200L 2nd Semester (17 compulsory + 4 elective units): GST 212 Philosophy, Logic and Human Existence (2), ANA-CM203 General and Systemic Embryology (2), BCH-CM202 General Biochemistry II (2), LAG-PIO 213 Sensory and Motor Physiology (2), PIO 218 Laboratory Physiology I (1), PCH 202A Inorganic Pharmaceutical Chemistry (2), PCH 202B Practical (1), PCT-CM202 Pharmaceutical Preparations and Calculations (2), PCT-CM204 Dispensing Practical II (1, 60% pass mark), LAG-PHM 202 Microbial Culture and Identification Techniques (2). Electives: LAG-PCH 204A Organic Pharm Chem I (2), LAG-PCH 204B Practical (1), LAG-PCG 214 Crude Drugs of Biological Origin (1).',
+    category: 'Course Lists',
+    order: 21,
+    isPublished: true
+  },
+  {
+    question: 'What are the exact 300 Level 1st Semester Pharmacy courses and units?',
+    answer:
+      '300L 1st Semester (20 compulsory + 2 elective units): CLI 301 Biopharmaceutics and Pharmacokinetics (3, 45 lecture hrs), PCG-CM301 Pharmacognosy I (2, 30 lecture hrs), PCG-CM303 Practical (1, 45 practical hrs), PCH-CM301 Organic Pharmaceutical Chemistry II (2, 30 lecture hrs), PCH-CM303 Practical (1, 45 practical hrs), PCT-CM301 Physical Pharmaceutics (3, 30 lecture + 45 practical hrs), PCT-CM303 Dispensing Practical III (1, 45 practical hrs, 60% pass mark), PHM 301 Applied Pharmaceutical Microbiology (2, 30 lecture hrs), PHM 303 Practical (1, 45 practical hrs), SAP 301 Pharmacy Administration I (2, 30 lecture hrs), PHA 301 General Principles of Pharmacology (2, 30 lecture + 45 practical hrs). Elective: LAG-CLI 303 Introduction to Drug/Medication, Herbal and Cosmetic Misuse and Abuse (2, 30 lecture hrs).',
+    category: 'Course Lists',
+    order: 22,
+    isPublished: true
   }
 ];
 

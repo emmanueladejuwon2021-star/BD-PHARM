@@ -89,6 +89,27 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
               <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
                 GST 111 (English), GST 112 (Nigerian Peoples &amp; Cultures), ENT 211 (Entrepreneurship &amp; Innovation), GST 212 (Philosophy &amp; Logic), GST 312 (Peace &amp; Conflict Resolution), and ENT 312 (Venture Creation).
               </p>
+
+              <p style={{ margin: '4px 0 0' }}><strong>Exams, Grading &amp; Pass Marks</strong></p>
+              <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li><strong>Continuous Assessment:</strong> 30% of every course score; final exam is 70%. Credit units range from 1 to 3.</li>
+                <li><strong>Grades:</strong> A (70–100%, 5 pts), B (60–69%, 4 pts), C (50–59%, 3 pts), D (45–49%, 2 pts), E (40–44%, 1 pt), F (&lt;50%, 0 pts). Overall CGPA of <strong>2.50–5.00 = PASS</strong>; 0.00–2.49 = FAIL.</li>
+                <li><strong>60% Special Pass Mark:</strong> Dispensing Practicals (<strong>PCT-CM 203, 204, 303, 306</strong>) and Forensic Pharmacy (<strong>CLI 323</strong>) require at least 60% under PCN rules.</li>
+                <li><strong>Failed Compulsory Courses:</strong> Must be repeated the next time the department offers them.</li>
+              </ul>
+
+              <p style={{ margin: '4px 0 0' }}><strong>Academic Standing (Simple Guide)</strong></p>
+              <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li><strong>Good Standing:</strong> Semester GPA and CGPA both 2.50 or higher.</li>
+                <li><strong>Warning:</strong> CGPA still 2.50+, but semester GPA fell below 2.50 (does not apply to 1st-year entrants).</li>
+                <li><strong>Probation &amp; Withdrawal:</strong> Low GPA/CGPA triggers probation; repeated probations or being absent for 3 consecutive semesters leads to withdrawal.</li>
+                <li><strong>100L → 200L Pharmacy:</strong> You need at least <strong>50% in every 100L course</strong> (including GST) and a <strong>2.50+ CGPA</strong>.</li>
+              </ul>
+
+              <p style={{ margin: '4px 0 0' }}><strong>Final Year (600L) Pharm. D. Project</strong></p>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                Includes compulsory courses, an elective in your project area, a supervised research project (30–60 pages typed and bound), a seminar presentation, and an oral exam. Full 100L–300L course lists are available under <strong>Help &amp; Support → FAQs</strong>.
+              </p>
             </>
           )}
 
