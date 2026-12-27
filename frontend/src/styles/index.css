@@ -50,8 +50,8 @@
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.22);
   --bg-card: var(--surface);
   --text-primary: var(--text-main);
-  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', sans-serif;
-  --font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --font-display: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --font-family: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', sans-serif;
   --header-height: 52px;
   --sidebar-width: 212px;
   --page-gutter: 14px;
