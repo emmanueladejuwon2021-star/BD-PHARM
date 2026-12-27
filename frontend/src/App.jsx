@@ -108,7 +108,8 @@ export default function App() {
 
   const fromHistoryRef = useRef(false);
   const historyReadyRef = useRef(false);
-  const modalPushedRef = useRef(false);
+  const ignoringNextPopRef = useRef(false);
+  const prevModalCountRef = useRef(0);
   const activeViewRef = useRef(activeView);
   const openModalStateRef = useRef({
     isSearchOpen: false,
@@ -144,7 +145,12 @@ export default function App() {
       const currentHash = window.location.hash || '';
       const isViewingSpecificPost = activeView === 'feed' && currentHash.startsWith('#post/');
       if (currentHash !== targetHash && !isViewingSpecificPost) {
-        window.history.pushState({ view: activeView }, '', targetHash);
+        if (window.history.state?.modal) {
+          // Replacing an open modal's temporary entry prevents a ghost entry behind the new page
+          window.history.replaceState({ view: activeView }, '', targetHash);
+        } else {
+          window.history.pushState({ view: activeView }, '', targetHash);
+        }
       }
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         window.scrollTo({ top: 0, behavior: 'auto' });
@@ -155,28 +161,29 @@ export default function App() {
   useEffect(() => {
     const closeTopModalIfOpen = () => {
       const m = openModalStateRef.current;
+      // Close topmost overlay first (PeerProfile often opens on top of Search/Notifications)
       if (m.selectedPeer) {
         setSelectedPeer(null);
         return true;
       }
-      if (m.isSearchOpen) {
-        setIsSearchOpen(false);
-        return true;
-      }
-      if (m.isNotificationsOpen) {
-        setIsNotificationsOpen(false);
-        return true;
-      }
-      if (m.isSupportOpen) {
-        setIsSupportOpen(false);
+      if (m.isAdminAccessOpen) {
+        setIsAdminAccessOpen(false);
         return true;
       }
       if (m.legalTab) {
         setLegalTab(null);
         return true;
       }
-      if (m.isAdminAccessOpen) {
-        setIsAdminAccessOpen(false);
+      if (m.isSupportOpen) {
+        setIsSupportOpen(false);
+        return true;
+      }
+      if (m.isNotificationsOpen) {
+        setIsNotificationsOpen(false);
+        return true;
+      }
+      if (m.isSearchOpen) {
+        setIsSearchOpen(false);
         return true;
       }
       return false;
@@ -199,17 +206,19 @@ export default function App() {
         }
         const postMatch = h.match(/^#post\/([^/?#]+)$/);
         if (postMatch) {
-          if (isHistoryPop) fromHistoryRef.current = true;
           setSelectedPostId(decodeURIComponent(postMatch[1]));
-          setActiveView('feed');
+          if (activeViewRef.current !== 'feed') {
+            if (isHistoryPop) fromHistoryRef.current = true;
+            setActiveView('feed');
+          }
           return;
         }
         const viewName = h.replace(/^#/, '');
         const resolvedView = viewName === 'home' || viewName === '' ? 'feed' : viewName;
         if (VALID_VIEWS.includes(resolvedView)) {
-          if (isHistoryPop) fromHistoryRef.current = true;
           setSelectedPostId(null);
           if (resolvedView !== activeViewRef.current) {
+            if (isHistoryPop) fromHistoryRef.current = true;
             setActiveView(resolvedView);
           }
         }
@@ -219,14 +228,22 @@ export default function App() {
     applyHashRoute(window.location.hash, false);
 
     const onPopState = () => {
-      if (modalPushedRef.current && closeTopModalIfOpen()) {
-        modalPushedRef.current = false;
+      if (ignoringNextPopRef.current) {
+        ignoringNextPopRef.current = false;
+        return;
+      }
+      if (prevModalCountRef.current > 0 && closeTopModalIfOpen()) {
+        // Decrease count synchronously so the modal effect won't trigger a second history.back()
+        prevModalCountRef.current = Math.max(0, prevModalCountRef.current - 1);
         return;
       }
       applyHashRoute(window.location.hash, true);
     };
 
-    const syncHash = () => applyHashRoute(window.location.hash, true);
+    const syncHash = () => {
+      if (ignoringNextPopRef.current) return;
+      applyHashRoute(window.location.hash, true);
+    };
     window.addEventListener('popstate', onPopState);
     window.addEventListener('hashchange', syncHash);
 
@@ -252,16 +269,22 @@ export default function App() {
   const openPostInFeed = (postId) => {
     if (!postId) {
       setSelectedPostId(null);
-      setActiveView('feed');
+      if (activeViewRef.current !== 'feed') setActiveView('feed');
       return;
     }
     setSelectedPostId(postId);
-    fromHistoryRef.current = true;
-    setActiveView('feed');
+    if (activeViewRef.current !== 'feed') {
+      fromHistoryRef.current = true;
+      setActiveView('feed');
+    }
     try {
       const target = `#post/${encodeURIComponent(postId)}`;
       if (window.location.hash !== target) {
-        window.history.pushState({ view: 'feed', postId }, '', target);
+        if (window.history.state?.modal) {
+          window.history.replaceState({ view: 'feed', postId }, '', target);
+        } else {
+          window.history.pushState({ view: 'feed', postId }, '', target);
+        }
       }
     } catch (_) {}
   };
@@ -303,30 +326,34 @@ export default function App() {
       isAdminAccessOpen,
       selectedPeer
     };
-    const anyModalOpen = Boolean(
-      isSearchOpen ||
-      isNotificationsOpen ||
-      isSupportOpen ||
-      legalTab ||
-      isAdminAccessOpen ||
+    const nextCount = [
+      isSearchOpen,
+      isNotificationsOpen,
+      isSupportOpen,
+      legalTab,
+      isAdminAccessOpen,
       selectedPeer
-    );
+    ].filter(Boolean).length;
+    const prevCount = prevModalCountRef.current;
+    prevModalCountRef.current = nextCount;
+
     try {
-      if (anyModalOpen && !modalPushedRef.current) {
-        modalPushedRef.current = true;
-        window.history.pushState(
-          { view: activeViewRef.current, modal: true },
-          '',
-          window.location.hash || `#${activeViewRef.current}`
-        );
-      } else if (!anyModalOpen && modalPushedRef.current) {
-        modalPushedRef.current = false;
-        if (window.history.state?.modal) {
-          window.history.replaceState(
-            { view: activeViewRef.current },
+      if (nextCount > prevCount) {
+        // Push one history entry per newly opened overlay so stacked modals unwind one by one
+        const delta = nextCount - prevCount;
+        for (let i = 0; i < delta; i++) {
+          window.history.pushState(
+            { view: activeViewRef.current, modal: true, modalDepth: prevCount + i + 1 },
             '',
             window.location.hash || `#${activeViewRef.current}`
           );
+        }
+      } else if (nextCount < prevCount && window.history.state?.modal) {
+        // User closed a modal manually (X / Escape / backdrop); pop its dummy history entry cleanly
+        const delta = prevCount - nextCount;
+        if (delta === 1) {
+          ignoringNextPopRef.current = true;
+          window.history.back();
         }
       }
     } catch (_) {}
@@ -444,7 +471,21 @@ export default function App() {
     localStorage.removeItem('pharmalink_user');
     setToken(null);
     setUser(null);
-    setActiveView('feed');
+    setSelectedPostId(null);
+    setIsSearchOpen(false);
+    setIsNotificationsOpen(false);
+    setIsSupportOpen(false);
+    setLegalTab(null);
+    setIsAdminAccessOpen(false);
+    setSelectedPeer(null);
+    prevModalCountRef.current = 0;
+    try {
+      window.history.replaceState({ view: 'feed' }, '', '#feed');
+    } catch (_) {}
+    if (activeView !== 'feed') {
+      fromHistoryRef.current = true;
+      setActiveView('feed');
+    }
   };
 
   const handleStatusUpdated = (newStatus) => {
@@ -455,6 +496,17 @@ export default function App() {
 
   const isStaff = user && (user.role === 'admin' || user.role === 'moderator');
   const isLockedUnverified = Boolean(user && !isStaff && (user.verificationStatus !== 'verified' || user.isSuspended));
+
+  // Prevent blank screen if a non-staff user reloads or hits Back onto #admin
+  useEffect(() => {
+    if (user && !isStaff && activeView === 'admin') {
+      try {
+        window.history.replaceState({ view: 'feed' }, '', '#feed');
+      } catch (_) {}
+      fromHistoryRef.current = true;
+      setActiveView('feed');
+    }
+  }, [user, isStaff, activeView]);
 
   const handleSecretAdminTap = () => {
     if (adminTapTimerRef.current) {
