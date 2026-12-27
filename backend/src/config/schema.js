@@ -31,7 +31,13 @@ const TABLES = [
   'push_subscriptions',
   'password_resets',
   'system_settings',
-  'user_warnings'
+  'user_warnings',
+  'polls',
+  'poll_votes',
+  'qa_questions',
+  'community_reviews',
+  'campus_moments',
+  'moment_likes'
 ];
 
 async function dropLegacyIncompatibleTables(db) {
@@ -141,7 +147,10 @@ async function initializeTursoSchema(db) {
     `CREATE INDEX IF NOT EXISTS idx_points_user_dedupe ON point_transactions (json_extract(data, '$.user'), json_extract(data, '$.dedupeKey'))`,
     `CREATE INDEX IF NOT EXISTS idx_post_views_target ON post_views (json_extract(data, '$.post'), json_extract(data, '$.user'))`,
     `CREATE INDEX IF NOT EXISTS idx_courses_code ON courses (json_extract(data, '$.code'))`,
-    `CREATE INDEX IF NOT EXISTS idx_courses_dept_level ON courses (json_extract(data, '$.department'), json_extract(data, '$.level'))`
+    `CREATE INDEX IF NOT EXISTS idx_courses_dept_level ON courses (json_extract(data, '$.department'), json_extract(data, '$.level'))`,
+    `CREATE INDEX IF NOT EXISTS idx_poll_votes_pair ON poll_votes (json_extract(data, '$.pollId'), json_extract(data, '$.userId'))`,
+    `CREATE INDEX IF NOT EXISTS idx_moment_likes_pair ON moment_likes (json_extract(data, '$.momentId'), json_extract(data, '$.userId'))`,
+    `CREATE INDEX IF NOT EXISTS idx_reviews_cat ON community_reviews (json_extract(data, '$.category'))`
   ];
 
   for (const idxSql of expressionIndexes) {

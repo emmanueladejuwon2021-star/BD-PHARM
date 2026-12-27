@@ -15,7 +15,8 @@ import {
   Trophy,
   Sun,
   Moon,
-  MessageCircle
+  MessageCircle,
+  Sparkles
 } from 'lucide-react';
 import AuthModal from './components/AuthModal';
 import FeedSection from './components/FeedSection';
@@ -41,6 +42,7 @@ const GamificationSection = lazy(() => import('./components/GamificationSection'
 const HelpSupportModal = lazy(() => import('./components/HelpSupportModal'));
 const QuizQuestsSection = lazy(() => import('./components/QuizQuestsSection'));
 const PeerProfileModal = lazy(() => import('./components/PeerProfileModal'));
+const CommunityHub = lazy(() => import('./components/CommunityHub'));
 import './App.css';
 
 export default function App() {
@@ -537,6 +539,18 @@ export default function App() {
           <div className="nav-divider" />
           <div className="nav-group-label">Study & Rank</div>
           <a
+            href="#hub"
+            className={`nav-link ${activeView === 'hub' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('hub');
+            }}
+            data-testid="nav-hub"
+          >
+            <Sparkles />
+            <span>Community Hub</span>
+          </a>
+          <a
             href="#quizzes"
             className={`nav-link ${activeView === 'quizzes' ? 'active' : ''}`}
             onClick={(e) => {
@@ -754,6 +768,9 @@ export default function App() {
               {/* Daily Dose Quizzes & Side Quests (EPIC-019 & EPIC-020) */}
               {activeView === 'quizzes' && <QuizQuestsSection user={user} token={token} />}
 
+              {/* Community Hub (Polls, Ask a Senior, Class Battle, Reviews, Campus Moments) */}
+              {activeView === 'hub' && <CommunityHub user={user} token={token} />}
+
               {/* Admin Console & Verification Queue (dedicated sidebar shell) */}
               {activeView === 'admin' && isStaff && (
                 <AdminConsole
@@ -791,6 +808,18 @@ export default function App() {
                     </p>
 
                     <div className="feature-grid">
+                      <button
+                        type="button"
+                        className="feature-box feature-box-btn"
+                        onClick={() => setActiveView('hub')}
+                        data-testid="home-shortcut-hub"
+                      >
+                        <h4>Community Hub</h4>
+                        <p>
+                          Vote in polls, ask seniors anonymously, check the class battle scoreboard, share reviews &amp; campus moments.
+                        </p>
+                      </button>
+
                       <button
                         type="button"
                         className="feature-box feature-box-btn"

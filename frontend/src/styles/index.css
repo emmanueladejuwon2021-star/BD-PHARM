@@ -1439,4 +1439,485 @@ html.dark .segmented-tab-btn.active {
   transform: scale(0.97);
 }
 
+/* ============================================================================
+   Community Hub (Polls, Ask a Senior, Class Battle, Reviews, Campus Moments)
+   ============================================================================ */
+.hub-shell {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.hub-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--tabs-bg);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.hub-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.hub-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 0 auto;
+  padding: 7px 12px;
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hub-tab-btn.active {
+  background: var(--tabs-active-bg);
+  color: var(--primary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 0.5px 1px rgba(0, 0, 0, 0.05);
+}
+
+html.dark .hub-tab-btn.active {
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+.hub-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-card {
+  padding: 14px 16px;
+  margin-bottom: 0;
+  border-radius: var(--radius-xl);
+}
+
+.hub-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hub-card-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+
+.hub-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.hub-meta-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.hub-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  border-radius: var(--radius-xl);
+}
+
+.hub-empty strong {
+  color: var(--text-main);
+  font-size: 14.5px;
+}
+
+.hub-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.hub-pill.subtle {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.hub-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .hub-icon-btn:hover {
+    background: var(--surface-muted);
+    color: var(--danger, #dc2626);
+  }
+}
+
+.hub-link-btn {
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Polls */
+.hub-poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hub-poll-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.hub-poll-opt:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.hub-poll-opt.selected {
+  border-color: var(--primary);
+}
+
+.hub-poll-opt:disabled {
+  cursor: default;
+  opacity: 0.9;
+}
+
+.hub-poll-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--primary-light);
+  transition: width 0.35s ease;
+  pointer-events: none;
+}
+
+.hub-poll-opt.selected .hub-poll-fill {
+  background: rgba(3, 102, 71, 0.2);
+}
+
+html.dark .hub-poll-opt.selected .hub-poll-fill {
+  background: rgba(15, 138, 95, 0.32);
+}
+
+.hub-poll-label,
+.hub-poll-pct {
+  position: relative;
+  z-index: 1;
+}
+
+.hub-poll-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+/* Ask a Senior Q&A */
+.hub-qa-text {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-main);
+  white-space: pre-wrap;
+}
+
+.hub-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--border);
+}
+
+.hub-answer-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.hub-answer-item p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.hub-answer-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.hub-reply-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.hub-reply-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* Class Battle */
+.hub-crown-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 0;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.1), var(--surface));
+  border: 1px solid rgba(217, 119, 6, 0.25);
+}
+
+.hub-crown-card strong {
+  display: block;
+  font-size: 15px;
+  color: var(--text-main);
+}
+
+.hub-crown-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #b45309;
+  margin-bottom: 2px;
+}
+
+html.dark .hub-crown-label {
+  color: #fbbf24;
+}
+
+.hub-battle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-battle-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.hub-battle-row.mine {
+  border: 1px solid var(--primary);
+  background: var(--primary-light);
+}
+
+.hub-battle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+}
+
+.hub-battle-top > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hub-battle-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.hub-battle-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.4s ease;
+}
+
+/* Filter Pills (Reviews & Moments) */
+.hub-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.hub-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.hub-filter-pill {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.hub-filter-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+/* Campus Moments */
+.hub-moments-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 680px) {
+  .hub-moments-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.hub-moment-card {
+  padding: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+}
+
+.hub-moment-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  background: var(--surface-muted);
+}
+
+.hub-moment-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.hub-moment-body p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+
+.hub-like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.hub-like-btn.liked {
+  color: #e11d48;
+  background: rgba(225, 29, 72, 0.1);
+}
+
+
 

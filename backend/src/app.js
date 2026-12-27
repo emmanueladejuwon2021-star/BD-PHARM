@@ -71,6 +71,7 @@ app.use('/api/verification', largeBodyParser, largeUrlParser);
 app.use('/api/posts', largeBodyParser, largeUrlParser);
 app.use('/api/materials', largeBodyParser, largeUrlParser);
 app.use('/api/messages', largeBodyParser, largeUrlParser);
+app.use('/api/engagement', largeBodyParser, largeUrlParser);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
@@ -122,6 +123,7 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/messages', require('./routes/chatRoutes'));
 app.use('/api/push', require('./routes/pushRoutes'));
+app.use('/api/engagement', require('./routes/engagementRoutes'));
 
 // Serve built frontend SPA when available outside unit test environment
 const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
