@@ -117,11 +117,39 @@ async function initializeTursoSchema(db) {
 
   if (typeof db.batch === 'function') {
     await db.batch(statements, 'write');
-    return;
+  } else {
+    for (const sql of statements) {
+      await db.execute(sql);
+    }
   }
 
-  for (const sql of statements) {
-    await db.execute(sql);
+  // Expression indexes on hottest JSON fields for O(log n) lookups as data scales
+  const expressionIndexes = [
+    `CREATE INDEX IF NOT EXISTS idx_users_email ON users (json_extract(data, '$.email'))`,
+    `CREATE INDEX IF NOT EXISTS idx_users_matric ON users (json_extract(data, '$.matricNumber'))`,
+    `CREATE INDEX IF NOT EXISTS idx_users_role ON users (json_extract(data, '$.role'))`,
+    `CREATE INDEX IF NOT EXISTS idx_users_status ON users (json_extract(data, '$.verificationStatus'))`,
+    `CREATE INDEX IF NOT EXISTS idx_users_level ON users (json_extract(data, '$.level'))`,
+    `CREATE INDEX IF NOT EXISTS idx_posts_author ON posts (json_extract(data, '$.author'))`,
+    `CREATE INDEX IF NOT EXISTS idx_posts_level ON posts (json_extract(data, '$.targetLevel'))`,
+    `CREATE INDEX IF NOT EXISTS idx_comments_post ON comments (json_extract(data, '$.post'))`,
+    `CREATE INDEX IF NOT EXISTS idx_likes_post_user ON likes (json_extract(data, '$.post'), json_extract(data, '$.user'))`,
+    `CREATE INDEX IF NOT EXISTS idx_follows_pair ON follows (json_extract(data, '$.follower'), json_extract(data, '$.following'))`,
+    `CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications (json_extract(data, '$.recipient'), json_extract(data, '$.isRead'))`,
+    `CREATE INDEX IF NOT EXISTS idx_materials_level_dept ON materials (json_extract(data, '$.level'), json_extract(data, '$.department'))`,
+    `CREATE INDEX IF NOT EXISTS idx_messages_convo ON messages (json_extract(data, '$.conversation'))`,
+    `CREATE INDEX IF NOT EXISTS idx_points_user_dedupe ON point_transactions (json_extract(data, '$.user'), json_extract(data, '$.dedupeKey'))`,
+    `CREATE INDEX IF NOT EXISTS idx_post_views_target ON post_views (json_extract(data, '$.post'), json_extract(data, '$.user'))`,
+    `CREATE INDEX IF NOT EXISTS idx_courses_code ON courses (json_extract(data, '$.code'))`,
+    `CREATE INDEX IF NOT EXISTS idx_courses_dept_level ON courses (json_extract(data, '$.department'), json_extract(data, '$.level'))`
+  ];
+
+  for (const idxSql of expressionIndexes) {
+    try {
+      await db.execute(idxSql);
+    } catch (_) {
+      // Non-fatal: continue if engine/version does not support a specific expression index
+    }
   }
 }
 

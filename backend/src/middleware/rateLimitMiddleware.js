@@ -27,7 +27,46 @@ const authLimiter = rateLimit({
   }
 });
 
+const searchLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  message: {
+    success: false,
+    message: 'Too many searches in a short time. Please wait a few seconds and try again.'
+  }
+});
+
+const writeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 45,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  message: {
+    success: false,
+    message: 'You are posting or messaging too quickly. Please slow down and try again.'
+  }
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  message: {
+    success: false,
+    message: 'Too many uploads right now. Please try again in a few minutes.'
+  }
+});
+
 module.exports = {
   apiLimiter,
-  authLimiter
+  authLimiter,
+  searchLimiter,
+  writeLimiter,
+  uploadLimiter
 };

@@ -22,32 +22,38 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const supportRoutes = require('./routes/supportRoutes');
 const gamificationRoutes = require('./routes/gamificationRoutes');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
-const { apiLimiter, authLimiter } = require('./middleware/rateLimitMiddleware');
+const { apiLimiter, authLimiter, searchLimiter } = require('./middleware/rateLimitMiddleware');
+const { sanitizeRequest, extraSecurityHeaders } = require('./middleware/securityMiddleware');
 
 const app = express();
 
-// Trust first proxy (Render, Nginx, etc.) for accurate rate-limiting IP
+// Hide framework fingerprint
+app.disable('x-powered-by');
+
+// Trust first proxy (Render, Vercel, Nginx, etc.) for accurate rate-limiting IP
 app.set('trust proxy', 1);
 
-// Security HTTP headers (iframe & font friendly for AI Studio preview)
+// Security HTTP headers (iframe & font friendly for preview environments)
 app.use(
   helmet({
     contentSecurityPolicy: false,
     frameguard: false,
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
   })
 );
+app.use(extraSecurityHeaders);
 
-// CORS configuration
+// CORS configuration (deny unknown origins in production even if allowlist is empty)
 app.use(
   cors({
     origin(origin, callback) {
       // Allow same-origin requests, server-to-server calls, and non-production previews
-      if (!origin || config.env !== 'production' || config.allowedOrigins.length === 0) {
+      if (!origin || config.env !== 'production') {
         return callback(null, true);
       }
       const normalized = origin.replace(/\/$/, '');
-      if (config.allowedOrigins.includes(normalized)) {
+      if (config.allowedOrigins.length > 0 && config.allowedOrigins.includes(normalized)) {
         return callback(null, true);
       }
       return callback(null, false);
@@ -57,20 +63,37 @@ app.use(
   })
 );
 
-// Body parsers
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Tighter body limits globally (larger limit only on upload/auth routes that carry base64 images)
+const largeBodyParser = express.json({ limit: '6mb' });
+const largeUrlParser = express.urlencoded({ extended: true, limit: '6mb' });
+app.use('/api/auth', largeBodyParser, largeUrlParser);
+app.use('/api/verification', largeBodyParser, largeUrlParser);
+app.use('/api/posts', largeBodyParser, largeUrlParser);
+app.use('/api/materials', largeBodyParser, largeUrlParser);
+app.use('/api/messages', largeBodyParser, largeUrlParser);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// Strip prototype-pollution and operator-injection keys on all requests
+app.use(sanitizeRequest);
 
 // Logging (skip during tests)
 if (config.env !== 'test') {
   app.use(morgan('dev'));
 }
 
-// Static serving for local file uploads
+// Static serving for local file uploads (hardened against stored XSS)
+const SAFE_INLINE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 if (config.storage.provider === 'local') {
   app.use('/uploads', express.static(config.storage.localDir, {
-    setHeaders: (res) => {
+    dotfiles: 'deny',
+    index: false,
+    setHeaders: (res, filePath) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      const ext = path.extname(filePath || '').toLowerCase();
+      if (!SAFE_INLINE_EXT.has(ext)) {
+        res.setHeader('Content-Disposition', 'attachment');
+      }
     }
   }));
 }
@@ -87,7 +110,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/materials', materialRoutes);
-app.use('/api/search', searchRoutes);
+app.use('/api/search', searchLimiter, searchRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/admin', adminRoutes);
@@ -105,11 +128,22 @@ const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
 const frontendIndexPath = path.join(frontendDistDir, 'index.html');
 const isTestEnv = config.env === 'test' || Boolean(process.env.JEST_WORKER_ID);
 if (!isTestEnv && fs.existsSync(frontendIndexPath)) {
-  app.use(express.static(frontendDistDir));
+  app.use('/assets', express.static(path.join(frontendDistDir, 'assets'), {
+    maxAge: '1y',
+    immutable: true
+  }));
+  app.use(express.static(frontendDistDir, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
+  }));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
       return next();
     }
+    res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(frontendIndexPath);
   });
 } else {

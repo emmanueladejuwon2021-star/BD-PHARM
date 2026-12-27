@@ -12,10 +12,14 @@ const { sendNotification } = require('./notificationController');
 const { recordAudit } = require('../services/auditService');
 const { getSystemSettings } = require('../services/systemSettingsService');
 const { BADGES } = require('../services/pointsService');
+const { appCache } = require('../utils/cache');
 
 const escapeRegex = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const csvCell = (val) => {
-  const str = String(val ?? '').replace(/\r?\n/g, ' ');
+  let str = String(val ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   return `"${str.replace(/"/g, '""')}"`;
 };
 
@@ -409,17 +413,23 @@ async function getAdminSettings(req, res, next) {
 
 async function getPublicSystemStatus(req, res, next) {
   try {
+    const cacheKey = 'system:publicStatus';
+    const cached = appCache.get(cacheKey);
+    if (cached && process.env.NODE_ENV !== 'test') {
+      return res.status(200).json({ success: true, status: cached });
+    }
     const settings = await getSystemSettings();
-    return res.status(200).json({
-      success: true,
-      status: {
-        maintenanceMode: Boolean(settings.maintenanceMode),
-        postingFreeze: Boolean(settings.postingFreeze),
-        uploadsFreeze: Boolean(settings.uploadsFreeze),
-        signupsFreeze: Boolean(settings.signupsFreeze),
-        maintenanceMessage: settings.maintenanceMessage || ''
-      }
-    });
+    const status = {
+      maintenanceMode: Boolean(settings.maintenanceMode),
+      postingFreeze: Boolean(settings.postingFreeze),
+      uploadsFreeze: Boolean(settings.uploadsFreeze),
+      signupsFreeze: Boolean(settings.signupsFreeze),
+      maintenanceMessage: settings.maintenanceMessage || ''
+    };
+    if (process.env.NODE_ENV !== 'test') {
+      appCache.set(cacheKey, status, 15 * 1000);
+    }
+    return res.status(200).json({ success: true, status });
   } catch (err) {
     next(err);
   }
@@ -446,6 +456,7 @@ async function updateAdminSettings(req, res, next) {
       settings.rolePermissions = { ...(settings.rolePermissions || {}), ...b.rolePermissions };
     }
     await settings.save();
+    appCache.del('system:publicStatus');
     await recordAudit({
       actor: req.user._id,
       action: 'system_settings_updated',

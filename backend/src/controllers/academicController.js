@@ -1,6 +1,7 @@
 const AcademicSession = require('../models/AcademicSession');
 const Course = require('../models/Course');
 const { ensureHandbookCourses } = require('../services/handbookCourses');
+const { appCache } = require('../utils/cache');
 const COURSE_LEVELS = ['100L', '200L', '300L', '400L', '500L', '600L'];
 const {
   DEPARTMENTS,
@@ -19,6 +20,11 @@ const {
  */
 async function getDepartments(req, res, next) {
   try {
+    const cacheKey = 'academic:departments';
+    const cached = appCache.get(cacheKey);
+    if (cached && process.env.NODE_ENV !== 'test') {
+      return res.status(200).json({ success: true, departments: cached });
+    }
     await ensureHandbookCourses();
     // Count active courses per department
     const courseCounts = await Course.aggregate([
@@ -35,6 +41,10 @@ async function getDepartments(req, res, next) {
       ...dept,
       courseCount: countMap[dept.code] || 0
     }));
+
+    if (process.env.NODE_ENV !== 'test') {
+      appCache.set(cacheKey, enrichedDepartments, 60 * 1000);
+    }
 
     return res.status(200).json({
       success: true,

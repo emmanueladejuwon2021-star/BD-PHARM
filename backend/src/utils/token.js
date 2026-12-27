@@ -12,13 +12,14 @@ function generateToken(user) {
     },
     config.jwtSecret,
     {
+      algorithm: 'HS256',
       expiresIn: config.jwtExpiresIn
     }
   );
 }
 
 function verifyToken(token) {
-  return jwt.verify(token, config.jwtSecret);
+  return jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
 }
 
 module.exports = {

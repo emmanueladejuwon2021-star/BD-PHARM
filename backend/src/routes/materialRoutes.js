@@ -11,18 +11,19 @@ const {
 } = require('../controllers/materialController');
 const { requireAuth, requireVerified } = require('../middleware/authMiddleware');
 const { uploadMaterialFile } = require('../middleware/uploadMiddleware');
+const { uploadLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 router.use(requireAuth, requireVerified);
 
 // List materials and upload material
 router.get('/', requireAuth, getMaterials);
-router.post('/', requireAuth, uploadMaterialFile, uploadMaterial);
+router.post('/', requireAuth, uploadLimiter, uploadMaterialFile, uploadMaterial);
 
 // Single material retrieval, update (supports file replacement), and delete
 router.get('/:id', requireAuth, getMaterialById);
-router.patch('/:id', requireAuth, uploadMaterialFile, updateMaterial);
-router.put('/:id', requireAuth, uploadMaterialFile, updateMaterial);
+router.patch('/:id', requireAuth, uploadLimiter, uploadMaterialFile, updateMaterial);
+router.put('/:id', requireAuth, uploadLimiter, uploadMaterialFile, updateMaterial);
 router.delete('/:id', requireAuth, deleteMaterial);
 
 // Download tracking, bookmarks, and helpful upvote
