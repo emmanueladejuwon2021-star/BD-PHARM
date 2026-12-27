@@ -184,6 +184,38 @@ const DEFAULT_FAQS = [
     category: 'Course Lists',
     order: 22,
     isPublished: true
+  },
+  {
+    question: 'What are the exact 400 Level 2nd Semester Pharmacy courses and units?',
+    answer:
+      '400L 2nd Semester (23 compulsory + 6 elective units): CLI 402 Pharmaceutical Immunology and Vaccines (2, 30 LH), PAT 402 Pathophysiology I (2, 30 LH), PCG-CM402 Secondary Plant Metabolites (1, 15 LH), PCG-CM404 Practical (1, 45 PH), PCH-CM402 Medicinal Chemistry I: Drug Design (2, 30 LH), PCT-CM402 Physical Pharmaceutics III (2, 30 LH), PCT-CM404 Practical (1, 45 PH), PHA 402 Cardiovascular and Endocrine Pharmacology (3, 30 LH + 45 PH), PHA 404 Clinical and Environmental Toxicology (2, 30 LH), PHA 406 Central Nervous System Pharmacology (3, 30 LH + 45 PH), PSM 402 Biostatistics and Research Methodology (2, 30 LH), SAP 402 Pharmacy Communication Skills (2, 30 LH). Electives: LAG-PCT 404 Pharmaceutics of Botanical Medicines (2, 30 LH), LAG-PCT 406 Cosmetic Science (2, 30 LH), LAG-PCG 404 Biocides of Natural Origin & Veterinary Pharmacognosy (2, 30 LH).',
+    category: 'Course Lists',
+    order: 23,
+    isPublished: true
+  },
+  {
+    question: 'What are the exact 500 Level Pharmacy courses and units?',
+    answer:
+      '500L 1st Semester (23 compulsory + 2 elective units): BTG 501 Pharmaceutical Biotechnology II (2, 30 LH), CLI 501 Pharmacotherapeutics I (2, 30 LH), CLI 503 Pharmaceutical Care (2, 30 LH), PCH-CM501 Drug Quality Assurance (2, 30 LH), PCH-CM503 Practical (1, 45 PH), PCG-CM501 Herbal, Complementary and Other Alternative Medicines (2, 30 LH), PCT-CM501 Industrial Set-Up and Formulation Processes (3, 30 LH + 45 PH), SWS 599 SIWES Industrial Work Experience (3, 12 weeks), PHM 501 Microbial Chemotherapy and Bacterial Genetics (2, 30 LH), SAP 501 Pharmacy Administration II (2, 30 LH), LAG-CLI 505 Pharmacovigilance (2, 30 LH). Elective: LAG-PCG 503 Steroids of Biological Origin (2, 30 LH). 500L 2nd Semester (23 compulsory + 8 elective units): CLI 502 Veterinary Pharmacy and Agrochemicals (3, 45 LH), CLI 504 Electronic Pharmacy (2, 30 LH), CLI 506 Clinical Pharmacy Clerkship I (3, 135 PH), CLI 508 Clinical Pharmacokinetics (3, 30 LH), PAT 510 Pathophysiology II (2, 30 LH), PCH-CM502 Medicinal Chemistry II (2, 30 LH), PCG-CM502 Clinical Pharmacognosy (1, 45 PH), PHA 502 Biochemical Pharmacology (2, 30 LH), PHM 502 Preservation and Fermentation Biotechnology (2, 30 LH), SAP 502 Pharmacoeconomics (1, 15 LH), SAP 504 Drug Informatics (2, 30 LH). Electives: LAG-PCT 506 Quality Target Product Profiling for a New Drug Application (3, 45 LH), LAG-PHM504 Bio-Vaccine Production (2, 30 LH), LAG-PHM506 Bio-Vaccine Production Practicals (1, 45 PH), LAG-PCG 504 Poisonous Plants and Mushrooms (2, 30 LH).',
+    category: 'Course Lists',
+    order: 24,
+    isPublished: true
+  },
+  {
+    question: 'What are the exact 600 Level (Final Year) Pharm. D. courses and units?',
+    answer:
+      '600L 1st Semester (17 compulsory + 5 elective units): BTG 601 Pharmacogenetics and Genomics (2, 30 LH), CLI 601 Clinical Pharmacy Clerkship II (6, 270 PH), CLI 603 Emergency Preparedness (1, 15 LH), CLI 605 Emergency Preparedness Practical (1, 45 PH), PCH 601 Radiopharmaceuticals (2, 30 LH), PCT 601 Industrial Pharmacy Practice (2, 30 LH), PCT 603 Ethical Dispensing (1, 45 PH), SAP 601 Supply Chain Management of Drugs and Other Health Commodities (2, 30 LH). Electives: LAG-CLI 607 Design, Operation and Interpretation of Clinical Trials (1, 30 LH), LAG-CLI 609 Practical (1, 45 PH), LAG-PCH-603 Synthesis and Manufacturing of APIs and PEs (2, 30 LH), LAG-PCH-605 Practical (1, 45 PH). 600L 2nd Semester (18 compulsory + 6 elective units): PAA 602 Pharm. D. Project (6, 270 PH), CLI 602 Clinical Pharmacy Clerkship III (6, 270 PH), CLI 604 Pharmacotherapeutics II (3, 45 LH), CLI 606 Public Health, Pharmacy and Pharmacoepidemiology (3, 30 LH + 45 PH). Electives: LAG-CLI 610 Advances in Clinical Pharmacy–Digital Health Care (1, 15 LH), LAG-CLI 612 Practical (1, 45 PH), LAG-PCT604 Registration and Marketing of Regulated Products (2, 30 LH), LAG-PHM602 Production of Bioagents (2, 30 LH).',
+    category: 'Course Lists',
+    order: 25,
+    isPublished: true
+  },
+  {
+    question: 'How many total credit units are available across the whole Pharm. D. degree (100L–600L)?',
+    answer:
+      'Full Pharm. D. unit breakdown (Compulsory / Elective): 100L — 1st Sem 21/0, 2nd Sem 17/0 (Total 38C / 0E). 200L — 1st Sem 22/0, 2nd Sem 17/4 (Total 39C / 4E). 300L — 1st Sem 20/2, 2nd Sem 23/2 (Total 43C / 4E). 400L — 1st Sem 22/2, 2nd Sem 23/6 (Total 45C / 8E). 500L — 1st Sem 23/2, 2nd Sem 23/8 (Total 46C / 10E). 600L — 1st Sem 17/5, 2nd Sem 18/6 (Total 35C / 11E). Grand Total across the degree: 1st Semesters 125C / 11E, 2nd Semesters 121C / 26E — overall 246 compulsory units and 37 elective units available.',
+    category: 'Course Lists',
+    order: 26,
+    isPublished: true
   }
 ];
 
