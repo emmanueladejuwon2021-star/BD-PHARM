@@ -810,7 +810,7 @@ export default function App() {
                     <div className="feature-grid">
                       <button
                         type="button"
-                        className="feature-box feature-box-btn"
+                        className="feature-box feature-box-btn hub-feature-span"
                         onClick={() => setActiveView('hub')}
                         data-testid="home-shortcut-hub"
                       >

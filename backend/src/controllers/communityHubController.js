@@ -47,6 +47,13 @@ function briefUser(user) {
   };
 }
 
+async function loadUserMapByIds(rawIds) {
+  const uniqueIds = [...new Set(rawIds.map((id) => String(id || '')).filter(Boolean))];
+  if (uniqueIds.length === 0) return new Map();
+  const users = await User.find({ _id: { $in: uniqueIds } });
+  return new Map(users.map((u) => [String(u._id || u.id), u]));
+}
+
 // ── 1. ONE-TAP POLLS ─────────────────────────────────────────────────────────
 async function listPolls(req, res, next) {
   try {
@@ -57,12 +64,11 @@ async function listPolls(req, res, next) {
       .slice(0, limit);
 
     const pollIds = sorted.map((p) => String(p._id || p.id));
-    const [allVotes, users] = await Promise.all([
+    const [allVotes, userMap] = await Promise.all([
       pollIds.length ? PollVote.find({ pollId: { $in: pollIds } }) : [],
-      User.find({})
+      loadUserMapByIds(sorted.map((p) => p.authorId))
     ]);
 
-    const userMap = new Map(users.map((u) => [String(u._id || u.id), u]));
     const votesByPoll = new Map();
     const myVoteByPoll = new Map();
     const myId = String(req.user._id || req.user.id);
@@ -110,16 +116,25 @@ async function createPoll(req, res, next) {
   try {
     const question = String(req.body?.question || '').trim();
     const rawOptions = Array.isArray(req.body?.options) ? req.body.options : [];
-    const cleanOptions = rawOptions
-      .map((o) => String(typeof o === 'string' ? o : o?.text || '').trim().slice(0, 80))
-      .filter(Boolean)
-      .slice(0, 4);
+    const seen = new Set();
+    const cleanOptions = [];
+    for (const o of rawOptions) {
+      const text = String(typeof o === 'string' ? o : o?.text || '').trim().slice(0, 80);
+      if (!text) continue;
+      const key = text.toLowerCase();
+      if (seen.has(key)) {
+        return res.status(400).json({ success: false, message: 'Each poll option must be different.' });
+      }
+      seen.add(key);
+      cleanOptions.push(text);
+      if (cleanOptions.length >= 4) break;
+    }
 
     if (question.length < 4 || question.length > 200) {
       return res.status(400).json({ success: false, message: 'Poll question must be between 4 and 200 characters.' });
     }
     if (cleanOptions.length < 2) {
-      return res.status(400).json({ success: false, message: 'Please provide at least 2 poll options.' });
+      return res.status(400).json({ success: false, message: 'Please provide at least 2 different poll options.' });
     }
 
     const durationDays = Math.min(Math.max(parseInt(req.body?.durationDays, 10) || 7, 1), 30);
@@ -134,7 +149,7 @@ async function createPoll(req, res, next) {
       expiresAt
     });
 
-    await awardPoints(req.user._id, 'post_created', { targetId: `poll:${poll._id}`, points: 3 });
+    await awardPoints(req.user._id, 'hub_poll_created', { targetId: `poll:${poll._id}`, points: 3 });
     appCache.del('engagement:classBattle');
 
     return res.status(201).json({ success: true, message: 'Poll created!', poll });
@@ -163,7 +178,7 @@ async function votePoll(req, res, next) {
       await PollVote.findByIdAndUpdate(existing._id, { optionId });
     } else {
       await PollVote.create({ pollId, userId, optionId });
-      await awardPoints(req.user._id, 'like_given', { targetId: `poll_vote:${pollId}:${userId}`, points: 1 });
+      await awardPoints(req.user._id, 'hub_poll_voted', { targetId: `poll_vote:${pollId}:${userId}`, points: 1 });
       appCache.del('engagement:classBattle');
     }
 
@@ -196,7 +211,11 @@ async function deletePoll(req, res, next) {
     if (!isStaff(req.user) && String(poll.authorId) !== myId) {
       return res.status(403).json({ success: false, message: 'You can only delete your own polls.' });
     }
-    await Poll.findByIdAndDelete(poll._id);
+    const pollId = String(poll._id || poll.id);
+    await Promise.all([
+      Poll.findByIdAndDelete(poll._id),
+      PollVote.deleteMany({ pollId })
+    ]);
     return res.status(200).json({ success: true, message: 'Poll removed.' });
   } catch (err) {
     next(err);
@@ -212,8 +231,14 @@ async function listQuestions(req, res, next) {
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
       .slice(0, limit);
 
-    const users = await User.find({});
-    const userMap = new Map(users.map((u) => [String(u._id || u.id), u]));
+    const authorIds = [];
+    for (const q of sorted) {
+      authorIds.push(q.authorId);
+      if (Array.isArray(q.answers)) {
+        for (const a of q.answers) authorIds.push(a.authorId);
+      }
+    }
+    const userMap = await loadUserMapByIds(authorIds);
     const myId = String(req.user._id || req.user.id);
 
     const questions = sorted.map((q) => {
@@ -233,6 +258,7 @@ async function listQuestions(req, res, next) {
         question: q.question,
         topic: q.topic || 'General Advice',
         isAnonymous: isAnon,
+        isOwner,
         author: showIdentity
           ? briefUser(userMap.get(String(q.authorId)))
           : { id: null, fullName: 'Anonymous Student', level: null, avatar: null, role: 'student' },
@@ -266,7 +292,7 @@ async function createQuestion(req, res, next) {
       answers: []
     });
 
-    await awardPoints(req.user._id, 'post_created', { targetId: `qa:${created._id}`, points: 2 });
+    await awardPoints(req.user._id, 'hub_qa_asked', { targetId: `qa:${created._id}`, points: 2 });
     appCache.del('engagement:classBattle');
 
     return res.status(201).json({ success: true, message: 'Question posted!', question: created });
@@ -293,7 +319,7 @@ async function answerQuestion(req, res, next) {
     const nextAnswers = [...(Array.isArray(q.answers) ? q.answers : []), answer];
     await QAQuestion.findByIdAndUpdate(q._id, { answers: nextAnswers });
 
-    await awardPoints(req.user._id, 'comment_created', { targetId: `qa_ans:${answer.id}`, points: 3 });
+    await awardPoints(req.user._id, 'hub_qa_answered', { targetId: `qa_ans:${answer.id}`, points: 3 });
     appCache.del('engagement:classBattle');
 
     return res.status(201).json({
@@ -417,8 +443,7 @@ async function listReviews(req, res, next) {
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
       .slice(0, limit);
 
-    const users = await User.find({});
-    const userMap = new Map(users.map((u) => [String(u._id || u.id), u]));
+    const userMap = await loadUserMapByIds(filtered.map((r) => r.authorId));
     const myId = String(req.user._id || req.user.id);
 
     const reviews = filtered.map((r) => ({
@@ -463,7 +488,7 @@ async function createReview(req, res, next) {
       authorId: String(req.user._id || req.user.id)
     });
 
-    await awardPoints(req.user._id, 'post_created', { targetId: `review:${review._id}`, points: 4 });
+    await awardPoints(req.user._id, 'hub_review_created', { targetId: `review:${review._id}`, points: 4 });
     appCache.del('engagement:classBattle');
 
     return res.status(201).json({ success: true, message: 'Review shared!', review });
@@ -499,12 +524,11 @@ async function listMoments(req, res, next) {
       .slice(0, limit);
 
     const momentIds = filtered.map((m) => String(m._id || m.id));
-    const [likes, users] = await Promise.all([
+    const [likes, userMap] = await Promise.all([
       momentIds.length ? MomentLike.find({ momentId: { $in: momentIds } }) : [],
-      User.find({})
+      loadUserMapByIds(filtered.map((m) => m.authorId))
     ]);
 
-    const userMap = new Map(users.map((u) => [String(u._id || u.id), u]));
     const myId = String(req.user._id || req.user.id);
     const likeCounts = {};
     const myLiked = new Set();
@@ -553,7 +577,7 @@ async function createMoment(req, res, next) {
       authorId: String(req.user._id || req.user.id)
     });
 
-    await awardPoints(req.user._id, 'post_created', { targetId: `moment:${moment._id}`, points: 3 });
+    await awardPoints(req.user._id, 'hub_moment_created', { targetId: `moment:${moment._id}`, points: 3 });
     appCache.del('engagement:classBattle');
 
     return res.status(201).json({ success: true, message: 'Moment shared!', moment });
@@ -593,7 +617,11 @@ async function deleteMoment(req, res, next) {
     if (!isStaff(req.user) && String(moment.authorId) !== myId) {
       return res.status(403).json({ success: false, message: 'You can only delete your own moments.' });
     }
-    await CampusMoment.findByIdAndDelete(moment._id);
+    const momentId = String(moment._id || moment.id);
+    await Promise.all([
+      CampusMoment.findByIdAndDelete(moment._id),
+      MomentLike.deleteMany({ momentId })
+    ]);
     return res.status(200).json({ success: true, message: 'Moment removed.' });
   } catch (err) {
     next(err);

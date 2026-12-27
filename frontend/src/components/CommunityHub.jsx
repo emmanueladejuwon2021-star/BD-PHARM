@@ -11,7 +11,6 @@ import {
   Heart,
   Crown,
   Send,
-  ShieldCheck,
   AlertCircle,
   Loader2
 } from 'lucide-react';
@@ -45,6 +44,13 @@ const TABS = [
 const REVIEW_CATS = ['All', 'SIWES', 'Hostel', 'Food Spot', 'Reading Room', 'Lab / Clinic', 'Other'];
 const MOMENT_TAGS = ['All', 'PANS Event', 'Lab Day', 'White Coat', 'Pharmacy Week', 'Study Squad', 'Campus Life'];
 const QA_TOPICS = ['General Advice', 'Exams & Reading', 'Practicals', 'SIWES', 'Student Life'];
+const POLL_DURATIONS = [
+  { days: 1, label: '1 day' },
+  { days: 3, label: '3 days' },
+  { days: 7, label: '7 days' },
+  { days: 14, label: '2 weeks' },
+  { days: 30, label: '1 month' }
+];
 
 function formatShortTime(val) {
   if (!val) return '';
@@ -61,8 +67,11 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
   const [tab, setTab] = useState(initialTab);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [busyIds, setBusyIds] = useState(() => new Set());
+  const requestIdRef = useRef(0);
 
   // Tab states
   const [polls, setPolls] = useState([]);
@@ -84,19 +93,37 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
   const [momentForm, setMomentForm] = useState({ caption: '', imageUrl: '', tag: 'Campus Life' });
   const momentFileRef = useRef(null);
 
+  const markBusy = (key, on) => {
+    setBusyIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setModalError('');
+  };
+
   const loadActiveTab = async (targetTab = tab) => {
     if (!token) return;
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError('');
     try {
       if (targetTab === 'polls') {
         const res = await fetchPolls(token);
+        if (reqId !== requestIdRef.current) return;
         setPolls(res.polls || []);
       } else if (targetTab === 'qa') {
         const res = await fetchQuestions(token);
+        if (reqId !== requestIdRef.current) return;
         setQuestions(res.questions || []);
       } else if (targetTab === 'battle') {
         const res = await fetchClassBattle(token);
+        if (reqId !== requestIdRef.current) return;
         setBattle({
           monthLabel: res.monthLabel || '',
           standings: res.standings || [],
@@ -104,15 +131,18 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
         });
       } else if (targetTab === 'reviews') {
         const res = await fetchReviews(token, reviewCat);
+        if (reqId !== requestIdRef.current) return;
         setReviews(res.reviews || []);
       } else if (targetTab === 'moments') {
         const res = await fetchMoments(token, momentTag);
+        if (reqId !== requestIdRef.current) return;
         setMoments(res.moments || []);
       }
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setError(err.message || 'Could not load content.');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) setLoading(false);
     }
   };
 
@@ -121,6 +151,10 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
   }, [token, tab, reviewCat, momentTag]);
 
   const handleVote = async (pollId, optionId) => {
+    const busyKey = `vote:${pollId}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
     try {
       const res = await votePoll(token, pollId, optionId);
       setPolls((prev) =>
@@ -131,19 +165,100 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
         )
       );
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Could not save your vote. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
+    }
+  };
+
+  const handleDeletePoll = async (pollId) => {
+    const busyKey = `del_poll:${pollId}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
+    try {
+      await deletePoll(token, pollId);
+      setPolls((prev) => prev.filter((p) => p._id !== pollId));
+    } catch (err) {
+      setError(err.message || 'Could not delete poll. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
+    }
+  };
+
+  const handleDeleteQuestion = async (qId) => {
+    const busyKey = `del_qa:${qId}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
+    try {
+      await deleteQuestion(token, qId);
+      setQuestions((prev) => prev.filter((item) => item._id !== qId));
+    } catch (err) {
+      setError(err.message || 'Could not delete question. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
+    }
+  };
+
+  const handleDeleteReview = async (id) => {
+    const busyKey = `del_rev:${id}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
+    try {
+      await deleteReview(token, id);
+      setReviews((prev) => prev.filter((item) => item._id !== id));
+    } catch (err) {
+      setError(err.message || 'Could not delete review. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
+    }
+  };
+
+  const handleDeleteMoment = async (id) => {
+    const busyKey = `del_mom:${id}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
+    try {
+      await deleteMoment(token, id);
+      setMoments((prev) => prev.filter((item) => item._id !== id));
+    } catch (err) {
+      setError(err.message || 'Could not delete photo. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
     }
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
+    setModalError('');
+
+    if (tab === 'polls') {
+      const cleaned = pollForm.options.map((o) => o.trim()).filter(Boolean);
+      const uniqueLower = new Set(cleaned.map((o) => o.toLowerCase()));
+      if (cleaned.length < 2) {
+        setModalError('Please add at least 2 poll options.');
+        return;
+      }
+      if (uniqueLower.size !== cleaned.length) {
+        setModalError('Each poll option must be different.');
+        return;
+      }
+    }
+
+    if (tab === 'moments' && !momentForm.imageUrl) {
+      setModalError('Please pick a photo before posting.');
+      return;
+    }
+
     setSubmitting(true);
-    setError('');
     try {
       if (tab === 'polls') {
         await createPoll(token, {
           question: pollForm.question,
-          options: pollForm.options.filter((o) => o.trim()),
+          options: pollForm.options.map((o) => o.trim()).filter(Boolean),
           durationDays: pollForm.durationDays
         });
         setPollForm({ question: '', options: ['', ''], durationDays: 7 });
@@ -158,10 +273,10 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
         setMomentForm({ caption: '', imageUrl: '', tag: 'Campus Life' });
         if (momentFileRef.current) momentFileRef.current.value = '';
       }
-      setModalOpen(false);
+      closeModal();
       await loadActiveTab(tab);
     } catch (err) {
-      setError(err.message);
+      setModalError(err.message || 'Could not post right now. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -170,12 +285,15 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
   const handleMomentFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setModalError('');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Please pick a JPG, PNG, or WebP photo.');
+      setModalError('Please pick a JPG, PNG, or WebP photo.');
+      e.target.value = '';
       return;
     }
     if (file.size > 1.5 * 1024 * 1024) {
-      setError('Please keep the photo under 1.5 MB.');
+      setModalError('Please keep the photo under 1.5 MB.');
+      e.target.value = '';
       return;
     }
     const reader = new FileReader();
@@ -183,9 +301,18 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
     reader.readAsDataURL(file);
   };
 
+  const clearMomentPhoto = () => {
+    setMomentForm((prev) => ({ ...prev, imageUrl: '' }));
+    if (momentFileRef.current) momentFileRef.current.value = '';
+  };
+
   const handleAnswerSubmit = async (qId) => {
     const text = String(replyDrafts[qId] || '').trim();
     if (!text) return;
+    const busyKey = `ans:${qId}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
     try {
       const res = await answerQuestion(token, qId, text);
       setQuestions((prev) =>
@@ -194,18 +321,26 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
       setReplyDrafts((prev) => ({ ...prev, [qId]: '' }));
       setReplyOpenId(null);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Could not post your answer. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
     }
   };
 
   const handleLikeMoment = async (id) => {
+    const busyKey = `like:${id}`;
+    if (busyIds.has(busyKey)) return;
+    markBusy(busyKey, true);
+    setError('');
     try {
       const res = await toggleLikeMoment(token, id);
       setMoments((prev) =>
         prev.map((m) => (m._id === id ? { ...m, hasLiked: res.hasLiked, likesCount: res.likesCount } : m))
       );
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Could not update like. Please try again.');
+    } finally {
+      markBusy(busyKey, false);
     }
   };
 
@@ -242,6 +377,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
               className="btn-primary btn-sm"
               onClick={() => {
                 setError('');
+                setModalError('');
                 setModalOpen(true);
               }}
               style={{ borderRadius: '999px', padding: '7px 14px', whiteSpace: 'nowrap', flexShrink: 0 }}
@@ -311,10 +447,8 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                           type="button"
                           className="hub-icon-btn"
                           aria-label="Delete poll"
-                          onClick={async () => {
-                            await deletePoll(token, poll._id);
-                            setPolls((prev) => prev.filter((p) => p._id !== poll._id));
-                          }}
+                          disabled={busyIds.has(`del_poll:${poll._id}`)}
+                          onClick={() => handleDeletePoll(poll._id)}
                         >
                           <Trash2 size={13} />
                         </button>
@@ -330,7 +464,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                             key={opt.id}
                             type="button"
                             className={`hub-poll-opt ${selected ? 'selected' : ''}`}
-                            disabled={poll.isExpired}
+                            disabled={poll.isExpired || busyIds.has(`vote:${poll._id}`)}
                             onClick={() => handleVote(poll._id, opt.id)}
                           >
                             <span className="hub-poll-fill" style={{ width: `${poll.myVoteOptionId || poll.isExpired ? pct : 0}%` }} />
@@ -368,19 +502,23 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                       <span className="hub-meta-line">
                         <span className="hub-pill">{q.topic}</span>
                         <span>
-                          {q.isAnonymous ? 'Anonymous' : q.author.fullName}
+                          {q.isAnonymous
+                            ? q.isOwner
+                              ? 'You (Anonymous)'
+                              : 'Anonymous'
+                            : q.author.fullName}
                           {!q.isAnonymous && q.author.level ? ` · ${q.author.level}` : ''}
+                          {q.createdAt ? ` · ${formatShortTime(q.createdAt)}` : ''}
                         </span>
+                        {q.isAnonymous && q.isOwner && <span className="hub-pill subtle">Your question</span>}
                       </span>
                       {q.canDelete && (
                         <button
                           type="button"
                           className="hub-icon-btn"
                           aria-label="Delete question"
-                          onClick={async () => {
-                            await deleteQuestion(token, q._id);
-                            setQuestions((prev) => prev.filter((item) => item._id !== q._id));
-                          }}
+                          disabled={busyIds.has(`del_qa:${q._id}`)}
+                          onClick={() => handleDeleteQuestion(q._id)}
                         >
                           <Trash2 size={13} />
                         </button>
@@ -395,6 +533,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                             <div className="hub-answer-head">
                               <strong>{a.author.fullName}</strong>
                               {a.author.level && <span className="hub-pill subtle">{a.author.level}</span>}
+                              {a.createdAt && <span className="hub-time-subtle">{formatShortTime(a.createdAt)}</span>}
                             </div>
                             <p>{a.body}</p>
                           </div>
@@ -410,7 +549,12 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                           value={replyDrafts[q._id] || ''}
                           onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [q._id]: e.target.value }))}
                         />
-                        <button type="button" className="btn-primary btn-sm" onClick={() => handleAnswerSubmit(q._id)}>
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm"
+                          disabled={busyIds.has(`ans:${q._id}`)}
+                          onClick={() => handleAnswerSubmit(q._id)}
+                        >
                           <Send size={13} />
                         </button>
                       </div>
@@ -513,10 +657,8 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                           type="button"
                           className="hub-icon-btn"
                           aria-label="Delete review"
-                          onClick={async () => {
-                            await deleteReview(token, r._id);
-                            setReviews((prev) => prev.filter((item) => item._id !== r._id));
-                          }}
+                          disabled={busyIds.has(`del_rev:${r._id}`)}
+                          onClick={() => handleDeleteReview(r._id)}
                         >
                           <Trash2 size={13} />
                         </button>
@@ -563,10 +705,15 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                       <div className="hub-moment-body">
                         <span className="hub-pill subtle">{m.tag}</span>
                         {m.caption && <p>{m.caption}</p>}
-                        <div className="hub-card-foot">
+                        <div className="hub-moment-meta">
+                          <span>{m.author.fullName}{m.author.level ? ` · ${m.author.level}` : ''}</span>
+                          {m.createdAt && <span>{formatShortTime(m.createdAt)}</span>}
+                        </div>
+                        <div className="hub-card-foot" style={{ marginTop: 'auto' }}>
                           <button
                             type="button"
                             className={`hub-like-btn ${m.hasLiked ? 'liked' : ''}`}
+                            disabled={busyIds.has(`like:${m._id}`)}
                             onClick={() => handleLikeMoment(m._id)}
                           >
                             <Heart size={13} fill={m.hasLiked ? 'currentColor' : 'none'} />
@@ -577,10 +724,8 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                               type="button"
                               className="hub-icon-btn"
                               aria-label="Delete moment"
-                              onClick={async () => {
-                                await deleteMoment(token, m._id);
-                                setMoments((prev) => prev.filter((item) => item._id !== m._id));
-                              }}
+                              disabled={busyIds.has(`del_mom:${m._id}`)}
+                              onClick={() => handleDeleteMoment(m._id)}
                             >
                               <Trash2 size={13} />
                             </button>
@@ -602,7 +747,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
           className="vault-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          onClick={() => setModalOpen(false)}
+          onClick={closeModal}
         >
           <div className="vault-modal-card" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
             <div className="vault-modal-header">
@@ -612,13 +757,20 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                 {tab === 'reviews' && 'Share a Review'}
                 {tab === 'moments' && 'Share a Moment'}
               </h3>
-              <button type="button" className="btn-icon-close" onClick={() => setModalOpen(false)} aria-label="Close">
+              <button type="button" className="btn-icon-close" onClick={closeModal} aria-label="Close">
                 <X size={16} />
               </button>
             </div>
 
             <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               <div className="vault-modal-body auth-form" style={{ gap: '11px' }}>
+                {modalError && (
+                  <div className="alert-box error hub-modal-error" role="alert">
+                    <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                    <span>{modalError}</span>
+                  </div>
+                )}
+
                 {tab === 'polls' && (
                   <>
                     <div className="form-group">
@@ -634,28 +786,59 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                     {pollForm.options.map((opt, idx) => (
                       <div key={idx} className="form-group">
                         <label>Option {idx + 1}{idx < 2 ? ' *' : ''}</label>
-                        <input
-                          type="text"
-                          required={idx < 2}
-                          placeholder={`Choice ${idx + 1}`}
-                          value={opt}
-                          onChange={(e) => {
-                            const next = [...pollForm.options];
-                            next[idx] = e.target.value;
-                            setPollForm({ ...pollForm, options: next });
-                          }}
-                        />
+                        <div className="hub-poll-opt-row">
+                          <input
+                            type="text"
+                            required={idx < 2}
+                            placeholder={`Choice ${idx + 1}`}
+                            value={opt}
+                            onChange={(e) => {
+                              const next = [...pollForm.options];
+                              next[idx] = e.target.value;
+                              setPollForm({ ...pollForm, options: next });
+                            }}
+                          />
+                          {idx >= 2 && (
+                            <button
+                              type="button"
+                              className="hub-icon-btn"
+                              aria-label={`Remove option ${idx + 1}`}
+                              onClick={() =>
+                                setPollForm({
+                                  ...pollForm,
+                                  options: pollForm.options.filter((_, i) => i !== idx)
+                                })
+                              }
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
-                    {pollForm.options.length < 4 && (
-                      <button
-                        type="button"
-                        className="btn-secondary btn-sm"
-                        onClick={() => setPollForm({ ...pollForm, options: [...pollForm.options, ''] })}
-                      >
-                        + Add another option
-                      </button>
-                    )}
+                    <div className="vault-grid-2" style={{ alignItems: 'end' }}>
+                      <div className="form-group">
+                        <label>Keep poll open for</label>
+                        <select
+                          value={pollForm.durationDays}
+                          onChange={(e) => setPollForm({ ...pollForm, durationDays: Number(e.target.value) })}
+                        >
+                          {POLL_DURATIONS.map((d) => (
+                            <option key={d.days} value={d.days}>{d.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      {pollForm.options.length < 4 && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-sm"
+                          style={{ height: '38px' }}
+                          onClick={() => setPollForm({ ...pollForm, options: [...pollForm.options, ''] })}
+                        >
+                          + Add option
+                        </button>
+                      )}
+                    </div>
                   </>
                 )}
 
@@ -749,6 +932,14 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                       <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginTop: '3px' }}>
                         JPG, PNG, or WebP (under 1.5 MB)
                       </span>
+                      {momentForm.imageUrl && (
+                        <div className="hub-photo-preview">
+                          <img src={momentForm.imageUrl} alt="Selected moment preview" />
+                          <button type="button" className="btn-secondary btn-sm" onClick={clearMomentPhoto}>
+                            Remove
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div className="form-group">
                       <label>Short Caption</label>
@@ -764,7 +955,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
               </div>
 
               <div className="vault-modal-footer">
-                <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
+                <button type="button" className="btn-secondary" onClick={closeModal}>Cancel</button>
                 <button type="submit" className="btn-primary" disabled={submitting}>
                   {submitting ? 'Posting...' : 'Post'}
                 </button>
