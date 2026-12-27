@@ -56,18 +56,35 @@ async function getLeaderboard(req, res, next) {
     }
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
 
-    const match = {};
-    if (period === 'weekly') match.createdAt = { $gte: startOfWeek() };
+    const weekStartMs = period === 'weekly' ? startOfWeek().getTime() : 0;
+    const txRows = await PointTransaction.find({}).select('user points createdAt');
 
-    const pipeline = [
-      { $match: match },
-      { $group: { _id: '$user', points: { $sum: '$points' } } },
-      { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u' } },
-      { $unwind: '$u' }
-    ];
-    if (level) pipeline.push({ $match: { 'u.level': level } });
-    pipeline.push({ $match: { points: { $gt: 0 } } }, { $sort: { points: -1, _id: 1 } });
-    const all = await PointTransaction.aggregate(pipeline);
+    const totalsByUser = new Map();
+    for (const row of txRows) {
+      if (period === 'weekly') {
+        const ts = row.createdAt ? new Date(row.createdAt).getTime() : 0;
+        if (!ts || ts < weekStartMs) continue;
+      }
+      const uid = String(row.user || '');
+      if (!uid) continue;
+      totalsByUser.set(uid, (totalsByUser.get(uid) || 0) + (Number(row.points) || 0));
+    }
+
+    const userIds = Array.from(totalsByUser.keys());
+    const User = require('../models/User');
+    const users = userIds.length > 0 ? await User.find({ _id: { $in: userIds } }) : [];
+    const userById = new Map(users.map((u) => [String(u._id || u.id), u]));
+
+    const all = userIds
+      .map((uid) => {
+        const u = userById.get(uid);
+        const points = totalsByUser.get(uid) || 0;
+        if (!u || points <= 0) return null;
+        if (level && u.level !== level) return null;
+        return { _id: uid, u, points };
+      })
+      .filter(Boolean)
+      .sort((a, b) => (b.points - a.points) || String(a._id).localeCompare(String(b._id)));
 
     const entries = all.slice(0, limit).map((r, i) => ({
       rank: i + 1,

@@ -1563,7 +1563,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
             }}
             data-testid="materials-dept-select"
           >
-            <option value="all">All Departments</option>
+            <option value="all">All Course Areas</option>
             {DEPARTMENTS.map((dept) => (
               <option key={dept.code} value={dept.code}>
                 {dept.code} - {dept.name}

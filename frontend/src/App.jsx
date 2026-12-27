@@ -642,7 +642,7 @@ export default function App() {
             <>
               <div className="notice-box">
                 <strong>Welcome to BD-Pharm:</strong> A dedicated, private academic and social network
-                restricted strictly to verified 200L–500L Pharmacy students at the University of Lagos.
+                restricted strictly to verified 200L–600L Pharmacy students at the University of Lagos.
               </div>
               <AuthModal onAuthSuccess={handleAuthSuccess} />
             </>

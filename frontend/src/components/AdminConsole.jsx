@@ -758,7 +758,7 @@ export default function AdminConsole({
       })
     : courses;
 
-  const audienceLabel = `${broadcastLevel} · ${broadcastDept === 'all' ? 'All Departments' : broadcastDept}`;
+  const audienceLabel = `${broadcastLevel} · ${broadcastDept === 'all' ? 'All Course Areas' : broadcastDept}`;
 
   return (
     <div className="admin-shell" data-testid="admin-console">
@@ -2054,7 +2054,7 @@ export default function AdminConsole({
                 <label className="admin-field">
                   <span className="admin-field-label">Target Department</span>
                   <select value={broadcastDept} onChange={(e) => setBroadcastDept(e.target.value)} className="admin-select" data-testid="broadcast-dept-select">
-                    <option value="all">All Departments</option>
+                    <option value="all">All Course Areas</option>
                     {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </label>

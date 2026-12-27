@@ -1305,7 +1305,7 @@ export default function FeedSection({
                   style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                   data-testid="post-dept-select"
                 >
-                  <option value="">General / All Departments</option>
+                  <option value="">General / All Course Areas</option>
                   {DEPARTMENTS.filter((d) => d.code !== 'all').map((d) => (
                     <option key={d.code} value={d.code}>{d.code} - {d.name}</option>
                   ))}
@@ -2468,7 +2468,7 @@ export default function FeedSection({
                 style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                 data-testid="edit-dept-select"
               >
-                <option value="">All Departments</option>
+                <option value="">All Course Areas</option>
                 {DEPARTMENTS.filter((d) => d.code !== 'all').map((d) => (
                   <option key={d.code} value={d.code}>{d.code} - {d.name}</option>
                 ))}

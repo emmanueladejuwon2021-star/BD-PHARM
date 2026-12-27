@@ -78,10 +78,17 @@ async function awardPoints(userId, action, meta = {}) {
     const ref = meta.dedupeKey || meta.targetId || meta.refId;
     const dedupeKey = `${action}:${ref ? String(ref) : crypto.randomUUID()}`;
     const { points: _p, dedupeKey: _d, ...rest } = meta;
+    if (ref) {
+      const existing = await PointTransaction.findOne({ user: toObjectId(userId), dedupeKey });
+      if (existing) return { awarded: false, points: 0, reason: 'duplicate' };
+    }
     try {
       await PointTransaction.create({ user: toObjectId(userId), action, points, dedupeKey, meta: rest });
     } catch (err) {
-      if (err.code === 11000) return { awarded: false, points: 0, reason: 'duplicate' };
+      const msg = String(err.message || '');
+      if (err.code === 11000 || msg.includes('UNIQUE constraint') || msg.includes('SQLITE_CONSTRAINT')) {
+        return { awarded: false, points: 0, reason: 'duplicate' };
+      }
       throw err;
     }
     const newBadges = await evaluateBadges(userId);

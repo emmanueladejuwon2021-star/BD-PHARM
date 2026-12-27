@@ -457,7 +457,7 @@ export default function AcademicSection({ user, token }) {
             className={`dept-filter-card ${selectedDept === 'all' ? 'active' : ''}`}
             onClick={() => setSelectedDept('all')}
           >
-            <div style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-main)' }}>All Departments</div>
+            <div style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-main)' }}>All Course Areas</div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Complete faculty curriculum</div>
           </button>
           {departments.map((dept) => (

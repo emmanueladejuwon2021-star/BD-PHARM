@@ -200,7 +200,7 @@ export default function SearchModal({
           >
             {SEARCH_DEPTS.map((dept) => (
               <option key={dept || 'all'} value={dept}>
-                {dept || 'All Departments'}
+                {dept || 'All Course Areas'}
               </option>
             ))}
           </select>
