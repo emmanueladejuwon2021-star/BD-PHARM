@@ -14,7 +14,8 @@ const TECH_TEAM = [
     initials: 'AE',
     name: 'Adejuwon Emmanuel',
     role: 'Web Developer',
-    level: '200 Level · UNILAG Pharm. D.'
+    level: '200 Level · UNILAG Pharm. D.',
+    photo: '/images/developer.jpg'
   },
   {
     initials: 'IC',
@@ -151,8 +152,8 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
                   >
                     <div
                       style={{
-                        width: '44px',
-                        height: '44px',
+                        width: '48px',
+                        height: '48px',
                         borderRadius: '50%',
                         background: 'var(--primary)',
                         color: '#ffffff',
@@ -161,11 +162,26 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
                         justifyContent: 'center',
                         fontWeight: 700,
                         fontSize: '0.92rem',
-                        flexShrink: 0
+                        flexShrink: 0,
+                        overflow: 'hidden'
                       }}
                       aria-hidden="true"
                     >
-                      {member.initials}
+                      {member.photo ? (
+                        <img
+                          src={member.photo}
+                          alt={member.name}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            objectPosition: 'center top',
+                            display: 'block'
+                          }}
+                        />
+                      ) : (
+                        member.initials
+                      )}
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
