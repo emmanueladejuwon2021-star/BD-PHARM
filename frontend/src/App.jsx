@@ -53,9 +53,29 @@ export default function App() {
     error: null
   });
 
+  const VALID_VIEWS = [
+    'feed',
+    'messages',
+    'vault',
+    'levels',
+    'pans',
+    'hub',
+    'quizzes',
+    'gamification',
+    'profile',
+    'verification',
+    'admin'
+  ];
+
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('pharmalink_token') || null);
-  const [activeView, setActiveView] = useState('feed'); // 'feed' | 'verification' | 'levels' | 'profile' | 'vault' | 'pans' | 'admin'
+  const [activeView, setActiveView] = useState(() => {
+    try {
+      const h = (window.location.hash || '').replace(/^#/, '');
+      if (VALID_VIEWS.includes(h)) return h;
+    } catch (_) {}
+    return 'feed';
+  });
   const [vaultTab, setVaultTab] = useState('materials'); // 'materials' | 'courses'
   const [selectedPostId, setSelectedPostId] = useState(() => {
     try {
@@ -86,44 +106,134 @@ export default function App() {
     return null;
   });
 
+  const fromHistoryRef = useRef(false);
+  const historyReadyRef = useRef(false);
+  const modalPushedRef = useRef(false);
+  const activeViewRef = useRef(activeView);
+  const openModalStateRef = useRef({
+    isSearchOpen: false,
+    isNotificationsOpen: false,
+    isSupportOpen: false,
+    legalTab: null,
+    isAdminAccessOpen: false,
+    selectedPeer: null
+  });
+
   useEffect(() => {
-    const applyHashRoute = (hashValue) => {
+    activeViewRef.current = activeView;
+  }, [activeView]);
+
+  // Sync browser history whenever the user switches main pages
+  useEffect(() => {
+    try {
+      if (!historyReadyRef.current) {
+        historyReadyRef.current = true;
+        const h = window.location.hash || '';
+        if (!h || h === '#home') {
+          window.history.replaceState({ view: activeView }, '', `#${activeView}`);
+        }
+        return;
+      }
+
+      if (fromHistoryRef.current) {
+        fromHistoryRef.current = false;
+        return;
+      }
+
+      const targetHash = `#${activeView}`;
+      const currentHash = window.location.hash || '';
+      const isViewingSpecificPost = activeView === 'feed' && currentHash.startsWith('#post/');
+      if (currentHash !== targetHash && !isViewingSpecificPost) {
+        window.history.pushState({ view: activeView }, '', targetHash);
+      }
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    } catch (_) {}
+  }, [activeView]);
+
+  useEffect(() => {
+    const closeTopModalIfOpen = () => {
+      const m = openModalStateRef.current;
+      if (m.selectedPeer) {
+        setSelectedPeer(null);
+        return true;
+      }
+      if (m.isSearchOpen) {
+        setIsSearchOpen(false);
+        return true;
+      }
+      if (m.isNotificationsOpen) {
+        setIsNotificationsOpen(false);
+        return true;
+      }
+      if (m.isSupportOpen) {
+        setIsSupportOpen(false);
+        return true;
+      }
+      if (m.legalTab) {
+        setLegalTab(null);
+        return true;
+      }
+      if (m.isAdminAccessOpen) {
+        setIsAdminAccessOpen(false);
+        return true;
+      }
+      return false;
+    };
+
+    const applyHashRoute = (hashValue, isHistoryPop = false) => {
       try {
         const h = hashValue || window.location.hash || '';
         const inviteMatch = h.match(/^#admin-invite=([A-Za-z0-9_-]+)$/);
         if (inviteMatch) {
           setAdminInviteToken(inviteMatch[1]);
-          window.history.replaceState(null, '', '#home');
+          window.history.replaceState({ view: 'feed' }, '', '#home');
           return;
         }
         const resetMatch = h.match(/^#reset-password=([A-Za-z0-9_-]+)$/);
         if (resetMatch) {
           setPasswordResetToken(decodeURIComponent(resetMatch[1]));
-          window.history.replaceState(null, '', '#home');
+          window.history.replaceState({ view: 'feed' }, '', '#home');
           return;
         }
-        const m = h.match(/^#post\/([^/?#]+)$/);
-        if (m) {
-          setSelectedPostId(decodeURIComponent(m[1]));
+        const postMatch = h.match(/^#post\/([^/?#]+)$/);
+        if (postMatch) {
+          if (isHistoryPop) fromHistoryRef.current = true;
+          setSelectedPostId(decodeURIComponent(postMatch[1]));
           setActiveView('feed');
           return;
         }
-        if (h === '#messages') setActiveView('messages');
-        else if (h === '#vault') setActiveView('vault');
-        else if (h === '#pans') setActiveView('pans');
-        else if (h === '#feed') setActiveView('feed');
+        const viewName = h.replace(/^#/, '');
+        const resolvedView = viewName === 'home' || viewName === '' ? 'feed' : viewName;
+        if (VALID_VIEWS.includes(resolvedView)) {
+          if (isHistoryPop) fromHistoryRef.current = true;
+          setSelectedPostId(null);
+          if (resolvedView !== activeViewRef.current) {
+            setActiveView(resolvedView);
+          }
+        }
       } catch (_) {}
     };
 
-    applyHashRoute(window.location.hash);
+    applyHashRoute(window.location.hash, false);
 
-    const syncHash = () => applyHashRoute(window.location.hash);
+    const onPopState = () => {
+      if (modalPushedRef.current && closeTopModalIfOpen()) {
+        modalPushedRef.current = false;
+        return;
+      }
+      applyHashRoute(window.location.hash, true);
+    };
+
+    const syncHash = () => applyHashRoute(window.location.hash, true);
+    window.addEventListener('popstate', onPopState);
     window.addEventListener('hashchange', syncHash);
 
     const onSwMessage = (event) => {
       if (event.data?.type === 'BDPHARM_NAVIGATE' && event.data?.url) {
         const hashIdx = event.data.url.indexOf('#');
-        if (hashIdx >= 0) applyHashRoute(event.data.url.slice(hashIdx));
+        if (hashIdx >= 0) applyHashRoute(event.data.url.slice(hashIdx), false);
       }
     };
     if (navigator?.serviceWorker?.addEventListener) {
@@ -131,6 +241,7 @@ export default function App() {
     }
 
     return () => {
+      window.removeEventListener('popstate', onPopState);
       window.removeEventListener('hashchange', syncHash);
       if (navigator?.serviceWorker?.removeEventListener) {
         navigator.serviceWorker.removeEventListener('message', onSwMessage);
@@ -140,13 +251,18 @@ export default function App() {
 
   const openPostInFeed = (postId) => {
     if (!postId) {
+      setSelectedPostId(null);
       setActiveView('feed');
       return;
     }
     setSelectedPostId(postId);
+    fromHistoryRef.current = true;
     setActiveView('feed');
     try {
-      window.history.replaceState(null, '', `#post/${encodeURIComponent(postId)}`);
+      const target = `#post/${encodeURIComponent(postId)}`;
+      if (window.location.hash !== target) {
+        window.history.pushState({ view: 'feed', postId }, '', target);
+      }
     } catch (_) {}
   };
 
@@ -154,7 +270,7 @@ export default function App() {
     setSelectedPostId(null);
     try {
       if (window.location.hash.startsWith('#post/')) {
-        window.history.replaceState(null, '', '#feed');
+        window.history.replaceState({ view: 'feed' }, '', '#feed');
       }
     } catch (_) {}
   };
@@ -177,6 +293,44 @@ export default function App() {
       clearTimeout(adminTapTimerRef.current);
     }
   }, []);
+
+  useEffect(() => {
+    openModalStateRef.current = {
+      isSearchOpen,
+      isNotificationsOpen,
+      isSupportOpen,
+      legalTab,
+      isAdminAccessOpen,
+      selectedPeer
+    };
+    const anyModalOpen = Boolean(
+      isSearchOpen ||
+      isNotificationsOpen ||
+      isSupportOpen ||
+      legalTab ||
+      isAdminAccessOpen ||
+      selectedPeer
+    );
+    try {
+      if (anyModalOpen && !modalPushedRef.current) {
+        modalPushedRef.current = true;
+        window.history.pushState(
+          { view: activeViewRef.current, modal: true },
+          '',
+          window.location.hash || `#${activeViewRef.current}`
+        );
+      } else if (!anyModalOpen && modalPushedRef.current) {
+        modalPushedRef.current = false;
+        if (window.history.state?.modal) {
+          window.history.replaceState(
+            { view: activeViewRef.current },
+            '',
+            window.location.hash || `#${activeViewRef.current}`
+          );
+        }
+      }
+    } catch (_) {}
+  }, [isSearchOpen, isNotificationsOpen, isSupportOpen, legalTab, isAdminAccessOpen, selectedPeer]);
 
   const openPeerProfile = (peer) => {
     if (!peer) {
