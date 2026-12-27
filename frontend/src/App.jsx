@@ -570,6 +570,7 @@ export default function App() {
             <UserIcon />
             <span>Profile</span>
           </a>
+          {user?.verificationStatus !== 'verified' && (
           <a
             href="#verification"
             className={`nav-link ${activeView === 'verification' ? 'active' : ''}`}
@@ -582,6 +583,7 @@ export default function App() {
             <ShieldCheck />
             <span>Verify</span>
           </a>
+          )}
           {isStaff && (
             <a
               href="#admin"

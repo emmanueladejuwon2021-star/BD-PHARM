@@ -20,6 +20,7 @@ import {
   Share2
 } from 'lucide-react';
 import ReportModal from './ReportModal';
+import MoreMenu from './ui/MoreMenu';
 import {
   fetchMaterials,
   fetchMaterialById,
@@ -952,23 +953,6 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
 
               <button
                 type="button"
-                onClick={() => handleToggleHelpful(material)}
-                className="btn-secondary"
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '11px',
-                  color: material.hasMarkedHelpful ? 'var(--primary)' : 'var(--text-main)',
-                  borderColor: material.hasMarkedHelpful ? 'var(--primary)' : undefined
-                }}
-                data-testid={`helpful-material-btn-${material._id}`}
-                title={material.hasMarkedHelpful ? 'Remove helpful vote' : 'Mark as helpful'}
-              >
-                <ThumbsUp size={12} />
-                {material.helpfulCount || 0}
-              </button>
-
-              <button
-                type="button"
                 onClick={() => handleToggleBookmark(material)}
                 className="btn-secondary"
                 style={{
@@ -984,79 +968,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                 {material.hasBookmarked ? 'Saved' : 'Save'}
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleShareMaterial(material)}
-                className="btn-secondary"
-                style={{ padding: '4px 8px', fontSize: '11px' }}
-                data-testid={`share-material-btn-${material._id}`}
-                title="Share or copy link"
-              >
-                <Share2 size={12} />
-                {copiedMaterialId === material._id ? 'Copied!' : 'Share'}
-              </button>
-
-              {isStaff && (
-                <button
-                  type="button"
-                  onClick={() => handleToggleVerifyOfficial(material)}
-                  disabled={togglingOfficial[material._id]}
-                  className="btn-secondary"
-                  style={{
-                    padding: '4px 8px',
-                    fontSize: '11px',
-                    color: material.isVerifiedOfficial ? 'var(--primary)' : 'var(--text-main)'
-                  }}
-                  data-testid={`verify-material-btn-${material._id}`}
-                  title={material.isVerifiedOfficial ? 'Remove official verification' : 'Verify as official lecturer/instructor material'}
-                >
-                  <ShieldCheck size={12} />
-                  {material.isVerifiedOfficial ? 'Unverify' : 'Verify'}
-                </button>
-              )}
-
-              {isUploaderOrAdmin && (
-                <button
-                  type="button"
-                  onClick={() => handleStartEdit(material)}
-                  className="btn-secondary"
-                  style={{ padding: '4px 8px', fontSize: '11px' }}
-                  data-testid={`edit-material-btn-${material._id}`}
-                  title="Edit material"
-                >
-                  <Edit2 size={12} />
-                  Edit
-                </button>
-              )}
-
-              {!isUploaderOrAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setReportingMaterialId(material._id)}
-                  className="btn-secondary"
-                  style={{ padding: '4px 8px', fontSize: '11px' }}
-                  data-testid={`report-material-btn-${material._id}`}
-                  title="Report material"
-                >
-                  <Flag size={12} />
-                  Report
-                </button>
-              )}
-
-              {canDelete && !isConfirmingDelete && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteId(material._id)}
-                  className="btn-danger-ghost"
-                  data-testid={`delete-material-btn-${material._id}`}
-                  title="Delete material"
-                >
-                  <Trash2 size={12} />
-                  Delete
-                </button>
-              )}
-
-              {canDelete && isConfirmingDelete && (
+              {canDelete && isConfirmingDelete ? (
                 <>
                   <button
                     type="button"
@@ -1076,6 +988,61 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                     Cancel
                   </button>
                 </>
+              ) : (
+                <MoreMenu
+                  label="More material actions"
+                  testId={`more-material-btn-${material._id}`}
+                  items={[
+                    {
+                      key: 'helpful',
+                      label: material.hasMarkedHelpful
+                        ? `Helpful (${material.helpfulCount || 0}) · Undo`
+                        : `Helpful (${material.helpfulCount || 0})`,
+                      icon: ThumbsUp,
+                      active: Boolean(material.hasMarkedHelpful),
+                      testId: `helpful-material-btn-${material._id}`,
+                      onClick: () => handleToggleHelpful(material)
+                    },
+                    {
+                      key: 'share',
+                      label: copiedMaterialId === material._id ? 'Link copied!' : 'Share / Copy link',
+                      icon: Share2,
+                      testId: `share-material-btn-${material._id}`,
+                      onClick: () => handleShareMaterial(material)
+                    },
+                    isStaff && {
+                      key: 'verify',
+                      label: material.isVerifiedOfficial ? 'Remove official badge' : 'Verify as official',
+                      icon: ShieldCheck,
+                      active: Boolean(material.isVerifiedOfficial),
+                      disabled: Boolean(togglingOfficial[material._id]),
+                      testId: `verify-material-btn-${material._id}`,
+                      onClick: () => handleToggleVerifyOfficial(material)
+                    },
+                    isUploaderOrAdmin && {
+                      key: 'edit',
+                      label: 'Edit details',
+                      icon: Edit2,
+                      testId: `edit-material-btn-${material._id}`,
+                      onClick: () => handleStartEdit(material)
+                    },
+                    !isUploaderOrAdmin && {
+                      key: 'report',
+                      label: 'Report material',
+                      icon: Flag,
+                      testId: `report-material-btn-${material._id}`,
+                      onClick: () => setReportingMaterialId(material._id)
+                    },
+                    canDelete && {
+                      key: 'delete',
+                      label: 'Delete material',
+                      icon: Trash2,
+                      danger: true,
+                      testId: `delete-material-btn-${material._id}`,
+                      onClick: () => setConfirmDeleteId(material._id)
+                    }
+                  ]}
+                />
               )}
             </div>
           </div>
@@ -1225,14 +1192,16 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
       {/* Upload Modal / Form */}
       {isUploadModalOpen && (
         <div
-          style={{
-            background: 'var(--surface-muted)',
-            border: '1px solid var(--border)',
-            borderRadius: '10px',
-            padding: '14px',
-            marginBottom: '14px'
-          }}
+          className="vault-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Upload Academic Material"
+          onClick={handleCloseUpload}
+        >
+        <div
+          className="vault-modal-card"
           data-testid="upload-material-modal"
+          onClick={(e) => e.stopPropagation()}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--primary)', margin: 0 }}>
@@ -1496,6 +1465,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
               </button>
             </div>
           </form>
+        </div>
         </div>
       )}
 

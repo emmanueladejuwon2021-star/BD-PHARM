@@ -2003,7 +2003,9 @@ export default function FeedSection({
                   title={post.hasBookmarked ? 'Remove Bookmark' : 'Save Bookmark'}
                 >
                   <Bookmark size={14} fill={post.hasBookmarked ? 'var(--primary)' : 'none'} color={post.hasBookmarked ? 'var(--primary)' : 'currentColor'} />
-                  <span>{post.hasBookmarked ? 'Saved' : 'Bookmark'}</span>
+                  <span className={post.hasBookmarked ? '' : 'feed-action-label-optional'}>
+                    {post.hasBookmarked ? 'Saved' : 'Bookmark'}
+                  </span>
                 </button>
 
                 {/* Copy Link Button */}
@@ -2025,9 +2027,12 @@ export default function FeedSection({
                   }}
                   data-testid={`copy-link-btn-${post._id}`}
                   title="Copy link to post"
+                  aria-label="Copy link to post"
                 >
                   <Link2 size={14} />
-                  <span>{copiedPostId === post._id ? 'Copied' : 'Link'}</span>
+                  <span className={copiedPostId === post._id ? '' : 'feed-action-label-optional'}>
+                    {copiedPostId === post._id ? 'Copied' : 'Link'}
+                  </span>
                 </button>
 
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px', marginLeft: 'auto' }}>

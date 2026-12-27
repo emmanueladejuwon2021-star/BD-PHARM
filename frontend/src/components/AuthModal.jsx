@@ -43,7 +43,29 @@ export default function AuthModal({ onAuthSuccess }) {
   const [error, setError] = useState(null);
   const [forgotNote, setForgotNote] = useState('');
   const [resetSuccess, setResetSuccess] = useState(null);
+  const [regStep, setRegStep] = useState(1); // 1: Account details, 2: Proof & photo
   const submitLockRef = useRef(false);
+
+  const handleNextRegStep = () => {
+    setError(null);
+    if (!formData.fullName.trim() || !formData.email.trim() || !formData.matricNumber.trim()) {
+      setError('Please enter your full name, UNILAG email, and 9-digit matric number.');
+      return;
+    }
+    if (formData.matricNumber.trim().length !== 9) {
+      setError('Matric number must be exactly 9 digits.');
+      return;
+    }
+    if (!formData.password || formData.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setRegStep(2);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -300,6 +322,19 @@ export default function AuthModal({ onAuthSuccess }) {
       <form onSubmit={handleSubmit} className="auth-form" data-testid="auth-form">
         {mode === 'register' ? (
           <>
+            <div className="auth-stepper" aria-label="Sign-up steps">
+              <div className={`auth-step-pill ${regStep === 1 ? 'active' : 'done'}`}>
+                <span>{regStep > 1 ? '✓' : '1.'}</span>
+                <span>Account details</span>
+              </div>
+              <div className={`auth-step-pill ${regStep === 2 ? 'active' : ''}`}>
+                <span>2.</span>
+                <span>Verify identity</span>
+              </div>
+            </div>
+
+            {regStep === 1 && (
+            <>
             <div className="form-group">
               <label htmlFor="fullName">Full Name (matching your UNILAG ID) *</label>
               <input
@@ -360,7 +395,11 @@ export default function AuthModal({ onAuthSuccess }) {
                 </select>
               </div>
             </div>
+            </>
+            )}
 
+            {regStep === 2 && (
+            <>
             <div className="form-group">
               <label htmlFor="documentType">Proof of Studentship Document Type *</label>
               <select
@@ -520,7 +559,11 @@ export default function AuthModal({ onAuthSuccess }) {
                 style={{ display: 'none' }}
               />
             </div>
+            </>
+            )}
 
+            {regStep === 1 && (
+            <>
             <div className="form-group">
               <label htmlFor="reg-password">Password (min 8 chars) *</label>
               <div style={{ position: 'relative' }}>
@@ -574,6 +617,8 @@ export default function AuthModal({ onAuthSuccess }) {
                 </button>
               </div>
             </div>
+            </>
+            )}
           </>
         ) : mode === 'forgot' ? (
           <>
@@ -669,24 +714,52 @@ export default function AuthModal({ onAuthSuccess }) {
           </>
         )}
 
-        <button
-          type="submit"
-          className="submit-button"
-          disabled={loading || uploadingPhoto || uploadingDoc}
-          data-testid="auth-submit-btn"
-        >
-          {loading
-            ? mode === 'register'
-              ? 'Submitting Application...'
-              : mode === 'forgot'
-              ? 'Sending Request...'
-              : 'Signing In...'
-            : mode === 'login'
-              ? 'Sign In'
-              : mode === 'forgot'
-              ? 'Request Password Reset'
-              : 'Submit for Verification'}
-        </button>
+        {mode === 'register' && regStep === 1 ? (
+          <button
+            type="button"
+            className="submit-button"
+            onClick={handleNextRegStep}
+            data-testid="auth-continue-btn"
+          >
+            Continue to Identity Verification
+          </button>
+        ) : (
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            {mode === 'register' && regStep === 2 && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setRegStep(1);
+                  setError(null);
+                }}
+                style={{ padding: '12px 16px', borderRadius: '8px', whiteSpace: 'nowrap' }}
+                data-testid="auth-back-step-btn"
+              >
+                Back
+              </button>
+            )}
+            <button
+              type="submit"
+              className="submit-button"
+              disabled={loading || uploadingPhoto || uploadingDoc}
+              data-testid="auth-submit-btn"
+              style={{ flex: 1 }}
+            >
+              {loading
+                ? mode === 'register'
+                  ? 'Submitting Application...'
+                  : mode === 'forgot'
+                  ? 'Sending Request...'
+                  : 'Signing In...'
+                : mode === 'login'
+                  ? 'Sign In'
+                  : mode === 'forgot'
+                  ? 'Request Password Reset'
+                  : 'Submit for Verification'}
+            </button>
+          </div>
+        )}
 
         {mode === 'forgot' && (
           <button

@@ -932,7 +932,7 @@ export default function AdminConsole({
               </span>
             </div>
 
-            {metrics && (
+            {metrics && activeTab === 'verifications' && (
               <div className="admin-kpi-grid" data-testid="admin-metrics-banner">
                 <div className="admin-kpi-cell">
                   <span className="admin-kpi-label">Total Students</span>

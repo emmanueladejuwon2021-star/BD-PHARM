@@ -1079,3 +1079,166 @@ button.dept-filter-card.active {
   font-weight: 600;
   color: var(--text-main);
 }
+
+/* ============================================================
+   Declutter Primitives (MoreMenu, Vault Modal, Auth Stepper)
+   ============================================================ */
+.more-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.more-menu-trigger {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.more-menu-trigger:hover {
+  background: var(--surface-subtle);
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+.more-menu-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 158px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  padding: 4px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.more-menu-popover.left {
+  right: auto;
+  left: 0;
+}
+
+.more-menu-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm, 6px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.more-menu-item:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+.more-menu-item.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.more-menu-item.danger {
+  color: var(--danger);
+}
+
+.more-menu-item.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.more-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Centered focused modal for Vault Upload */
+.vault-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(3px);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.vault-modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl, 14px);
+  padding: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+/* Two-step calm sign-up progress indicator */
+.auth-stepper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.auth-step-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.auth-step-pill.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--surface);
+}
+
+.auth-step-pill.done {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* Hide secondary labels on tight mobile screens so bars never crowd */
+@media (max-width: 720px) {
+  .brand-title .tagline,
+  .header-icon-btn .theme-label,
+  .header-icon-btn .search-hint,
+  .signout-btn .signout-label,
+  .user-pill-name {
+    display: none !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .feed-action-label-optional {
+    display: none;
+  }
+}
+
