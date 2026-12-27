@@ -1,5 +1,7 @@
 const AcademicSession = require('../models/AcademicSession');
 const Course = require('../models/Course');
+const { ensureHandbookCourses } = require('../services/handbookCourses');
+const COURSE_LEVELS = ['100L', '200L', '300L', '400L', '500L', '600L'];
 const {
   DEPARTMENTS,
   SEMESTERS,
@@ -17,6 +19,7 @@ const {
  */
 async function getDepartments(req, res, next) {
   try {
+    await ensureHandbookCourses();
     // Count active courses per department
     const courseCounts = await Course.aggregate([
       { $match: { isActive: true } },
@@ -175,6 +178,7 @@ async function setCurrentAcademicSession(req, res, next) {
  */
 async function getCourses(req, res, next) {
   try {
+    await ensureHandbookCourses();
     const { level, department, semester, search, activeOnly = 'true' } = req.query;
 
     const query = {};
@@ -183,7 +187,7 @@ async function getCourses(req, res, next) {
       query.isActive = true;
     }
 
-    if (level && isValidLevel(level)) {
+    if (level && (isValidLevel(level) || COURSE_LEVELS.includes(level))) {
       query.level = level;
     }
 

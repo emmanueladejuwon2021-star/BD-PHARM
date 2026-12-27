@@ -24,7 +24,7 @@ import {
   setCurrentAcademicSession
 } from '../api/academic';
 
-const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L'];
+const ELIGIBLE_LEVELS = ['100L', '200L', '300L', '400L', '500L', '600L'];
 const SEMESTERS = ['First Semester', 'Second Semester'];
 
 export default function AcademicSection({ user, token }) {

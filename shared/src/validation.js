@@ -92,11 +92,11 @@ function isValidAcademicSession(session) {
 }
 
 /**
- * Validate Course Code (e.g., "PCH 301", "PCT 402")
+ * Validate Course Code (e.g., "PCH 301", "PCT-CM 203", "LAG-ANA 211", "CHM-CM101", "PCH 201A")
  */
 function isValidCourseCode(code) {
   if (!code || typeof code !== 'string') return false;
-  return /^[A-Z]{3}\s\d{3}$/.test(code.trim().toUpperCase());
+  return /^[A-Z]{2,4}(?:-[A-Z]{2,4})?[\s-]?\d{3}[A-Z]?$/.test(code.trim().toUpperCase());
 }
 
 /**
