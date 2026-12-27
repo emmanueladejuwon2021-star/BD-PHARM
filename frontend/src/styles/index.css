@@ -518,8 +518,13 @@ button.dept-filter-card.active {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 14px;
-  background: var(--surface);
+  background: var(--header-bg);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: var(--header-height);
+  z-index: 40;
 }
 
 .admin-drawer-backdrop {
@@ -567,6 +572,7 @@ button.dept-filter-card.active {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  padding-top: var(--header-height);
 }
 
 /* Header */
@@ -580,9 +586,12 @@ button.dept-filter-card.active {
   justify-content: space-between;
   gap: 8px;
   padding: 0 var(--page-gutter);
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 50;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 60;
 }
 
 .brand-section {
