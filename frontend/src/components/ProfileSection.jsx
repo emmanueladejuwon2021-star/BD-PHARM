@@ -417,15 +417,18 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
                   <span><strong>{profile?.level}</strong></span>
                   <span>&middot;</span>
                   <span style={{ textTransform: 'capitalize' }}>{profile?.role?.replace('_', ' ')}</span>
-                  <span>&middot;</span>
-                  <span>Matric <strong>{profile?.matricNumber}</strong></span>
-                  {profile?.email ? (
+                  {profile?.matricNumber ? (
                     <>
                       <span>&middot;</span>
-                      <span style={{ wordBreak: 'break-all' }}>{profile.email}</span>
+                      <span>Matric <strong>{profile.matricNumber}</strong></span>
                     </>
                   ) : null}
                 </div>
+                {profile?.email ? (
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', wordBreak: 'break-all', marginTop: '2px' }}>
+                    {profile.email}
+                  </div>
+                ) : null}
 
                 {profile?.department ? (
                   <div className="profile-dept-line">

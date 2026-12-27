@@ -186,6 +186,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
             <button
               onClick={() => setActiveTab('status')}
               className={`auth-tab-btn ${activeTab === 'status' ? 'active' : ''}`}
+              style={{ whiteSpace: 'nowrap' }}
             >
               My Verification
             </button>
@@ -195,6 +196,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                 loadAdminRequests();
               }}
               className={`auth-tab-btn ${activeTab === 'admin' ? 'active' : ''}`}
+              style={{ whiteSpace: 'nowrap' }}
               data-testid="admin-tab-btn"
             >
               Review Queue ({adminRequests.length})
@@ -220,24 +222,35 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
       {activeTab === 'status' ? (
         <div>
           {/* Status Banner */}
-          <div className={`verification-status-banner ${currentStatus}`} data-testid="verification-status-banner">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              {currentStatus === 'verified' && <CheckCircle2 size={20} color="var(--success)" />}
-              {currentStatus === 'pending' && <Clock size={20} color="var(--secondary)" />}
-              {currentStatus === 'rejected' && <XCircle size={20} color="var(--danger)" />}
-              {currentStatus === 'unverified' && <AlertCircle size={20} color="var(--accent)" />}
-              <div>
+          <div
+            className={`verification-status-banner ${currentStatus}`}
+            data-testid="verification-status-banner"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              {currentStatus === 'verified' && <CheckCircle2 size={20} color="var(--success)" style={{ flexShrink: 0 }} />}
+              {currentStatus === 'pending' && <Clock size={20} color="var(--secondary)" style={{ flexShrink: 0 }} />}
+              {currentStatus === 'rejected' && <XCircle size={20} color="var(--danger)" style={{ flexShrink: 0 }} />}
+              {currentStatus === 'unverified' && <AlertCircle size={20} color="var(--accent)" style={{ flexShrink: 0 }} />}
+              <div style={{ minWidth: 0 }}>
                 <strong>Status: {currentStatus.toUpperCase()}</strong>
-                <div style={{ fontSize: '11px', marginTop: '2px' }}>
-                  {currentStatus === 'verified' && 'Account fully authenticated and verified. Full community privileges active.'}
-                  {currentStatus === 'pending' && 'Your document is currently under review by the PANS executive / verification team.'}
-                  {currentStatus === 'rejected' && 'Your previous verification document was not approved. Please review the feedback and resubmit.'}
-                  {currentStatus === 'unverified' && 'Submit an acceptable Faculty of Pharmacy credential to unlock full student privileges.'}
+                <div style={{ fontSize: '11.5px', marginTop: '2px' }}>
+                  {currentStatus === 'verified' && 'Account verified. Full community access is active.'}
+                  {currentStatus === 'pending' && 'Your document is currently under review by the verification team.'}
+                  {currentStatus === 'rejected' && 'Your previous document was not approved. Review feedback and resubmit.'}
+                  {currentStatus === 'unverified' && 'Submit an acceptable Faculty of Pharmacy credential to unlock full access.'}
                 </div>
               </div>
             </div>
 
-            <button onClick={loadStatus} disabled={loading} style={{ color: 'inherit', padding: '4px' }} title="Refresh Status">
+            <button
+              type="button"
+              onClick={loadStatus}
+              disabled={loading}
+              style={{ color: 'inherit', padding: '6px', flexShrink: 0, borderRadius: '8px' }}
+              title="Refresh Status"
+              aria-label="Refresh verification status"
+            >
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
             </button>
           </div>

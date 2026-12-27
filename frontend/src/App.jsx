@@ -424,7 +424,12 @@ export default function App() {
                 title={isLockedUnverified ? 'Awaiting Verification' : 'View profile'}
               >
                 <span className="user-avatar" aria-hidden="true">
-                  {(user.fullName || 'U').charAt(0).toUpperCase()}
+                  {(user.fullName || 'U')
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p.charAt(0).toUpperCase())
+                    .join('')}
                 </span>
                 <span className="user-pill-name">
                   <strong className="user-badge-text">
