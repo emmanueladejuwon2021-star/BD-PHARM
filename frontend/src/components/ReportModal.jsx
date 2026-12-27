@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Flag, X, AlertTriangle, Loader2, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { submitReport } from '../api/reports';
 
@@ -25,14 +25,25 @@ export default function ReportModal({
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [error, setError] = useState('');
+  const closeTimerRef = useRef(null);
 
   useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     if (isOpen) {
       setReason('misinformation');
       setDescription('');
       setError('');
       setSuccessMsg('');
     }
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
   }, [isOpen, contentId, contentType]);
 
   useEffect(() => {
@@ -68,7 +79,9 @@ export default function ReportModal({
         { token }
       );
       setSuccessMsg('Thank you. Your report has been submitted to the moderation team.');
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
         setSuccessMsg('');
         onClose();
       }, 1800);
@@ -202,6 +215,7 @@ export default function ReportModal({
                     background: 'var(--danger, #ef4444)',
                     color: '#ffffff',
                     padding: '7px 16px',
+                    border: 'none',
                     borderRadius: '6px',
                     fontSize: '13px',
                     fontWeight: 600,

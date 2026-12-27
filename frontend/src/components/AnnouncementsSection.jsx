@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Megaphone,
   Pin,
@@ -55,10 +55,12 @@ export default function AnnouncementsSection({ user, token }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const reqIdRef = useRef(0);
 
   // Form State
   const [title, setTitle] = useState('');
@@ -91,7 +93,7 @@ export default function AnnouncementsSection({ user, token }) {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setShowCreateModal(false);
-        setFormError('');
+        resetForm();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -99,6 +101,7 @@ export default function AnnouncementsSection({ user, token }) {
   }, [showCreateModal]);
 
   async function loadAnnouncements() {
+    const reqId = ++reqIdRef.current;
     try {
       setLoading(true);
       setError('');
@@ -111,12 +114,14 @@ export default function AnnouncementsSection({ user, token }) {
       if (levelFilter !== 'All Levels') filters.level = levelFilter;
       if (debouncedSearch) filters.q = debouncedSearch;
       const data = await fetchAnnouncements({ ...filters, token });
+      if (reqId !== reqIdRef.current) return;
       setAnnouncements(data.announcements || []);
     } catch (err) {
+      if (reqId !== reqIdRef.current) return;
       setAnnouncements([]);
       setError(err.message || 'Unable to load announcements right now.');
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   }
 
@@ -142,13 +147,18 @@ export default function AnnouncementsSection({ user, token }) {
   }
 
   async function handleDelete(id) {
+    if (deletingId === id) return;
+    setDeletingId(id);
     try {
       setError('');
       await deleteAnnouncement(id, { token });
       setAnnouncements((prev) => prev.filter((a) => a._id !== id));
+      setConfirmDeleteId(null);
       setSuccessMsg('Announcement deleted.');
     } catch (err) {
       setError(err.message || 'Failed to delete announcement.');
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -172,7 +182,8 @@ export default function AnnouncementsSection({ user, token }) {
             title: trimmedTitle,
             content: trimmedContent,
             category,
-            priority
+            priority,
+            targetLevels: [targetLevel]
           },
           { token }
         );

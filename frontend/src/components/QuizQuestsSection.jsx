@@ -36,10 +36,10 @@ export default function QuizQuestsSection({ user, token }) {
   const [questResults, setQuestResults] = useState({});
   const [submittingQuest, setSubmittingQuest] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
-    setLoading(true);
-    setError('');
+    if (!silent) setLoading(true);
+    if (!silent) setError('');
     try {
       const [todayRes, histRes, activeRes, compRes] = await Promise.all([
         fetchTodayQuiz({ token }),
@@ -52,9 +52,9 @@ export default function QuizQuestsSection({ user, token }) {
       setQuests(activeRes.quests || []);
       setCompletedQuests(compRes.completed || []);
     } catch (err) {
-      setError(err.message || 'Could not load quizzes and quests.');
+      if (!silent) setError(err.message || 'Could not load quizzes and quests.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [token]);
 
@@ -66,12 +66,16 @@ export default function QuizQuestsSection({ user, token }) {
     const answers = quiz.questions.map((_, i) =>
       quizAnswers[quiz._id]?.[i] !== undefined ? quizAnswers[quiz._id][i] : null
     );
+    if (answers.some((a) => a === null)) {
+      setError('Please answer every question before submitting your Daily Dose.');
+      return;
+    }
     setSubmittingQuiz(true);
     setError('');
     try {
       const res = await submitQuizAttempt(quiz._id, answers, { token });
       setQuizResult({ quizId: quiz._id, ...res });
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setError(err.message || 'Failed to submit quiz.');
     } finally {
@@ -83,13 +87,17 @@ export default function QuizQuestsSection({ user, token }) {
     const answers = quest.questions.map((_, i) =>
       questAnswers[quest._id]?.[i] !== undefined ? questAnswers[quest._id][i] : null
     );
+    if (answers.some((a) => a === null)) {
+      setError('Please answer every question before submitting this side quest.');
+      return;
+    }
     setSubmittingQuest(true);
     setError('');
     try {
       const res = await submitQuestAttempt(quest._id, answers, { token });
       setQuestResults((prev) => ({ ...prev, [quest._id]: res }));
       setActiveQuestId(null);
-      await loadData();
+      await loadData({ silent: true });
     } catch (err) {
       setError(err.message || 'Failed to submit quest.');
     } finally {
@@ -253,7 +261,7 @@ export default function QuizQuestsSection({ user, token }) {
                         <button
                           type="button"
                           className="btn-primary"
-                          disabled={submittingQuiz}
+                          disabled={submittingQuiz || answeredCount < totalQ}
                           onClick={() => handleSubmitQuiz(quiz)}
                           data-testid="submit-quiz-btn"
                         >

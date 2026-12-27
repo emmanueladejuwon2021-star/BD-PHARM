@@ -289,9 +289,6 @@ export default function WaitingListScreen({
           <div><strong>Email:</strong> {user?.email}</div>
           <div>
             <strong>Matric:</strong> {user?.matricNumber} &middot; <strong>Level:</strong> {user?.level}
-            {(currentRequest?.department || user?.department) && (
-              <> &middot; <strong>Dept:</strong> {currentRequest?.department || user?.department}</>
-            )}
           </div>
           {currentRequest?.documentType && (
             <div><strong>Document Submitted:</strong> {currentRequest.documentType}</div>

@@ -1,9 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search, X, MessageSquare, BookOpen, Users, GraduationCap, Loader2, ShieldAlert } from 'lucide-react';
 import { searchAll } from '../api/search';
 
 const SEARCH_LEVELS = ['', '200L', '300L', '400L', '500L', '600L'];
-const SEARCH_DEPTS = ['', 'CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN'];
+const SEARCH_DEPTS = [
+  { value: '', label: 'All Course Areas' },
+  { value: 'CPH', label: 'CPH — Clinical Pharmacy' },
+  { value: 'PCH', label: 'PCH — Pharmaceutical Chemistry' },
+  { value: 'PCT', label: 'PCT — Pharmaceutics & Tech' },
+  { value: 'PCG', label: 'PCG — Pharmacognosy' },
+  { value: 'PHM', label: 'PHM — Pharm. Microbiology' },
+  { value: 'PCL', label: 'PCL — Pharmacology' },
+  { value: 'SAP', label: 'SAP — Social & Admin Pharmacy' },
+  { value: 'GEN', label: 'GEN — General / Basic Sciences' }
+];
 
 export default function SearchModal({
   isOpen,
@@ -23,6 +33,7 @@ export default function SearchModal({
   const [results, setResults] = useState({ posts: [], materials: [], courses: [], students: [] });
   const [counts, setCounts] = useState({ total: 0, posts: 0, materials: 0, courses: 0, students: 0 });
   const [error, setError] = useState('');
+  const searchReqIdRef = useRef(0);
 
   const isVerified = user?.verificationStatus === 'verified';
 
@@ -37,12 +48,15 @@ export default function SearchModal({
 
   useEffect(() => {
     if (!isOpen) {
+      searchReqIdRef.current += 1;
       setQuery('');
+      setActiveTab('all');
       setLevelFilter('');
       setDeptFilter('');
       setResults({ posts: [], materials: [], courses: [], students: [] });
       setCounts({ total: 0, posts: 0, materials: 0, courses: 0, students: 0 });
       setError('');
+      setLoading(false);
       return;
     }
 
@@ -50,6 +64,8 @@ export default function SearchModal({
       if (query.trim()) {
         executeSearch();
       } else {
+        searchReqIdRef.current += 1;
+        setLoading(false);
         setResults({ posts: [], materials: [], courses: [], students: [] });
         setCounts({ total: 0, posts: 0, materials: 0, courses: 0, students: 0 });
       }
@@ -60,6 +76,7 @@ export default function SearchModal({
 
   async function executeSearch() {
     if (!token) return;
+    const reqId = ++searchReqIdRef.current;
     try {
       setLoading(true);
       setError('');
@@ -69,14 +86,16 @@ export default function SearchModal({
         department: deptFilter || undefined,
         token
       });
+      if (reqId !== searchReqIdRef.current) return;
       setResults(data.results || { posts: [], materials: [], courses: [], students: [] });
       setCounts(data.counts || { total: 0, posts: 0, materials: 0, courses: 0, students: 0 });
     } catch (err) {
+      if (reqId !== searchReqIdRef.current) return;
       setResults({ posts: [], materials: [], courses: [], students: [] });
       setCounts({ total: 0, posts: 0, materials: 0, courses: 0, students: 0 });
       setError(err.message || 'Search failed. Please try again.');
     } finally {
-      setLoading(false);
+      if (reqId === searchReqIdRef.current) setLoading(false);
     }
   }
 
@@ -199,8 +218,8 @@ export default function SearchModal({
             className="ui-select"
           >
             {SEARCH_DEPTS.map((dept) => (
-              <option key={dept || 'all'} value={dept}>
-                {dept || 'All Course Areas'}
+              <option key={dept.value || 'all'} value={dept.value}>
+                {dept.label}
               </option>
             ))}
           </select>
@@ -240,7 +259,7 @@ export default function SearchModal({
               style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)', fontSize: '12px' }}
               data-testid="search-no-results"
             >
-              No matching discussions, materials, or students found for "{query}".
+              No matching discussions, materials, courses, or students found for "{query}".
             </div>
           )}
 

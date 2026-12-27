@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell,
   Check,
@@ -42,6 +42,8 @@ export default function NotificationsModal({
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [busyAction, setBusyAction] = useState(false);
+  const reqIdRef = useRef(0);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -64,6 +66,7 @@ export default function NotificationsModal({
   }
 
   async function loadNotifications({ targetPage = 1, append = false, filterUnread = unreadOnly } = {}) {
+    const reqId = ++reqIdRef.current;
     try {
       if (append) setLoadingMore(true);
       else setLoading(true);
@@ -74,6 +77,7 @@ export default function NotificationsModal({
         unreadOnly: filterUnread,
         token
       });
+      if (reqId !== reqIdRef.current) return;
       const incoming = data.notifications || [];
       setNotifications((prev) => {
         if (!append) return incoming;
@@ -84,11 +88,14 @@ export default function NotificationsModal({
       setTotalPages(data.pagination?.pages || 1);
       updateCount(data.unreadCount || 0);
     } catch (err) {
+      if (reqId !== reqIdRef.current) return;
       if (!append) setNotifications([]);
       setError(err.message || 'Failed to load notifications');
     } finally {
-      if (append) setLoadingMore(false);
-      else setLoading(false);
+      if (reqId === reqIdRef.current) {
+        if (append) setLoadingMore(false);
+        else setLoading(false);
+      }
     }
   }
 
@@ -97,7 +104,9 @@ export default function NotificationsModal({
       setActionError('');
       const data = await markNotificationAsRead(id, { token });
       setNotifications((prev) =>
-        prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
+        unreadOnly
+          ? prev.filter((n) => n._id !== id)
+          : prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
       );
       updateCount(data.unreadCount || 0);
     } catch (err) {
@@ -106,18 +115,24 @@ export default function NotificationsModal({
   }
 
   async function handleMarkAllRead() {
+    if (busyAction) return;
+    setBusyAction(true);
     try {
       setActionError('');
       await markAllNotificationsAsRead({ token });
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setNotifications((prev) => (unreadOnly ? [] : prev.map((n) => ({ ...n, isRead: true }))));
       updateCount(0);
     } catch (err) {
       setActionError(err.message || 'Failed to mark all as read');
+    } finally {
+      setBusyAction(false);
     }
   }
 
   async function handleDeleteOne(e, id) {
     e.stopPropagation();
+    if (busyAction) return;
+    setBusyAction(true);
     try {
       setActionError('');
       const data = await deleteNotification(id, { token });
@@ -125,10 +140,14 @@ export default function NotificationsModal({
       updateCount(typeof data.unreadCount === 'number' ? data.unreadCount : unreadCount);
     } catch (err) {
       setActionError(err.message || 'Failed to delete notification');
+    } finally {
+      setBusyAction(false);
     }
   }
 
   async function handleClearAll() {
+    if (busyAction) return;
+    setBusyAction(true);
     try {
       setActionError('');
       await clearAllNotifications({ token });
@@ -136,6 +155,8 @@ export default function NotificationsModal({
       updateCount(0);
     } catch (err) {
       setActionError(err.message || 'Failed to clear notifications');
+    } finally {
+      setBusyAction(false);
     }
   }
 
@@ -209,7 +230,9 @@ export default function NotificationsModal({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  background: 'none',
+                  border: 'none'
                 }}
               >
                 <Check size={13} /> Mark all read
