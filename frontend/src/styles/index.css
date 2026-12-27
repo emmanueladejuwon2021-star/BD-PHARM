@@ -1978,5 +1978,102 @@ html.dark .hub-crown-label {
   border: 1px solid var(--border);
 }
 
+/* Decluttered iOS Top Navbar Controls */
+.header-actions-clean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.header-circle-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-muted) !important;
+  color: var(--text-main) !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+}
+
+.header-circle-btn:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  .header-circle-btn:hover {
+    border-color: var(--primary) !important;
+    color: var(--primary) !important;
+  }
+
+  .header-signout-icon:hover {
+    border-color: var(--danger, #dc2626) !important;
+    color: var(--danger, #dc2626) !important;
+  }
+}
+
+.header-notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger, #ef4444);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.header-avatar-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+
+.header-avatar-btn:active {
+  transform: scale(0.94);
+}
+
+.header-avatar-btn .user-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+}
+
+.header-verified-dot {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--success, #16a34a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+
 
 

@@ -552,84 +552,65 @@ export default function App() {
           >
             PANS
           </div>
-          <div className="brand-title">
-            BD-Pharm
-            <span className="tagline">| UNILAG Pharmacy Network</span>
-          </div>
+          <div className="brand-title">BD-Pharm</div>
         </div>
 
-        <div className="header-actions">
-          {/* Light / Dark Mode Toggle */}
+        <div className="header-actions header-actions-clean">
+          {user && !isLockedUnverified && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsSearchOpen(true)}
+                data-testid="header-search-btn"
+                className="header-icon-btn header-circle-btn"
+                title="Search"
+                aria-label="Search BD-Pharm"
+              >
+                <Search size={16} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsNotificationsOpen(true)}
+                data-testid="header-notifications-btn"
+                className="header-icon-btn header-circle-btn"
+                title="Notifications"
+                aria-label="Notifications"
+                style={{ position: 'relative' }}
+              >
+                <Bell size={16} />
+                {unreadNotifCount > 0 && (
+                  <span className="header-notif-badge" data-testid="unread-badge">
+                    {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
+
           <button
             type="button"
             onClick={toggleTheme}
             data-testid="theme-toggle-btn"
-            className="header-icon-btn"
+            className="header-icon-btn header-circle-btn"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span className="theme-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
-          {user ? (
+          {user && (
             <>
-              {!isLockedUnverified && (
-                <>
-                  {/* Global Search Button */}
-                  <button
-                    onClick={() => setIsSearchOpen(true)}
-                    data-testid="header-search-btn"
-                    className="header-icon-btn"
-                    title="Search (Posts, Vault, Students)"
-                    aria-label="Search BD-Pharm"
-                  >
-                    <Search size={15} />
-                    <span className="search-hint">Search</span>
-                  </button>
-
-                  {/* Notifications Button */}
-                  <button
-                    onClick={() => setIsNotificationsOpen(true)}
-                    data-testid="header-notifications-btn"
-                    className="header-icon-btn"
-                    title="Notifications"
-                    aria-label="Notifications"
-                    style={{ position: 'relative' }}
-                  >
-                    <Bell size={16} />
-                    {unreadNotifCount > 0 && (
-                      <span
-                        data-testid="unread-badge"
-                        style={{
-                          position: 'absolute',
-                          top: '-4px',
-                          right: '-4px',
-                          background: 'var(--danger)',
-                          color: '#ffffff',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          borderRadius: '999px',
-                          padding: '1px 5px',
-                          lineHeight: 1.2
-                        }}
-                      >
-                        {unreadNotifCount}
-                      </span>
-                    )}
-                  </button>
-                </>
-              )}
-
-              {/* User Session Badge */}
-              <div
-                className="user-badge"
+              <button
+                type="button"
+                className="header-avatar-btn"
                 data-testid="user-session-badge"
                 style={{ cursor: isLockedUnverified ? 'default' : 'pointer' }}
                 onClick={() => {
                   if (!isLockedUnverified) setActiveView('profile');
                 }}
-                title={isLockedUnverified ? 'Awaiting Verification' : 'View profile'}
+                title={isLockedUnverified ? 'Awaiting Verification' : `${user.fullName || 'Profile'}${user.level ? ` · ${user.level}` : ''}`}
+                aria-label={isLockedUnverified ? 'Awaiting Verification' : 'Open Profile'}
               >
                 <span className="user-avatar" aria-hidden="true">
                   {(user.fullName || 'U')
@@ -639,33 +620,24 @@ export default function App() {
                     .map((p) => p.charAt(0).toUpperCase())
                     .join('')}
                 </span>
-                <span className="user-pill-name">
-                  <strong className="user-badge-text">
-                    {user.fullName || ''}
-                  </strong>
-                  <span className="user-pill-level">{user.level}</span>
-                </span>
                 {user.verificationStatus === 'verified' && (
-                  <span
-                    title="Verified Pharmacy Student"
-                    style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
-                  >
-                    <CheckCircle2 size={13} color="var(--success)" />
+                  <span className="header-verified-dot" aria-hidden="true">
+                    <CheckCircle2 size={11} />
                   </span>
                 )}
-              </div>
+              </button>
+
               <button
                 type="button"
                 onClick={handleLogout}
-                className="signout-btn"
+                className="header-icon-btn header-circle-btn header-signout-icon"
                 title="Sign Out"
                 aria-label="Sign Out"
               >
-                <LogOut size={15} />
-                <span className="signout-label">Sign out</span>
+                <LogOut size={16} />
               </button>
             </>
-          ) : null}
+          )}
         </div>
       </header>
 
