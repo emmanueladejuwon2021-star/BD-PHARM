@@ -178,21 +178,14 @@ async function getAnnouncementById(req, res, next) {
       });
     }
 
-    const PostView = require('../models/PostView');
-    const viewKey = `ann_${String(id)}`;
     const viewerId = req.user?._id ? String(req.user._id) : null;
-    if (viewerId) {
-      const viewId = `${viewKey}__${viewerId}`;
-      const existing = (await PostView.findById(viewId)) || (await PostView.findOne({ post: viewKey, viewer: viewerId }));
-      if (!existing) {
-        await PostView.create({ _id: viewId, post: viewKey, viewer: viewerId }).catch(() => {});
-      }
-    }
-    const annViewRows = await PostView.find({ post: viewKey }).select('viewer');
-    const exactViews = new Set(annViewRows.map((v) => String(v.viewer))).size;
-    if (exactViews !== (Number(announcement.viewsCount) || 0)) {
-      await Announcement.findByIdAndUpdate(id, { $set: { viewsCount: exactViews } }).catch(() => {});
-    }
+    const { recordUniqueView } = require('../services/viewCountService');
+    const { viewsCount: exactViews } = await recordUniqueView({
+      entityType: 'announcement',
+      entityId: id,
+      viewerId,
+      model: Announcement
+    });
     announcement.viewsCount = exactViews;
 
     return res.status(200).json({

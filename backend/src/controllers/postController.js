@@ -2,7 +2,7 @@ const { awardPoints } = require('../services/pointsService');
 const { recordAudit } = require('../services/auditService');
 const { sendNotification } = require('./notificationController');
 const Post = require('../models/Post');
-const PostView = require('../models/PostView');
+const { recordUniqueView, getUniqueViewCountMap } = require('../services/viewCountService');
 const User = require('../models/User');
 const Like = require('../models/Like');
 const ReLink = require('../models/ReLink');
@@ -400,15 +400,7 @@ async function getFeed(req, res, next) {
 
     // Compute honest unique viewer counts directly from PostView (self-corrects any past inflation)
     const feedPostIds = posts.map((p) => String(p._id));
-    const uniqueViewsByPost = new Map();
-    if (feedPostIds.length > 0) {
-      const viewRows = await PostView.find({ post: { $in: feedPostIds } }).select('post viewer');
-      for (const row of viewRows) {
-        const pid = String(row.post);
-        if (!uniqueViewsByPost.has(pid)) uniqueViewsByPost.set(pid, new Set());
-        uniqueViewsByPost.get(pid).add(String(row.viewer));
-      }
-    }
+    const uniqueViewsByPost = await getUniqueViewCountMap('post', feedPostIds);
 
     const safePosts = posts.map((p) => {
       const safe = p.toSafePost(currentUserId);
@@ -416,7 +408,7 @@ async function getFeed(req, res, next) {
       safe.hasLiked = likedPostIds.has(pid);
       safe.hasReLinked = relinkedPostIds.has(pid);
       safe.hasBookmarked = bookmarkedPostIds.has(pid);
-      const exactViews = uniqueViewsByPost.get(pid)?.size ?? 0;
+      const exactViews = uniqueViewsByPost.get(pid) ?? 0;
       safe.viewsCount = exactViews;
       if (exactViews !== (Number(p.viewsCount) || 0)) {
         Post.findByIdAndUpdate(pid, { $set: { viewsCount: exactViews } }).catch(() => {});
@@ -783,27 +775,12 @@ async function togglePinPost(req, res, next) {
  * can never create duplicate view records, and returns exact unique viewer count.
  */
 async function recordUniquePostView(postId, viewerId) {
-  const pid = String(postId);
-  const vid = viewerId ? String(viewerId) : null;
-  let counted = false;
-
-  if (vid) {
-    const viewId = `${pid}__${vid}`;
-    const existing = (await PostView.findById(viewId)) || (await PostView.findOne({ post: pid, viewer: vid }));
-    if (!existing) {
-      try {
-        await PostView.create({ _id: viewId, post: pid, viewer: vid });
-        counted = true;
-      } catch (_) {
-        // Ignore duplicate key race from concurrent requests
-      }
-    }
-  }
-
-  const allViews = await PostView.find({ post: pid }).select('viewer');
-  const uniqueCount = new Set(allViews.map((v) => String(v.viewer))).size;
-  await Post.findByIdAndUpdate(pid, { $set: { viewsCount: uniqueCount } }).catch(() => {});
-  return { viewsCount: uniqueCount, counted };
+  return recordUniqueView({
+    entityType: 'post',
+    entityId: postId,
+    viewerId,
+    model: Post
+  });
 }
 
 /**

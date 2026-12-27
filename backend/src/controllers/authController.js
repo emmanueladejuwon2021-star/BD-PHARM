@@ -272,6 +272,15 @@ async function register(req, res, next) {
         // Best-effort cleanup
       }
     }
+    // Race-safe duplicate email/matric guard if two sign-ups pass findOne simultaneously
+    const errMsg = String(error?.message || '');
+    const errCode = String(error?.code || '').toUpperCase();
+    if (errCode.includes('SQLITE_CONSTRAINT') || /UNIQUE constraint failed/i.test(errMsg) || error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this UNILAG email or matriculation number already exists. Please sign in instead.'
+      });
+    }
     next(error);
   }
 }

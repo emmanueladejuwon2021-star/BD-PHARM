@@ -295,10 +295,17 @@ async function getUserPosts(req, res, next) {
       bookmarkedSet = new Set(bookmarks.map((b) => String(b.post)));
     }
 
+    const { getUniqueViewCountMap } = require('../services/viewCountService');
+    const uniqueViewsMap = await getUniqueViewCountMap('post', postIds);
+
     const formatted = slice.map((p) => {
       const obj = typeof p.toSafePost === 'function' ? p.toSafePost(req.user?._id) : { ...p };
       const pid = String(obj._id);
-      obj.viewsCount = Number(obj.viewsCount) || 0;
+      const exactViews = uniqueViewsMap.get(pid) ?? 0;
+      if (exactViews !== (Number(obj.viewsCount) || 0)) {
+        Post.findByIdAndUpdate(pid, { $set: { viewsCount: exactViews } }).catch(() => {});
+      }
+      obj.viewsCount = exactViews;
       obj.likesCount = Number(obj.likesCount) || 0;
       obj.repliesCount = Number(obj.repliesCount ?? obj.commentsCount) || 0;
       obj.relinksCount = Number(obj.relinksCount) || 0;

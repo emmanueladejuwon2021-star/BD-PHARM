@@ -22,6 +22,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Static safeguard check (typos, ESM-only requires, Vercel entrypoint)
+        run: npm run check
+
       - name: Build frontend
         run: npm run build --workspace=frontend
 

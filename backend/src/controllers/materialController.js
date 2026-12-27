@@ -413,20 +413,13 @@ async function getMaterialById(req, res, next) {
     }
 
     const currentUserId = req.user ? req.user._id : null;
-    const PostView = require('../models/PostView');
-    const viewKey = `mat_${String(id)}`;
-    if (currentUserId) {
-      const viewId = `${viewKey}__${String(currentUserId)}`;
-      const existing = (await PostView.findById(viewId)) || (await PostView.findOne({ post: viewKey, viewer: String(currentUserId) }));
-      if (!existing) {
-        await PostView.create({ _id: viewId, post: viewKey, viewer: String(currentUserId) }).catch(() => {});
-      }
-    }
-    const matViewRows = await PostView.find({ post: viewKey }).select('viewer');
-    const exactViews = new Set(matViewRows.map((v) => String(v.viewer))).size;
-    if (exactViews !== (Number(material.viewsCount) || 0)) {
-      await Material.findByIdAndUpdate(id, { $set: { viewsCount: exactViews } }).catch(() => {});
-    }
+    const { recordUniqueView } = require('../services/viewCountService');
+    const { viewsCount: exactViews } = await recordUniqueView({
+      entityType: 'material',
+      entityId: id,
+      viewerId: currentUserId,
+      model: Material
+    });
     material.viewsCount = exactViews;
 
     const safe = material.toSafeMaterial(currentUserId);

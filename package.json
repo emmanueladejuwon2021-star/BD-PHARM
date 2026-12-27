@@ -15,7 +15,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:backend": "npm run test --workspace=@pharmalink/backend",
     "test:frontend": "npm run test --workspace=@pharmalink/frontend",
-    "lint": "npm run lint --workspaces --if-present"
+    "check": "node scripts/check-code.js",
+    "lint": "node scripts/check-code.js"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
