@@ -14,6 +14,7 @@ import {
   Users,
   UserPlus,
   UserCheck,
+  Settings,
   X
 } from 'lucide-react';
 import {
@@ -327,7 +328,18 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
             data-testid="tab-directory"
           >
             <Users size={14} />
-            Student Directory
+            Directory
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'settings'}
+            onClick={() => setActiveTab('settings')}
+            className={`segmented-tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            data-testid="tab-settings"
+          >
+            <Settings size={14} />
+            Settings
           </button>
         </div>
 
@@ -369,7 +381,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
       ) : null}
 
       {/* Tab 1: My Identity */}
-      {activeTab === 'me' ? (
+      {activeTab === 'me' && (
         <>
           <div className="profile-identity-card">
             <div className="profile-identity-main">
@@ -601,7 +613,8 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
             </form>
           ) : null}
         </>
-      ) : (
+      )}
+      {activeTab === 'directory' && (
         /* Tab 2: Student Directory */
         <div data-testid="student-directory-view">
           {!isVerified && (
@@ -909,15 +922,19 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
           </div>
         </div>
       )}
-      <PrivacySettingsCard
-        profile={profile}
-        token={token}
-        onUpdated={(updatedUser) => {
-          setProfile(updatedUser);
-          if (onProfileUpdated) onProfileUpdated(updatedUser);
-        }}
-      />
-      <AccountSecurityCard token={token} user={user || profile} />
+      {activeTab === 'settings' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} data-testid="profile-settings-panel">
+          <PrivacySettingsCard
+            profile={profile}
+            token={token}
+            onUpdated={(updatedUser) => {
+              setProfile(updatedUser);
+              if (onProfileUpdated) onProfileUpdated(updatedUser);
+            }}
+          />
+          <AccountSecurityCard token={token} user={user || profile} />
+        </div>
+      )}
     </div>
   );
 }

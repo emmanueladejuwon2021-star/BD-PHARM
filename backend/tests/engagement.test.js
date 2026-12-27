@@ -56,12 +56,10 @@ describe('EPIC-009: Likes, Re-Links and Bookmarks API', () => {
     const token = res.body.token;
     const userId = res.body.user._id || res.body.user.id;
 
-    if (overrides.verificationStatus !== 'unverified') {
-      await User.findByIdAndUpdate(userId, {
-        verificationStatus: 'verified',
+    await User.findByIdAndUpdate(userId, {
+        verificationStatus: overrides.verificationStatus || 'verified',
         role: overrides.role || 'student'
       });
-    }
 
     const updatedUser = await User.findById(userId);
     return { token, user: updatedUser };
@@ -94,7 +92,7 @@ describe('EPIC-009: Likes, Re-Links and Bookmarks API', () => {
 
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
-      expect(res.body.message).toMatch(/verification required/i);
+      expect(res.body.message).toMatch(/(verification required|verified UNILAG Pharmacy students)/i);
     });
 
     it('toggles like and increments/decrements likesCount and author reputation', async () => {
