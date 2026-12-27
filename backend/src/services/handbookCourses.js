@@ -219,35 +219,82 @@ const HANDBOOK_COURSES = [
 
 let courseSeedPromise = null;
 
+function handbookCourseId(code) {
+  return `hb_${String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase()}`;
+}
+
 /**
  * Idempotently ensure every official UNILAG Pharm. D. course (100L–600L)
- * exists in the `courses` table and belongs to its true owning department.
+ * exists EXACTLY ONCE in the `courses` table and belongs to its true owning department.
+ * Uses deterministic primary keys so concurrent serverless cold starts can never duplicate rows,
+ * and self-heals any existing duplicate rows automatically.
  */
 async function ensureHandbookCourses({ force = false } = {}) {
   if (!force && process.env.NODE_ENV === 'test') return;
   try {
-    const existing = await Course.find({}).select('code department');
-    const existingByCode = new Map(
-      existing.map((row) => [String(row.code || '').trim().toUpperCase(), row])
-    );
+    const existing = await Course.find({}).select('code department status passMark');
+    const byCode = new Map();
+    const duplicateIds = [];
+
+    for (const row of existing) {
+      const key = String(row.code || '').trim().toUpperCase();
+      if (!key) continue;
+      if (byCode.has(key)) {
+        // Prefer keeping deterministic handbook ID row if present
+        const current = byCode.get(key);
+        const expectedId = handbookCourseId(key);
+        if (String(row._id) === expectedId && String(current._id) !== expectedId) {
+          duplicateIds.push(current._id);
+          byCode.set(key, row);
+        } else {
+          duplicateIds.push(row._id);
+        }
+      } else {
+        byCode.set(key, row);
+      }
+    }
+
     const missing = HANDBOOK_COURSES.filter(
-      (item) => !existingByCode.has(item.code.trim().toUpperCase())
+      (item) => !byCode.has(item.code.trim().toUpperCase())
     );
     const wrongDept = HANDBOOK_COURSES.filter((item) => {
-      const row = existingByCode.get(item.code.trim().toUpperCase());
+      const row = byCode.get(item.code.trim().toUpperCase());
       return row && String(row.department || '').trim().toUpperCase() !== item.department;
     });
-    if (missing.length === 0 && wrongDept.length === 0) return;
+
+    if (duplicateIds.length === 0 && missing.length === 0 && wrongDept.length === 0) return;
 
     if (!courseSeedPromise) {
       courseSeedPromise = (async () => {
+        for (const dupId of duplicateIds) {
+          try {
+            await Course.findByIdAndDelete(dupId);
+          } catch (_) {
+            // Ignore if already removed by another concurrent worker
+          }
+        }
         for (const item of missing) {
-          await Course.create(item);
+          try {
+            await Course.create({
+              _id: handbookCourseId(item.code),
+              ...item
+            });
+          } catch (err) {
+            const msg = String(err?.message || '');
+            if (err?.code === 11000 || msg.includes('UNIQUE constraint') || msg.includes('SQLITE_CONSTRAINT')) {
+              // Another worker inserted this exact handbook course concurrently — safe to ignore
+              continue;
+            }
+          }
         }
         for (const item of wrongDept) {
-          const row = existingByCode.get(item.code.trim().toUpperCase());
+          const row = byCode.get(item.code.trim().toUpperCase());
           if (row) {
-            await Course.findByIdAndUpdate(row._id, { department: item.department });
+            await Course.findByIdAndUpdate(row._id, {
+              department: item.department,
+              status: item.status,
+              passMark: item.passMark
+            });
           }
         }
       })().finally(() => {
@@ -262,6 +309,7 @@ async function ensureHandbookCourses({ force = false } = {}) {
 
 module.exports = {
   deriveOwnerDepartment,
+  handbookCourseId,
   HANDBOOK_COURSES,
   ensureHandbookCourses
 };

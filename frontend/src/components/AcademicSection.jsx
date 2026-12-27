@@ -1,16 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   GraduationCap,
-  BookOpen,
   Calendar,
   Search,
   PlusCircle,
-  Filter,
   CheckCircle2,
   AlertCircle,
   Trash2,
-  Edit2,
-  Layers
+  Edit2
 } from 'lucide-react';
 import {
   getDepartments,
@@ -41,6 +38,9 @@ export default function AcademicSection({ user, token }) {
   const [selectedDept, setSelectedDept] = useState('all');
   const [selectedSemester, setSelectedSemester] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const coursesReqIdRef = useRef(0);
+  const deptsReqIdRef = useRef(0);
 
   // Admin mod states
   const isAdmin = user && user.role === 'admin';
@@ -58,48 +58,86 @@ export default function AcademicSection({ user, token }) {
     description: ''
   });
   const [newSessionData, setNewSessionData] = useState({
-    name: '2025/2026',
+    name: '2026/2027',
     currentSemester: 'First Semester',
     isCurrent: true
   });
 
-  const loadData = async () => {
+  // Debounce search typing so we don't fire a request on every single keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadSessions = async () => {
     if (!token) return;
     try {
-      setLoading(true);
-      setError(null);
-
-      const [deptRes, sessionRes, allSessionsRes, courseRes] = await Promise.all([
-        getDepartments(),
+      const [sessionRes, allSessionsRes] = await Promise.all([
         getCurrentAcademicSession(),
-        getAcademicSessions(token).catch(() => ({ sessions: [] })),
-        getCourses(token, {
-          level: selectedLevel,
-          department: selectedDept,
-          semester: selectedSemester,
-          search: searchQuery
-        })
+        getAcademicSessions(token).catch(() => ({ sessions: [] }))
       ]);
-
-      setDepartments(deptRes.departments || []);
       setCurrentSession(sessionRes.session || null);
       setSessions(allSessionsRes.sessions || []);
-      setCourses(courseRes.courses || []);
-    } catch (err) {
-      setDepartments([]);
+    } catch (_) {
       setCurrentSession(null);
-      setCourses([]);
-      setError(err.message || 'Failed to load academic catalog.');
-    } finally {
-      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (token) {
-      loadData();
+  const loadDepartments = async () => {
+    const reqId = ++deptsReqIdRef.current;
+    try {
+      const deptRes = await getDepartments({
+        level: selectedLevel,
+        semester: selectedSemester
+      });
+      if (reqId !== deptsReqIdRef.current) return;
+      setDepartments(deptRes.departments || []);
+    } catch (_) {
+      if (reqId === deptsReqIdRef.current) setDepartments([]);
     }
-  }, [token, selectedLevel, selectedDept, selectedSemester, searchQuery]);
+  };
+
+  const loadCourses = async () => {
+    if (!token) return;
+    const reqId = ++coursesReqIdRef.current;
+    try {
+      setLoading(true);
+      setError(null);
+      const courseRes = await getCourses(token, {
+        level: selectedLevel,
+        department: selectedDept,
+        semester: selectedSemester,
+        search: debouncedSearch
+      });
+      // Ignore stale responses if the user already tapped another filter
+      if (reqId !== coursesReqIdRef.current) return;
+      setCourses(courseRes.courses || []);
+    } catch (err) {
+      if (reqId !== coursesReqIdRef.current) return;
+      setCourses([]);
+      setError(err.message || 'Failed to load academic catalog.');
+    } finally {
+      if (reqId === coursesReqIdRef.current) setLoading(false);
+    }
+  };
+
+  const loadData = async () => {
+    await Promise.all([loadSessions(), loadDepartments(), loadCourses()]);
+  };
+
+  useEffect(() => {
+    if (token) loadSessions();
+  }, [token]);
+
+  useEffect(() => {
+    if (token) loadDepartments();
+  }, [token, selectedLevel, selectedSemester]);
+
+  useEffect(() => {
+    if (token) loadCourses();
+  }, [token, selectedLevel, selectedDept, selectedSemester, debouncedSearch]);
 
   const resetCourseForm = () => {
     setEditingCourseId(null);
@@ -194,7 +232,7 @@ export default function AcademicSection({ user, token }) {
             Courses & Academic Sessions
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
-            UNILAG Faculty of Pharmacy: All Course-Owning Departments (incl. PHM, SAP &amp; General/Cognate), Levels 100L–600L. Every Pharmacy student takes all compulsory courses across every department — only electives are optional.
+            Levels 100L–600L. Every student takes all compulsory courses across all course areas — only electives are optional.
           </p>
         </div>
 
@@ -445,21 +483,36 @@ export default function AcademicSection({ user, token }) {
         </div>
       ) : null}
 
-      {/* Departments Overview Cards */}
-      <div style={{ marginBottom: '18px' }}>
-        <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>
-          Faculty Departments
-        </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '8px' }}>
-          <button
-            type="button"
-            aria-pressed={selectedDept === 'all'}
-            className={`dept-filter-card ${selectedDept === 'all' ? 'active' : ''}`}
-            onClick={() => setSelectedDept('all')}
-          >
-            <div style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-main)' }}>All Course Areas</div>
+      {/* Course Areas Overview Cards */}
+      <div style={{ marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
+          <h4 style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            Course Areas
+          </h4>
+          {selectedLevel !== 'all' && (
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              Showing {selectedLevel}{selectedSemester !== 'all' ? ` • ${selectedSemester}` : ''} counts
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={selectedDept === 'all'}
+          className={`dept-filter-card ${selectedDept === 'all' ? 'active' : ''}`}
+          onClick={() => setSelectedDept('all')}
+          style={{ marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+        >
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>All Course Areas</div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Complete faculty curriculum</div>
-          </button>
+          </div>
+          <span style={{ fontSize: '11px', fontWeight: 600, background: 'var(--surface-subtle)', color: 'var(--text-secondary)', padding: '3px 8px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
+            {departments.reduce((sum, d) => sum + (Number(d.courseCount) || 0), 0)} courses
+          </span>
+        </button>
+
+        <div className="academic-dept-grid">
           {departments.map((dept) => (
             <button
               type="button"
@@ -469,13 +522,13 @@ export default function AcademicSection({ user, token }) {
               onClick={() => setSelectedDept(selectedDept === dept.code ? 'all' : dept.code)}
               data-testid={`dept-card-${dept.code}`}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                 <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--primary)' }}>{dept.code}</span>
-                <span style={{ fontSize: '11px', background: 'var(--surface-subtle)', color: 'var(--text-secondary)', padding: '2px 6px', borderRadius: '10px' }}>
-                  {dept.courseCount} courses
+                <span style={{ fontSize: '10.5px', background: 'var(--surface-subtle)', color: 'var(--text-secondary)', padding: '2px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
+                  {dept.courseCount}
                 </span>
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 500, marginTop: '2px', lineHeight: 1.2, color: 'var(--text-main)' }}>
+              <div style={{ fontSize: '11px', fontWeight: 500, marginTop: '3px', lineHeight: 1.25, color: 'var(--text-main)' }}>
                 {dept.name}
               </div>
             </button>
@@ -484,53 +537,62 @@ export default function AcademicSection({ user, token }) {
       </div>
 
       {/* Filter and Search Bar */}
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px', background: 'var(--surface-muted)', border: '1px solid var(--border)', padding: '10px', borderRadius: '10px' }}>
-        {/* Level filter */}
-        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px', background: 'var(--surface-muted)', border: '1px solid var(--border)', padding: '10px', borderRadius: '10px' }}>
+        {/* Single-line Level filter pills */}
+        <div className="academic-level-pills" role="tablist" aria-label="Filter courses by level">
           <button
+            type="button"
             onClick={() => setSelectedLevel('all')}
             className={`auth-tab-btn ${selectedLevel === 'all' ? 'active' : ''}`}
-            style={{ padding: '4px 10px', fontSize: '12px' }}
           >
             All Levels
           </button>
           {ELIGIBLE_LEVELS.map((lvl) => (
             <button
+              type="button"
               key={lvl}
               onClick={() => setSelectedLevel(lvl)}
               className={`auth-tab-btn ${selectedLevel === lvl ? 'active' : ''}`}
-              style={{ padding: '4px 10px', fontSize: '12px' }}
               data-testid={`level-filter-${lvl}`}
+              title={user?.level === lvl ? 'Your current level' : undefined}
             >
-              {lvl} {user?.level === lvl ? '★' : ''}
+              {lvl}{user?.level === lvl ? ' ★' : ''}
             </button>
           ))}
         </div>
 
-        {/* Semester Filter */}
-        <select
-          value={selectedSemester}
-          onChange={(e) => setSelectedSemester(e.target.value)}
-          style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: '12px' }}
-          data-testid="semester-filter"
-        >
-          <option value="all">All Semesters</option>
-          <option value="First Semester">First Semester</option>
-          <option value="Second Semester">Second Semester</option>
-        </select>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {/* Semester Filter */}
+          <select
+            value={selectedSemester}
+            onChange={(e) => setSelectedSemester(e.target.value)}
+            style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: '12px' }}
+            data-testid="semester-filter"
+          >
+            <option value="all">All Semesters</option>
+            <option value="First Semester">First Semester</option>
+            <option value="Second Semester">Second Semester</option>
+          </select>
 
-        {/* Keyword Search */}
-        <div style={{ position: 'relative', flex: 1, minWidth: '160px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input
-            type="text"
-            placeholder="Search course code or title..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ width: '100%', padding: '5px 8px 5px 26px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: '12px' }}
-            data-testid="course-search-input"
-          />
+          {/* Keyword Search */}
+          <div style={{ position: 'relative', flex: 1, minWidth: '160px' }}>
+            <Search size={14} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              placeholder="Search course code or title..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ width: '100%', padding: '6px 8px 6px 26px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: '12px' }}
+              data-testid="course-search-input"
+            />
+          </div>
         </div>
+
+        {user?.level && ELIGIBLE_LEVELS.includes(user.level) && (
+          <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+            ★ marks your current level ({user.level})
+          </div>
+        )}
       </div>
 
       {/* Course Catalog List */}
@@ -548,35 +610,67 @@ export default function AcademicSection({ user, token }) {
           </div>
         ) : (
           <div className="feature-grid" data-testid="courses-grid" style={{ marginTop: 0 }}>
-            {courses.map((course) => (
-              <div key={course._id} className="feature-box" data-testid={`course-card-${course.code}`}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--primary)' }}>
-                    {course.code}
-                  </span>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <span style={{ fontSize: '10px', background: 'var(--info-bg)', color: 'var(--info-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
-                      {course.units} Units
+            {courses.map((course) => {
+              const isElective = course.status === 'E' || /^elective/i.test(course.description || '');
+              const isSpecialPass = Number(course.passMark) === 60 || /60%/.test(course.description || '');
+              return (
+                <div key={course._id} className="feature-box" data-testid={`course-card-${course.code}`}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--primary)' }}>
+                      {course.code}
                     </span>
-                    <span style={{ fontSize: '10px', background: 'var(--indigo-bg)', color: 'var(--indigo-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
-                      {course.level}
-                    </span>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <span style={{ fontSize: '10px', background: 'var(--info-bg)', color: 'var(--info-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                        {course.units} Unit{Number(course.units) === 1 ? '' : 's'}
+                      </span>
+                      <span style={{ fontSize: '10px', background: 'var(--indigo-bg)', color: 'var(--indigo-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                        {course.level}
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                <h4 style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px', marginBottom: '4px' }}>
-                  {course.title}
-                </h4>
+                  <h4 style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '5px', marginBottom: '5px' }}>
+                    {course.title}
+                  </h4>
 
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                  <strong>Dept:</strong> {course.department} &bull; {course.semester}
-                </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        background: isElective ? 'var(--warning-bg, rgba(217,119,6,0.14))' : 'var(--primary-light)',
+                        color: isElective ? 'var(--warning-text, #b45309)' : 'var(--primary)'
+                      }}
+                    >
+                      {isElective ? 'Elective' : 'Compulsory'}
+                    </span>
+                    {isSpecialPass && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          background: 'var(--error-bg)',
+                          color: 'var(--error-text)'
+                        }}
+                      >
+                        60% Pass Mark
+                      </span>
+                    )}
+                  </div>
 
-                {course.description ? (
-                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.3 }}>
-                    {course.description}
-                  </p>
-                ) : null}
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                    <strong>Area:</strong> {course.department} &bull; {course.semester}
+                  </div>
+
+                  {course.description ? (
+                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                      {course.description}
+                    </p>
+                  ) : null}
 
                 {isAdmin ? (
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
@@ -643,7 +737,8 @@ export default function AcademicSection({ user, token }) {
                   </div>
                 ) : null}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

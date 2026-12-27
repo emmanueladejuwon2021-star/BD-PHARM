@@ -20,22 +20,32 @@ const {
  */
 async function getDepartments(req, res, next) {
   try {
-    const cacheKey = 'academic:departments';
+    const rawLevel = String(req.query.level || '').trim();
+    const rawSemester = String(req.query.semester || '').trim();
+    const levelFilter = rawLevel && (isValidLevel(rawLevel) || COURSE_LEVELS.includes(rawLevel)) ? rawLevel : '';
+    const semesterFilter = rawSemester && isValidSemester(rawSemester) ? rawSemester : '';
+    const cacheKey = `academic:departments:${levelFilter || 'all'}:${semesterFilter || 'all'}`;
+
     const cached = appCache.get(cacheKey);
     if (cached && process.env.NODE_ENV !== 'test') {
       return res.status(200).json({ success: true, departments: cached });
     }
     await ensureHandbookCourses();
-    // Count active courses per department
-    const courseCounts = await Course.aggregate([
-      { $match: { isActive: true } },
-      { $group: { _id: '$department', count: { $sum: 1 } } }
-    ]);
 
+    const query = { isActive: true };
+    if (levelFilter) query.level = levelFilter;
+    if (semesterFilter) query.semester = semesterFilter;
+
+    const activeCourses = await Course.find(query).select('code department');
+    const seenCodes = new Set();
     const countMap = {};
-    courseCounts.forEach((c) => {
-      countMap[c._id] = c.count;
-    });
+    for (const c of activeCourses) {
+      const codeKey = String(c.code || '').trim().toUpperCase();
+      if (!codeKey || seenCodes.has(codeKey)) continue;
+      seenCodes.add(codeKey);
+      const deptKey = String(c.department || '').trim().toUpperCase();
+      countMap[deptKey] = (countMap[deptKey] || 0) + 1;
+    }
 
     const enrichedDepartments = DEPARTMENTS.map((dept) => ({
       ...dept,
@@ -43,7 +53,7 @@ async function getDepartments(req, res, next) {
     }));
 
     if (process.env.NODE_ENV !== 'test') {
-      appCache.set(cacheKey, enrichedDepartments, 60 * 1000);
+      appCache.set(cacheKey, enrichedDepartments, 30 * 1000);
     }
 
     return res.status(200).json({
@@ -84,10 +94,15 @@ async function getCurrentAcademicSession(req, res, next) {
       currentSession = await AcademicSession.findOne().sort({ name: -1 });
     }
 
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth(); // 0-indexed (0=Jan, 9=Oct)
+    const fallbackSessionName = month >= 9 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
+
     return res.status(200).json({
       success: true,
       session: currentSession || {
-        name: '2024/2025',
+        name: fallbackSessionName,
         currentSemester: 'First Semester',
         isCurrent: true
       }
@@ -217,8 +232,16 @@ async function getCourses(req, res, next) {
       ];
     }
 
-    const courses = await Course.find(query)
+    const rawCourses = await Course.find(query)
       .sort({ level: 1, department: 1, code: 1 });
+
+    const seen = new Set();
+    const courses = rawCourses.filter((course) => {
+      const key = String(course.code || '').trim().toUpperCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
     return res.status(200).json({
       success: true,
@@ -269,7 +292,7 @@ async function createCourse(req, res, next) {
     if (!code || !isValidCourseCode(code)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid course code format. Must be 3 letters, space, 3 digits (e.g. PCH 301).'
+        message: 'Invalid course code format (e.g. PCH 301, PCT-CM 203, LAG-PHM 202, or CHM-CM101).'
       });
     }
 
@@ -287,10 +310,10 @@ async function createCourse(req, res, next) {
       });
     }
 
-    if (!level || !isValidLevel(level)) {
+    if (!level || (!isValidLevel(level) && !COURSE_LEVELS.includes(level))) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid academic level. Must be 200L, 300L, 400L, 500L, or 600L.'
+        message: 'Invalid academic level. Must be 100L, 200L, 300L, 400L, 500L, or 600L.'
       });
     }
 
@@ -329,6 +352,7 @@ async function createCourse(req, res, next) {
       isActive: true,
       createdBy: req.user._id
     });
+    appCache.delByPrefix('academic:');
 
     return res.status(201).json({
       success: true,
@@ -381,6 +405,7 @@ async function updateCourse(req, res, next) {
     }
 
     await course.save();
+    appCache.delByPrefix('academic:');
 
     return res.status(200).json({
       success: true,
@@ -408,6 +433,7 @@ async function deleteCourse(req, res, next) {
     }
 
     await Course.findByIdAndDelete(id);
+    appCache.delByPrefix('academic:');
 
     return res.status(200).json({
       success: true,

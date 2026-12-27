@@ -1,7 +1,11 @@
 const API_BASE = '/api';
 
-export async function getDepartments() {
-  const res = await fetch(`${API_BASE}/academic/departments`);
+export async function getDepartments(filters = {}) {
+  const params = new URLSearchParams();
+  if (filters.level && filters.level !== 'all') params.set('level', filters.level);
+  if (filters.semester && filters.semester !== 'all') params.set('semester', filters.semester);
+  const qs = params.toString();
+  const res = await fetch(`${API_BASE}/academic/departments${qs ? `?${qs}` : ''}`);
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.message || 'Failed to fetch departments');

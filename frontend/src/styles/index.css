@@ -268,14 +268,46 @@ button.dept-filter-card {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-button.dept-filter-card:hover {
-  border-color: var(--primary-border);
-  background: var(--surface-muted);
+@media (hover: hover) {
+  button.dept-filter-card:hover:not(.active) {
+    border-color: var(--primary-border);
+    background: var(--surface-muted);
+  }
 }
 
 button.dept-filter-card.active {
   border-color: var(--primary);
   background: var(--primary-light);
+}
+
+.academic-level-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  width: 100%;
+}
+.academic-level-pills::-webkit-scrollbar {
+  display: none;
+}
+.academic-level-pills .auth-tab-btn {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  font-size: 12px;
+}
+
+.academic-dept-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 720px) {
+  .academic-dept-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* Shimmer Loading Skeletons */
