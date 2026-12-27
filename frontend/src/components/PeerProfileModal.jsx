@@ -22,6 +22,7 @@ import {
   Flag
 } from 'lucide-react';
 import ReportModal from './ReportModal';
+import MoreMenu from './ui/MoreMenu';
 import {
   getUserProfile,
   toggleFollowUser,
@@ -318,38 +319,39 @@ export default function PeerProfileModal({
                   {profile?.isFollowing ? <UserCheck size={14} /> : <UserPlus size={14} />}
                   <span>{profile?.isFollowing ? 'Following' : 'Follow'}</span>
                 </button>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={handleToggleMute}
-                  disabled={safetyBusy}
-                  title={isMuted ? `Unmute ${displayName}` : `Mute ${displayName} (hide their posts)`}
-                  aria-label={isMuted ? 'Unmute user' : 'Mute user'}
-                  data-testid="peer-mute-btn"
-                >
-                  <VolumeX size={14} color={isMuted ? '#d97706' : undefined} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={handleToggleBlock}
-                  disabled={safetyBusy}
-                  title={isBlocked ? `Unblock ${displayName}` : `Block ${displayName}`}
-                  aria-label={isBlocked ? 'Unblock user' : 'Block user'}
-                  data-testid="peer-block-btn"
-                >
-                  <Ban size={14} color={isBlocked ? '#dc2626' : undefined} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={() => setReportOpen(true)}
-                  title={`Report ${displayName}`}
-                  aria-label="Report user"
-                  data-testid="peer-report-btn"
-                >
-                  <Flag size={14} />
-                </button>
+                <MoreMenu
+                  label={`More options for ${displayName}`}
+                  testId="peer-more-menu"
+                  items={[
+                    {
+                      key: 'mute',
+                      label: isMuted ? 'Unmute user' : 'Mute user',
+                      icon: VolumeX,
+                      active: isMuted,
+                      disabled: safetyBusy,
+                      testId: 'peer-mute-btn',
+                      onClick: handleToggleMute
+                    },
+                    {
+                      key: 'block',
+                      label: isBlocked ? 'Unblock user' : 'Block user',
+                      icon: Ban,
+                      danger: !isBlocked,
+                      active: isBlocked,
+                      disabled: safetyBusy,
+                      testId: 'peer-block-btn',
+                      onClick: handleToggleBlock
+                    },
+                    {
+                      key: 'report',
+                      label: 'Report user',
+                      icon: Flag,
+                      danger: true,
+                      testId: 'peer-report-btn',
+                      onClick: () => setReportOpen(true)
+                    }
+                  ]}
+                />
               </div>
             )}
           </div>

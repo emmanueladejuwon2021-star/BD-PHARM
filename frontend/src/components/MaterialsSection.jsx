@@ -157,6 +157,12 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
     user && ['admin', 'moderator', 'pans_exec'].includes(user.role)
   );
 
+  const getDefaultAcademicSession = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    return now.getMonth() >= 9 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+  };
+
   const buildInitialForm = () => ({
     title: '',
     courseCode: '',
@@ -164,7 +170,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
     level: user?.level || '300L',
     semester: 'First Semester',
     materialType: 'Lecture Note',
-    academicSession: '2024/2025',
+    academicSession: getDefaultAcademicSession(),
     sourceType: 'unofficial',
     sourceAttribution: '',
     fileUrl: '',
@@ -400,7 +406,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
         fd.append('level', formData.level);
         fd.append('semester', formData.semester);
         fd.append('materialType', formData.materialType);
-        fd.append('academicSession', formData.academicSession.trim() || '2024/2025');
+        fd.append('academicSession', formData.academicSession.trim() || getDefaultAcademicSession());
         fd.append('sourceType', formData.sourceType);
         fd.append('sourceAttribution', formData.sourceAttribution.trim());
         fd.append('fileName', derivedFileName);
@@ -414,7 +420,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
           level: formData.level,
           semester: formData.semester,
           materialType: formData.materialType,
-          academicSession: formData.academicSession.trim() || '2024/2025',
+          academicSession: formData.academicSession.trim() || getDefaultAcademicSession(),
           sourceType: formData.sourceType,
           sourceAttribution: formData.sourceAttribution.trim(),
           fileUrl: trimmedUrl,
@@ -609,7 +615,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
       level: material.level || '300L',
       semester: material.semester || 'First Semester',
       materialType: material.materialType || 'Lecture Note',
-      academicSession: material.academicSession || '2024/2025',
+      academicSession: material.academicSession || getDefaultAcademicSession(),
       sourceType: getEffectiveSourceType(material),
       sourceAttribution: material.sourceAttribution || '',
       fileUrl: material.fileUrl || '',
@@ -1206,9 +1212,9 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
           data-testid="upload-material-modal"
           onClick={(e) => e.stopPropagation()}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--primary)', margin: 0 }}>
-              Upload Academic Material
+          <div className="vault-modal-header">
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary)', margin: 0 }}>
+              Upload Material
             </h3>
             <button
               type="button"
@@ -1221,97 +1227,115 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
             </button>
           </div>
 
-          {uploadError && (
-            <div className="alert-box error" data-testid="upload-material-error" style={{ marginBottom: '10px', fontSize: '12px' }}>
-              <AlertCircle size={14} style={{ flexShrink: 0 }} />
-              <span>{uploadError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleUploadSubmit} className="auth-form">
-            {/* Official vs Unofficial Selector */}
-            <div className="form-group">
-              <label>Material Source Group *</label>
-              <div className="vault-source-picker">
-                <button
-                  type="button"
-                  className={`vault-source-option ${formData.sourceType === 'official' ? 'active' : ''}`}
-                  onClick={() => setFormData({ ...formData, sourceType: 'official' })}
-                  data-testid="upload-source-official"
-                >
-                  <ShieldCheck size={16} color="var(--primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    <strong>Official</strong>
-                    <span>From lecturer or course instructor</span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={`vault-source-option ${formData.sourceType === 'unofficial' ? 'active' : ''}`}
-                  onClick={() => setFormData({ ...formData, sourceType: 'unofficial' })}
-                  data-testid="upload-source-unofficial"
-                >
-                  <Users size={16} color="var(--indigo-text)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    <strong>Unofficial</strong>
-                    <span>Student-recommended note or guide</span>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>
-                {formData.sourceType === 'official'
-                  ? 'Lecturer / Instructor Name *'
-                  : 'Recommended By / Credit (Optional)'}
-              </label>
-              <input
-                type="text"
-                placeholder={
-                  formData.sourceType === 'official'
-                    ? 'e.g. Dr. Adebayo — PCH 301 Official Slides'
-                    : 'e.g. 300L Study Group or textbook author'
-                }
-                value={formData.sourceAttribution}
-                onChange={(e) => setFormData({ ...formData, sourceAttribution: e.target.value })}
-                maxLength={120}
-                data-testid="material-source-attribution-input"
-              />
-              {formData.sourceType === 'official' && !isStaff && (
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>
-                  Faculty reps or admins will review and add the Verified badge after confirming the lecturer source.
-                </span>
+          <form onSubmit={handleUploadSubmit} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
+            <div className="vault-modal-body auth-form" style={{ gap: '12px' }}>
+              {uploadError && (
+                <div className="alert-box error" data-testid="upload-material-error" style={{ fontSize: '12px' }}>
+                  <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                  <span>{uploadError}</span>
+                </div>
               )}
-            </div>
 
-            <div className="form-group">
-              <label>Material Title *</label>
-              <input
-                type="text"
-                placeholder="e.g. CPH 401 Pharmacokinetics Complete Exam Revision Notes"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                required
-                data-testid="material-title-input"
-              />
-            </div>
+              {/* Source picker */}
+              <div className="form-group">
+                <label>Source *</label>
+                <div className="vault-grid-2">
+                  <button
+                    type="button"
+                    className={`vault-source-option ${formData.sourceType === 'official' ? 'active' : ''}`}
+                    onClick={() => setFormData({ ...formData, sourceType: 'official' })}
+                    data-testid="upload-source-official"
+                  >
+                    <ShieldCheck
+                      size={16}
+                      color={formData.sourceType === 'official' ? 'var(--primary)' : 'var(--text-muted)'}
+                      style={{ flexShrink: 0, marginTop: '2px' }}
+                    />
+                    <div>
+                      <strong>Official</strong>
+                      <span>From lecturer</span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className={`vault-source-option ${formData.sourceType === 'unofficial' ? 'active' : ''}`}
+                    onClick={() => setFormData({ ...formData, sourceType: 'unofficial' })}
+                    data-testid="upload-source-unofficial"
+                  >
+                    <Users
+                      size={16}
+                      color={formData.sourceType === 'unofficial' ? 'var(--primary)' : 'var(--text-muted)'}
+                      style={{ flexShrink: 0, marginTop: '2px' }}
+                    />
+                    <div>
+                      <strong>Unofficial</strong>
+                      <span>Student note / guide</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
 
-            <div className="form-row">
-              <div className="form-group flex-1">
-                <label>Course Code *</label>
+              {formData.sourceType === 'official' && (
+                <div className="form-group">
+                  <label>Lecturer / Instructor Name *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Dr. Adebayo — PCH 301 Slides"
+                    value={formData.sourceAttribution}
+                    onChange={(e) => setFormData({ ...formData, sourceAttribution: e.target.value })}
+                    maxLength={120}
+                    data-testid="material-source-attribution-input"
+                  />
+                  {!isStaff && (
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>
+                      Admins review and add the Verified badge after confirming the lecturer source.
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Title */}
+              <div className="form-group">
+                <label>Title *</label>
                 <input
                   type="text"
-                  placeholder="e.g. CPH 401"
-                  value={formData.courseCode}
-                  onChange={(e) => setFormData({ ...formData, courseCode: e.target.value })}
+                  placeholder="e.g. CLI 301 Exam Revision Notes"
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   required
-                  data-testid="material-course-input"
+                  data-testid="material-title-input"
                 />
               </div>
 
-              <div className="form-group flex-1">
-                <label>Department *</label>
+              {/* Course Code + Course Area */}
+              <div className="vault-grid-2">
+                <div className="form-group">
+                  <label>Course Code *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. CLI 301"
+                    value={formData.courseCode}
+                    onChange={(e) => setFormData({ ...formData, courseCode: e.target.value })}
+                    required
+                    data-testid="material-course-input"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Academic Level *</label>
+                  <select
+                    value={formData.level}
+                    onChange={(e) => setFormData({ ...formData, level: e.target.value })}
+                    data-testid="material-level-select"
+                  >
+                    {ELIGIBLE_LEVELS.map((lvl) => (
+                      <option key={lvl} value={lvl}>{lvl}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Course Area *</label>
                 <select
                   value={formData.department}
                   onChange={(e) => setFormData({ ...formData, department: e.target.value })}
@@ -1319,148 +1343,156 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                 >
                   {DEPARTMENTS.map((dept) => (
                     <option key={dept.code} value={dept.code}>
-                      {dept.code} - {dept.name}
+                      {dept.code} — {dept.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="form-group flex-1">
-                <label>Academic Level *</label>
-                <select
-                  value={formData.level}
-                  onChange={(e) => setFormData({ ...formData, level: e.target.value })}
-                  data-testid="material-level-select"
-                >
-                  {ELIGIBLE_LEVELS.map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      {lvl}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group flex-1">
-                <label>Semester *</label>
-                <select
-                  value={formData.semester}
-                  onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
-                  data-testid="material-semester-select"
-                >
-                  {SEMESTERS.map((sem) => (
-                    <option key={sem} value={sem}>
-                      {sem}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group flex-1">
-                <label>Material Type *</label>
-                <select
-                  value={formData.materialType}
-                  onChange={(e) => setFormData({ ...formData, materialType: e.target.value })}
-                  data-testid="material-type-select"
-                >
-                  {MATERIAL_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group flex-1">
-                <label>Academic Session</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 2024/2025"
-                  value={formData.academicSession}
-                  onChange={(e) => setFormData({ ...formData, academicSession: e.target.value })}
-                  data-testid="material-session-input"
-                />
-              </div>
-            </div>
-
-            {/* Real File Upload */}
-            <div className="form-group">
-              <label>Upload File (PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, Images)</label>
-              <div className="vault-file-drop">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={ACCEPTED_FILE_TYPES}
-                  onChange={handleFileChange}
-                  data-testid="material-file-input"
-                  style={{ fontSize: '12px', maxWidth: '100%' }}
-                />
-                {selectedFile && (
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    style={{ padding: '3px 8px', fontSize: '11px' }}
-                    onClick={() => {
-                      setSelectedFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
+              {/* Semester + Material Type */}
+              <div className="vault-grid-2">
+                <div className="form-group">
+                  <label>Semester *</label>
+                  <select
+                    value={formData.semester}
+                    onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+                    data-testid="material-semester-select"
                   >
-                    Remove
-                  </button>
-                )}
+                    {SEMESTERS.map((sem) => (
+                      <option key={sem} value={sem}>{sem}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Material Type *</label>
+                  <select
+                    value={formData.materialType}
+                    onChange={(e) => setFormData({ ...formData, materialType: e.target.value })}
+                    data-testid="material-type-select"
+                  >
+                    {MATERIAL_TYPES.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {/* File Upload */}
+              <div className="form-group">
+                <label>Attach File</label>
+                <div className="vault-file-drop" style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={ACCEPTED_FILE_TYPES}
+                    onChange={handleFileChange}
+                    data-testid="material-file-input"
+                    style={{ fontSize: '12px', width: '100%', maxWidth: '100%' }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '8px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      PDF, Word, PowerPoint, Excel, TXT, or images
+                    </span>
+                    {selectedFile && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ padding: '3px 8px', fontSize: '11px', flexShrink: 0 }}
+                        onClick={() => {
+                          setSelectedFile(null);
+                          if (fileInputRef.current) fileInputRef.current.value = '';
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Optional Extras (collapsed by default to keep modal calm & compact) */}
+              <details className="vault-optional-details">
+                <summary>
+                  <span>More options (optional)</span>
+                  <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>Session, link, notes</span>
+                </summary>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {formData.sourceType !== 'official' && (
+                    <div className="form-group">
+                      <label>Recommended By / Credit</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 300L Study Group or textbook author"
+                        value={formData.sourceAttribution}
+                        onChange={(e) => setFormData({ ...formData, sourceAttribution: e.target.value })}
+                        maxLength={120}
+                        data-testid="material-source-attribution-input"
+                      />
+                    </div>
+                  )}
+
+                  <div className="vault-grid-2">
+                    <div className="form-group">
+                      <label>Academic Session</label>
+                      <input
+                        type="text"
+                        placeholder={getDefaultAcademicSession()}
+                        value={formData.academicSession}
+                        onChange={(e) => setFormData({ ...formData, academicSession: e.target.value })}
+                        data-testid="material-session-input"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Custom File Name</label>
+                      <input
+                        type="text"
+                        placeholder="CLI301_Notes.pdf"
+                        value={formData.fileName}
+                        onChange={(e) => setFormData({ ...formData, fileName: e.target.value })}
+                        data-testid="material-filename-input"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>{selectedFile ? 'External Link (ignored when file attached)' : 'Or paste a file link'}</label>
+                    <input
+                      type="text"
+                      placeholder="https://drive.google.com/..."
+                      value={formData.fileUrl}
+                      onChange={(e) => setFormData({ ...formData, fileUrl: e.target.value })}
+                      disabled={Boolean(selectedFile)}
+                      data-testid="material-url-input"
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Short Description</label>
+                    <textarea
+                      rows="2"
+                      placeholder="Topics, lecture coverage, or practical notes included..."
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      data-testid="material-description-input"
+                    />
+                  </div>
+                </div>
+              </details>
             </div>
 
-            <div className="form-row">
-              <div className="form-group flex-1">
-                <label>{selectedFile ? 'Or External Link (Ignored if file attached)' : 'File URL (if not uploading a file)'}</label>
-                <input
-                  type="text"
-                  placeholder="https://drive.google.com/... or https://..."
-                  value={formData.fileUrl}
-                  onChange={(e) => setFormData({ ...formData, fileUrl: e.target.value })}
-                  disabled={Boolean(selectedFile)}
-                  data-testid="material-url-input"
-                />
-              </div>
-
-              <div className="form-group flex-1">
-                <label>File Name (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="CPH401_Revision_Notes.pdf"
-                  value={formData.fileName}
-                  onChange={(e) => setFormData({ ...formData, fileName: e.target.value })}
-                  data-testid="material-filename-input"
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>Description & Scope (Optional)</label>
-              <textarea
-                rows="2"
-                placeholder="Key topics, lecture coverage, or practical notes included..."
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                data-testid="material-description-input"
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '8px' }}>
+            <div className="vault-modal-footer">
               <button
                 type="button"
                 onClick={handleCloseUpload}
                 className="btn-secondary"
-                style={{ padding: '6px 14px', fontSize: '12px' }}
+                style={{ padding: '7px 14px', fontSize: '12.5px' }}
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 className="btn-primary"
-                style={{ padding: '6px 16px', fontSize: '12px' }}
+                style={{ padding: '7px 16px', fontSize: '12.5px' }}
                 disabled={uploading}
                 data-testid="submit-material-btn"
               >
