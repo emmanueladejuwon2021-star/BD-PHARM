@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { X, ShieldCheck, Lock, FileText } from 'lucide-react';
+import { X, ShieldCheck, Lock, FileText, BookOpen } from 'lucide-react';
 
 const TABS = [
+  { id: 'about', label: 'About Faculty', icon: BookOpen },
   { id: 'guidelines', label: 'Guidelines', icon: ShieldCheck },
   { id: 'privacy', label: 'Privacy', icon: Lock },
   { id: 'terms', label: 'Terms', icon: FileText }
@@ -30,20 +31,20 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
       className="modal-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="BD-Pharm Policies and Guidelines"
+      aria-label="BD-Pharm Policies and Faculty Guide"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-content" style={{ maxWidth: '560px', width: '94vw', maxHeight: '84vh', overflowY: 'auto' }} data-testid="legal-modal">
+      <div className="modal-content" style={{ maxWidth: '580px', width: '94vw', maxHeight: '84vh', overflowY: 'auto' }} data-testid="legal-modal">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <h3 style={{ margin: 0, fontSize: '1.08rem' }}>BD-Pharm Policies</h3>
+          <h3 style={{ margin: 0, fontSize: '1.08rem' }}>About &amp; Policies</h3>
           <button type="button" className="btn-icon-close" onClick={onClose} aria-label="Close policies">
             <X size={18} />
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: '6px', marginBottom: '14px', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '14px', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -57,6 +58,40 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
         </div>
 
         <div style={{ fontSize: '0.88rem', lineHeight: 1.6, color: 'var(--text-main)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {tab === 'about' && (
+            <>
+              <p style={{ margin: 0 }}><strong>About the Faculty of Pharmacy, UNILAG</strong></p>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                The University of Lagos began in April 1962. Pharmacy started inside the College of Medicine in <strong>1980</strong>, received official approval in <strong>May 1984</strong>, graduated its first class in <strong>September 1984</strong>, and became a full Faculty in <strong>2003</strong>. In <strong>January 2020</strong>, a newer department — Pharmaceutical Microbiology &amp; Biotechnology — was added.
+              </p>
+
+              <p style={{ margin: '4px 0 0' }}><strong>What We Stand For (in simple terms)</strong></p>
+              <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li><strong>UNILAG Goal:</strong> Excellence in learning, useful research, good character, and service to humanity — helping students compete anywhere in the world.</li>
+                <li><strong>Faculty Goal:</strong> Training skilled, honest, practice-ready pharmacists who discover, make, test, and guide the safe use of medicines so patients get better.</li>
+              </ul>
+
+              <p style={{ margin: '4px 0 0' }}><strong>Student Support &amp; Welfare</strong></p>
+              <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li><strong>Work Study Programme:</strong> Lets students work 2 hours in a lab during free periods to earn extra money toward school expenses.</li>
+                <li><strong>Student Insurance:</strong> Enhanced cover that protects students wherever they are.</li>
+                <li><strong>Open-Door Help:</strong> Take academic questions or complaints to your <strong>Course Adviser</strong>, <strong>Sub-Dean</strong>, or <strong>Dean</strong> — or use the Counselling Centre and Quality Assurance &amp; SERVICOM.</li>
+              </ul>
+
+              <p style={{ margin: '4px 0 0' }}><strong>Professional Dress Code &amp; Ceremonies</strong></p>
+              <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li><strong>Men:</strong> Shirt and tie, no sagging, neat haircut (no blowout, jerry curls, sheen, or dreadlocks), clean shave, no ear piercings.</li>
+                <li><strong>Women:</strong> Neat hairstyle (no bogus or colored hair), no extra-long or wild-colored nails, and <strong>no false eyelashes</strong> (they damage microscope eyepieces).</li>
+                <li><strong>Ceremonies:</strong> Wear decent clothes with academic gowns for matriculation, induction, and graduation. Repeat dress-code issues go to the Disciplinary Committee.</li>
+              </ul>
+
+              <p style={{ margin: '4px 0 0' }}><strong>Required General Courses (2 units each)</strong></p>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                GST 111 (English), GST 112 (Nigerian Peoples &amp; Cultures), ENT 211 (Entrepreneurship &amp; Innovation), GST 212 (Philosophy &amp; Logic), GST 312 (Peace &amp; Conflict Resolution), and ENT 312 (Venture Creation).
+              </p>
+            </>
+          )}
+
           {tab === 'guidelines' && (
             <>
               <p style={{ margin: 0 }}><strong>Community Guidelines (Faculty of Pharmacy, UNILAG)</strong></p>
@@ -75,8 +110,8 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
               <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <li><strong>Data We Collect:</strong> Your name, UNILAG email, matric number, level, profile photo, verification proof document, and content you choose to post or send.</li>
                 <li><strong>Verification Documents:</strong> Your ID card/course form/docket is used strictly by authorized PANS admins to confirm student status and is never shown to other students.</li>
-                <li><strong>Privacy Controls:</strong> You control whether peers can see your email, matric number, social links, online status, read receipts, and who can message you under <strong>Profile → Privacy</strong>.</li>
-                <li><strong>Account Deletion:</strong> You may permanently deactivate/delete your account at any time under <strong>Profile → Account Security</strong>.</li>
+                <li><strong>Privacy Controls:</strong> You control whether peers can see your email, matric number, social links, online status, read receipts, and who can message you under <strong>Profile → Settings</strong>.</li>
+                <li><strong>Account Deletion:</strong> You may permanently deactivate/delete your account at any time under <strong>Profile → Settings</strong>.</li>
               </ul>
             </>
           )}

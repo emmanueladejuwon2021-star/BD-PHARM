@@ -73,27 +73,27 @@ const DEPARTMENTS = [
   {
     code: 'CPH',
     name: 'Clinical Pharmacy and Biopharmacy',
-    description: 'Clinical therapeutics, patient care, biopharmaceutics, and clinical pharmacy practice.'
+    description: 'Helping patients use medicines safely in hospitals and communities, and choosing the right dose.'
   },
   {
     code: 'PCH',
     name: 'Pharmaceutical Chemistry',
-    description: 'Medicinal chemistry, pharmaceutical analysis, drug design, and organic synthesis.'
+    description: 'The chemistry of medicines — how drugs are designed, made, and checked for purity and quality.'
   },
   {
     code: 'PCT',
     name: 'Pharmaceutics and Pharmaceutical Technology',
-    description: 'Dosage formulation, physical pharmacy, industrial manufacturing, and sterile compounding.'
+    description: 'Turning raw medicine ingredients into real tablets, capsules, syrups, creams, and safe injections.'
   },
   {
     code: 'PCG',
     name: 'Pharmacognosy',
-    description: 'Medicinal plants, natural products, phytochemistry, and herbal quality assurance.'
+    description: 'Studying medicines from plants and nature, and checking that herbal products are safe and genuine.'
   },
   {
     code: 'PCL',
     name: 'Pharmacology, Therapeutics and Toxicology',
-    description: 'Mechanisms of drug action, pharmacokinetics, organ toxicology, and applied therapeutics.'
+    description: 'How medicines work inside the body, what they treat, and understanding side effects or poisons.'
   }
 ];
 

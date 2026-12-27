@@ -56,6 +56,70 @@ const DEFAULT_FAQS = [
     category: 'General',
     order: 6,
     isPublished: true
+  },
+  {
+    question: 'What is the story behind the Faculty of Pharmacy at UNILAG?',
+    answer:
+      'The University of Lagos was started in April 1962. Pharmacy began there in 1980 as a small school inside the College of Medicine, with just two foundation units. In May 1984 it was officially approved to train pharmacists, and in September 1984 its very first graduates finished. In 2003 it grew into a full Faculty on its own. On 29 January 2020, a newer department — Pharmaceutical Microbiology & Biotechnology — was added to keep up with modern science.',
+    category: 'About Faculty',
+    order: 7,
+    isPublished: true
+  },
+  {
+    question: 'What are the Vision and Mission of UNILAG and the Faculty of Pharmacy?',
+    answer:
+      'In plain words, UNILAG wants to be a top university known for strong learning, useful research, good character, and helping people everywhere — giving students a supportive place to compete with peers across Nigeria and the world. The Faculty of Pharmacy shares that goal: training skilled, ethical, practice-ready pharmacists who discover, make, test, and guide the safe use of medicines for Nigeria and humanity.',
+    category: 'About Faculty',
+    order: 8,
+    isPublished: true
+  },
+  {
+    question: 'What does the Faculty of Pharmacy stand for?',
+    answer:
+      'Pharmacy here puts patients first and is built on real science. Students learn how to make, package, store, check, and give out medicines safely — and how to explain medicines clearly to patients and other health workers. The training blends classroom lectures, hands-on lab work, hospital and community experience, research, and teamwork.',
+    category: 'About Faculty',
+    order: 9,
+    isPublished: true
+  },
+  {
+    question: 'What welfare support is available to Pharmacy students?',
+    answer:
+      'Two big university programmes support you: (1) Work Study Programme (WSP), which lets you work 2 hours in a lab during free periods to earn extra money for school expenses; and (2) Enhanced Student Insurance, which protects students wherever they are. University-wide welfare is overseen by the Student Affairs Division, and inside the Faculty by the Dean.',
+    category: 'Student Welfare',
+    order: 10,
+    isPublished: true
+  },
+  {
+    question: 'Who do I talk to if I have an academic problem or complaint?',
+    answer:
+      'The Faculty runs an open-door policy. Start with your Course Adviser (your main guide for studies, study habits, and exam prep), or speak to the Sub-Dean or Dean. You can also use the University Counselling Centre, lodge formal complaints with Quality Assurance & SERVICOM, or raise issues at regular staff–student interactive sessions.',
+    category: 'Student Welfare',
+    order: 11,
+    isPublished: true
+  },
+  {
+    question: 'What is the Faculty of Pharmacy dress code?',
+    answer:
+      'Pharmacy students are expected to dress like future professionals. Men: shirt and tie, no sagging, neat simple haircut (no blowouts, jerry curls, sheen, or dreadlocks), clean shave (no beards), and no ear piercings. Women: neat simple hairstyle (no bogus or colored hair), no extra-long or wild-colored nails, and no false eyelashes (they can scratch and damage microscope eyepieces!). For matriculation, induction, and graduation, wear decent clothes and your academic gown. Lecturers can turn away improperly dressed students, and repeat cases go to the Disciplinary Committee.',
+    category: 'Rules & Dress Code',
+    order: 12,
+    isPublished: true
+  },
+  {
+    question: 'Which general UNILAG courses must Pharmacy students take?',
+    answer:
+      'Required general courses (2 units each) include: GST 111 Communication in English (100L), GST 112 Nigerian Peoples and Cultures (100L), ENT 211 Entrepreneurship and Innovation (100L/200L), GST 212 Philosophy, Logic and Human Existence (200L), GST 312 Peace and Conflict Resolution (300L), and ENT 312 Venture Creation (300L). Courses not taught inside Pharmacy are taken in the matching UNILAG department.',
+    category: 'Courses',
+    order: 13,
+    isPublished: true
+  },
+  {
+    question: 'What do the 3-letter course codes in Pharmacy stand for?',
+    answer:
+      'Here is the quick guide: PCH (Pharmaceutical Chemistry — designing and testing medicines), PCT (Pharmaceutics — turning drugs into tablets, syrups, and injections), PCG (Pharmacognosy — medicines from plants and nature), PHM (Pharmaceutical Microbiology & Biotechnology — germs, sterility, and biotech drugs), CLI (Clinical Pharmacy & Biopharmacy — helping patients use medicines safely), PHA (Pharmacology — how drugs work in the body), SAP (Pharmacy Administration — running pharmacies and health rules), BTG (Biotechnology), PIO (Physiology), ANA (Anatomy), BCH (Biochemistry), PAT (Pathology), SWS (SIWES industrial training), COS (Computing), ZOO (Zoology), GST (General Studies), and PAA (Pharm. D. Project).',
+    category: 'Courses',
+    order: 14,
+    isPublished: true
   }
 ];
 
@@ -66,11 +130,15 @@ const str = (v) => (typeof v === 'string' ? v.trim() : '');
 let seedPromise = null;
 async function ensureDefaultFaqs() {
   try {
-    const count = await FaqItem.countDocuments({});
-    if (count > 0) return;
+    const existing = await FaqItem.find({}).select('question');
+    const existingSet = new Set(existing.map((f) => String(f.question || '').trim().toLowerCase()));
+    const missing = DEFAULT_FAQS.filter(
+      (item) => !existingSet.has(item.question.trim().toLowerCase())
+    );
+    if (missing.length === 0) return;
     if (!seedPromise) {
       seedPromise = (async () => {
-        for (const item of DEFAULT_FAQS) {
+        for (const item of missing) {
           await FaqItem.create(item);
         }
       })().finally(() => {
