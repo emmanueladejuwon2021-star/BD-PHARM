@@ -108,7 +108,7 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
 
               <p style={{ margin: '4px 0 0' }}><strong>Final Year (600L) Pharm. D. Project</strong></p>
               <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-                Includes compulsory courses, an elective in your project area, a supervised research project (30–60 pages typed and bound), a seminar presentation, and an oral exam. Across 100L–600L there are <strong>246 compulsory</strong> and <strong>37 elective</strong> units available (including 12-week SIWES at 500L and Clinical Clerkships I–III). Full course lists live under <strong>Help &amp; Support → FAQs</strong>.
+                Includes compulsory courses, an elective in your project area, a supervised research project (30–60 pages typed and bound), a seminar presentation, and an oral exam. Across 100L–600L there are <strong>246 compulsory</strong> and <strong>37 elective</strong> units available (including 12-week SIWES at 400L and 500L, plus Clinical Clerkships I–III). Full course lists live under <strong>Help &amp; Support → FAQs</strong>.
               </p>
             </>
           )}
