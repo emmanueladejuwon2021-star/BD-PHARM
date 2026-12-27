@@ -1,3 +1,4 @@
+const { TEST_PROOF_FIELDS } = require('./testFixtures');
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
@@ -16,7 +17,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await disconnectDatabase();
-  );
+});
 
 beforeEach(async () => {
   await User.deleteMany({});
@@ -32,7 +33,8 @@ async function createStudent(level = '300L') {
     email: `gam${counter}${Date.now()}@live.unilag.edu.ng`,
     matricNumber: '19080' + (1000 + counter),
     level,
-    password: 'StrongPassword123!'
+    password: 'StrongPassword123!',
+    ...TEST_PROOF_FIELDS
   });
   const id = res.body.user._id || res.body.user.id;
   await User.findByIdAndUpdate(id, { verificationStatus: VERIFICATION_STATUS.VERIFIED });

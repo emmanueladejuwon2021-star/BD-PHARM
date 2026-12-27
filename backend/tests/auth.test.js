@@ -1,3 +1,4 @@
+const { TEST_PROOF_FIELDS } = require('./testFixtures');
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
@@ -27,7 +28,8 @@ describe('EPIC-002: Authentication & Account Security API', () => {
     email: 'aojo@live.unilag.edu.ng',
     matricNumber: '190805001',
     level: '300L',
-    password: 'SecurePassword123!'
+    password: 'SecurePassword123!',
+    ...TEST_PROOF_FIELDS
   };
 
   describe('POST /api/auth/register', () => {
@@ -40,7 +42,7 @@ describe('EPIC-002: Authentication & Account Security API', () => {
       expect(res.body.user).toBeDefined();
       expect(res.body.user.email).toBe(validStudent.email);
       expect(res.body.user.matricNumber).toBe(validStudent.matricNumber);
-      expect(res.body.user.verificationStatus).toBe('unverified');
+      expect(res.body.user.verificationStatus).toBe('pending');
       expect(res.body.user.password).toBeUndefined(); // Password must never be leaked
     });
 

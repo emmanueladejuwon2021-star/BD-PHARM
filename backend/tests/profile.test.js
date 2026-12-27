@@ -1,3 +1,4 @@
+const { TEST_PROOF_FIELDS } = require('./testFixtures');
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
@@ -32,11 +33,15 @@ describe('EPIC-005: User Profiles and Identity API', () => {
       matricNumber: matric,
       level: '400L',
       password: 'AminaPassword123!',
+      ...TEST_PROOF_FIELDS,
       ...overrides
     };
 
     const res = await request(app).post('/api/auth/register').send(defaultData);
-    return { token: res.body.token, user: res.body.user };
+    const userId = res.body.user._id || res.body.user.id;
+    await User.findByIdAndUpdate(userId, { verificationStatus: overrides.verificationStatus || 'verified' });
+    const updatedUser = await User.findById(userId);
+    return { token: res.body.token, user: updatedUser };
   }
 
   describe('GET /api/profile/me', () => {

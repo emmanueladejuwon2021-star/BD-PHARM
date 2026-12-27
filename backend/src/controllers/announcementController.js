@@ -145,16 +145,29 @@ async function getAnnouncements(req, res, next) {
       Announcement.countDocuments(query)
     ]);
 
+    const { getUniqueViewCountMap } = require('../services/viewCountService');
+    const uniqueViewsMap = await getUniqueViewCountMap('announcement', announcements.map((a) => a._id));
+    const safeAnnouncements = announcements.map((a) => {
+      const safe = a.toSafeAnnouncement();
+      const aid = String(a._id);
+      const exactViews = uniqueViewsMap.get(aid) ?? 0;
+      if (exactViews !== (Number(a.viewsCount) || 0)) {
+        Announcement.findByIdAndUpdate(aid, { $set: { viewsCount: exactViews } }).catch(() => {});
+      }
+      safe.viewsCount = exactViews;
+      return safe;
+    });
+
     return res.status(200).json({
       success: true,
-      count: announcements.length,
+      count: safeAnnouncements.length,
       pagination: {
         page,
         limit,
         total,
         totalPages: Math.max(1, Math.ceil(total / limit))
       },
-      announcements: announcements.map((a) => a.toSafeAnnouncement())
+      announcements: safeAnnouncements
     });
   } catch (error) {
     next(error);

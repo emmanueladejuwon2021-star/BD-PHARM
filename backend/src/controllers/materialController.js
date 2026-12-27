@@ -359,12 +359,21 @@ async function getMaterials(req, res, next) {
     const currentUserId = req.user ? req.user._id : null;
     const currentUserIdStr = currentUserId ? String(currentUserId) : '';
     const savedSet = new Set(savedIds);
+    const { getUniqueViewCountMap } = require('../services/viewCountService');
+    const uniqueViewsMap = await getUniqueViewCountMap('material', materials.map((m) => m._id));
+
     const safeMaterials = materials.map((m) => {
       const safe = m.toSafeMaterial(currentUserId);
+      const mid = String(safe._id);
+      const exactViews = uniqueViewsMap.get(mid) ?? 0;
+      if (exactViews !== (Number(m.viewsCount) || 0)) {
+        Material.findByIdAndUpdate(mid, { $set: { viewsCount: exactViews } }).catch(() => {});
+      }
+      safe.viewsCount = exactViews;
       safe.sourceType = getEffectiveSourceType(safe);
       safe.sourceAttribution = safe.sourceAttribution || '';
       safe.isVerifiedOfficial = Boolean(safe.isVerifiedOfficial);
-      safe.hasBookmarked = savedSet.has(String(safe._id));
+      safe.hasBookmarked = savedSet.has(mid);
       const helpfulList = Array.isArray(m.helpfulBy) ? m.helpfulBy.map(String) : [];
       safe.helpfulCount = helpfulList.length;
       safe.hasMarkedHelpful = Boolean(currentUserIdStr && helpfulList.includes(currentUserIdStr));

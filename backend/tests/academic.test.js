@@ -1,3 +1,4 @@
+const { TEST_PROOF_FIELDS } = require('./testFixtures');
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
@@ -35,7 +36,8 @@ describe('EPIC-004: Academic Structure & Session Management API', () => {
       email: 'obalogun@live.unilag.edu.ng',
       matricNumber: '190805321',
       level: '300L',
-      password: 'StudentSecurePassword1!'
+      password: 'StudentSecurePassword1!',
+      ...TEST_PROOF_FIELDS
     });
 
     const adminRes = await request(app).post('/api/auth/register').send({
@@ -43,10 +45,12 @@ describe('EPIC-004: Academic Structure & Session Management API', () => {
       email: 'dean@live.unilag.edu.ng',
       matricNumber: '170805001',
       level: '500L',
-      password: 'DeanAdminSecurePassword1!'
+      password: 'DeanAdminSecurePassword1!',
+      ...TEST_PROOF_FIELDS
     });
 
-    await User.findByIdAndUpdate(adminRes.body.user._id, { role: USER_ROLES.ADMIN });
+    await User.findByIdAndUpdate(studentRes.body.user._id, { verificationStatus: 'verified' });
+    await User.findByIdAndUpdate(adminRes.body.user._id, { role: USER_ROLES.ADMIN, verificationStatus: 'verified' });
 
     return {
       studentToken: studentRes.body.token,

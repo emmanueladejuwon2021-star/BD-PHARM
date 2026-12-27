@@ -1,3 +1,4 @@
+const { TEST_PROOF_FIELDS } = require('./testFixtures');
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
@@ -35,6 +36,7 @@ describe('EPIC-006 & EPIC-007: Posts & Social Feed API', () => {
       matricNumber: matricNum,
       level: '300L',
       password: 'StrongPassword123!',
+      ...TEST_PROOF_FIELDS,
       ...overrides
     };
 

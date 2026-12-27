@@ -36,7 +36,7 @@ import { listStudentDirectory } from '../api/profile';
 import { processChatAttachmentFile, formatFileSize } from '../utils/mediaUpload';
 
 const WALLPAPER_THEMES = [
-  { id: 'default', label: 'Clean', bg: 'var(--bg-main)' },
+  { id: 'default', label: 'Clean', bg: 'var(--background)' },
   { id: 'emerald', label: 'Emerald', bg: 'linear-gradient(160deg, rgba(16,185,129,0.14), rgba(5,150,105,0.06))' },
   { id: 'ocean', label: 'Ocean', bg: 'linear-gradient(160deg, rgba(59,130,246,0.16), rgba(14,165,233,0.06))' },
   { id: 'sunset', label: 'Sunset', bg: 'linear-gradient(160deg, rgba(249,115,22,0.15), rgba(236,72,153,0.08))' },

@@ -34,11 +34,12 @@ async function groupCount(Model, field, match = {}) {
 
 async function buildSummary() {
   const live = { isDeleted: { $ne: true } };
+  const { sumExactUniqueViews } = require('../services/viewCountService');
   const [
     totalUsers, usersByRole, usersByVerification, suspendedUsers,
     verificationByStatus,
-    totalPosts, postsByCategory, postAgg,
-    totalMaterials, materialsByType, materialAgg,
+    totalPosts, postsByCategory, postAgg, livePostDocs,
+    totalMaterials, materialsByType, materialAgg, liveMaterialDocs,
     comments, likes, relinks, bookmarks,
     reportsByStatus, reportsByReason
   ] = await Promise.all([
@@ -51,20 +52,27 @@ async function buildSummary() {
     groupCount(Post, 'category', live),
     Post.aggregate([
       { $match: live },
-      { $group: { _id: null, views: { $sum: '$viewsCount' }, likes: { $sum: '$likesCount' } } }
+      { $group: { _id: null, likes: { $sum: '$likesCount' } } }
     ]),
+    Post.find(live).select('_id'),
     Material.countDocuments(live),
     groupCount(Material, 'materialType', live),
     Material.aggregate([
       { $match: live },
-      { $group: { _id: null, downloads: { $sum: '$downloadsCount' }, views: { $sum: '$viewsCount' } } }
+      { $group: { _id: null, downloads: { $sum: '$downloadsCount' } } }
     ]),
-    Comment.countDocuments({}),
+    Material.find(live).select('_id'),
+    Comment.countDocuments(live),
     Like.countDocuments({}),
     ReLink.countDocuments({}),
     Bookmark.countDocuments({}),
     groupCount(Report, 'status'),
     groupCount(Report, 'reason')
+  ]);
+
+  const [exactPostViews, exactMaterialViews] = await Promise.all([
+    sumExactUniqueViews('post', livePostDocs.map((p) => p._id)),
+    sumExactUniqueViews('material', liveMaterialDocs.map((m) => m._id))
   ]);
 
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -75,14 +83,14 @@ async function buildSummary() {
     posts: {
       total: totalPosts,
       byCategory: postsByCategory,
-      views: postAgg[0]?.views || 0,
+      views: exactPostViews,
       likes: postAgg[0]?.likes || 0
     },
     materials: {
       total: totalMaterials,
       byType: materialsByType,
       downloads: materialAgg[0]?.downloads || 0,
-      views: materialAgg[0]?.views || 0
+      views: exactMaterialViews
     },
     engagement: { comments, likes, relinks, bookmarks },
     reports: { total: sum(reportsByStatus), byStatus: reportsByStatus, byReason: reportsByReason }

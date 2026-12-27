@@ -36,13 +36,23 @@ async function getAdminMetrics(req, res, next) {
       Report.countDocuments({ status: 'pending' })
     ]);
 
-    const materialStats = await Material.aggregate([
-      { $match: { isDeleted: { $ne: true } } },
-      { $group: { _id: null, totalDownloads: { $sum: '$downloadsCount' }, totalViews: { $sum: '$viewsCount' } } }
+    const { sumExactUniqueViews } = require('../services/viewCountService');
+    const [materialStats, livePosts, liveMaterials] = await Promise.all([
+      Material.aggregate([
+        { $match: { isDeleted: { $ne: true } } },
+        { $group: { _id: null, totalDownloads: { $sum: '$downloadsCount' } } }
+      ]),
+      Post.find({ isDeleted: { $ne: true } }).select('_id'),
+      Material.find({ isDeleted: { $ne: true } }).select('_id')
+    ]);
+
+    const [postUniqueViews, materialUniqueViews] = await Promise.all([
+      sumExactUniqueViews('post', livePosts.map((p) => p._id)),
+      sumExactUniqueViews('material', liveMaterials.map((m) => m._id))
     ]);
 
     const totalDownloads = materialStats[0]?.totalDownloads || 0;
-    const totalViews = materialStats[0]?.totalViews || 0;
+    const totalViews = postUniqueViews + materialUniqueViews;
 
     return res.status(200).json({
       success: true,

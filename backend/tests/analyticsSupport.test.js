@@ -1,3 +1,4 @@
+const { TEST_PROOF_FIELDS } = require('./testFixtures');
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
@@ -42,7 +43,7 @@ async function mk(role = 'student') {
   n += 1;
   const res = await request(app).post('/api/auth/register').send({
     fullName: 'Test User', email: `u${n}${Date.now()}@live.unilag.edu.ng`,
-    matricNumber: `19080${String(n).padStart(4, '0')}`, level: '300L', password: 'StrongPassword123!'
+    matricNumber: `19080${String(n).padStart(4, '0')}`, level: '300L', password: 'StrongPassword123!', ...TEST_PROOF_FIELDS
   });
   const id = res.body.user._id || res.body.user.id;
   await User.findByIdAndUpdate(id, { verificationStatus: 'verified', role });
