@@ -806,7 +806,7 @@ export default function App() {
                       >
                         <h4>Global Search & Discovery</h4>
                         <p>
-                          Instantly find lecture notes, past questions, and fellow pharmacy students across 200L to 500L.
+                          Instantly find lecture notes, past questions, and fellow pharmacy students across 200L to 600L.
                         </p>
                       </button>
 
@@ -830,11 +830,19 @@ export default function App() {
                       >
                         <h4>Student Verification</h4>
                         <p>
-                          Current status:{' '}
-                          <strong style={{ textTransform: 'capitalize' }}>
-                            {user.verificationStatus}
-                          </strong>.
-                          Submit your UNILAG ID card or signed course form for community privileges.
+                          {user.verificationStatus === 'verified' ? (
+                            <>
+                              Your account is <strong>verified</strong>. You have full access to the Vault, chats, and community discussions.
+                            </>
+                          ) : (
+                            <>
+                              Current status:{' '}
+                              <strong style={{ textTransform: 'capitalize' }}>
+                                {user.verificationStatus}
+                              </strong>
+                              . Submit your UNILAG ID card or signed course form to unlock full access.
+                            </>
+                          )}
                         </p>
                       </button>
                     </div>
@@ -1032,12 +1040,12 @@ export default function App() {
         {health.status === 'online' ? (
           <span className="status-pill online footer-status" data-testid="api-status-online">
             <span className="indicator-dot"></span>
-            Core API Connected
+            All systems online
           </span>
         ) : (
           <span className="status-pill offline footer-status" data-testid="api-status-offline">
             <span className="indicator-dot"></span>
-            {health.loading ? 'Connecting API...' : 'API Detached'}
+            {health.loading ? 'Checking status...' : 'Connection interrupted'}
           </span>
         )}
       </footer>

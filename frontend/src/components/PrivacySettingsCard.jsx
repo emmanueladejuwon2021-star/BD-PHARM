@@ -182,10 +182,10 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
     <section className="card" data-testid="privacy-settings-card" style={{ marginTop: '12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
         <Lock size={16} color="var(--primary)" />
-        <h3 className="card-title" style={{ margin: 0, fontSize: '0.98rem' }}>Privacy, Messaging &amp; App Alerts</h3>
+        <h3 className="card-title" style={{ margin: 0, fontSize: '0.98rem' }}>Privacy &amp; Alerts</h3>
       </div>
       <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-        Control profile visibility, direct messages, outside-app push alerts, and home-screen install.
+        Control what classmates see, who can message you, and which alerts you receive.
       </p>
 
       {msg && (
@@ -211,7 +211,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
         <label className="privacy-row">
           <span>
             <strong>Show matric number</strong>
-            <small>Keep hidden for extra privacy by default</small>
+            <small>Let classmates see your matric number on your profile</small>
           </span>
           <input type="checkbox" checked={Boolean(privacy.showMatricNumber)} disabled={saving} onChange={() => toggle('showMatricNumber')} />
         </label>
@@ -250,6 +250,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
             disabled={saving}
             onChange={(e) => savePrivacy({ ...privacy, allowDMs: e.target.value })}
             aria-label="Who can message me"
+            className="privacy-select"
             style={{ width: 'auto', minWidth: '140px' }}
           >
             <option value="everyone">Everyone</option>
@@ -260,10 +261,10 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
 
         <div className="privacy-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
           <span>
-            <strong>Outside-app push notifications</strong>
+            <strong>Phone &amp; Desktop Alerts</strong>
             <small>
               {pushSupported
-                ? 'Get phone/desktop alerts for new posts, likes, comments & messages'
+                ? 'Get alerts for new posts, likes, comments & messages'
                 : 'Not supported by this browser'}
             </small>
           </span>
@@ -292,9 +293,9 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
         </div>
 
         <div style={{ paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '8px' }} data-testid="notification-preferences-group">
-          <strong style={{ fontSize: '0.84rem' }}>Notification Preferences (Mute by Type)</strong>
+          <strong style={{ fontSize: '0.84rem' }}>Notification Types</strong>
           <small style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '-4px' }}>
-            Uncheck any category you don&apos;t want in-app or push alerts for.
+            Turn off any type of alert you don&apos;t want to receive.
           </small>
           <label className="privacy-row">
             <span>
