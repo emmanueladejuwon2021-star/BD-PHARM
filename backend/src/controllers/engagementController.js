@@ -7,6 +7,15 @@ const Post = require('../models/Post');
 const Comment = require('../models/Comment');
 const User = require('../models/User');
 
+async function decrementReputationClamped(userId, amount = 1) {
+  if (!userId) return;
+  const authorDoc = await User.findById(userId);
+  if (!authorDoc) return;
+  const current = Number(authorDoc.stats?.reputationPoints) || 0;
+  const next = Math.max(0, current - amount);
+  await User.findByIdAndUpdate(userId, { $set: { 'stats.reputationPoints': next } });
+}
+
 /**
  * Toggle like on a post
  * POST /api/posts/:id/like
@@ -48,10 +57,8 @@ async function toggleLikePost(req, res, next) {
         { new: true }
       );
 
-      // Decrement author reputation points
-      await User.findByIdAndUpdate(post.author, {
-        $inc: { 'stats.reputationPoints': -1 }
-      });
+      // Decrement author reputation points (clamped >= 0)
+      await decrementReputationClamped(post.author, 1);
 
       return res.status(200).json({
         success: true,
@@ -144,9 +151,7 @@ async function toggleLikeComment(req, res, next) {
         { new: true }
       );
 
-      await User.findByIdAndUpdate(comment.author, {
-        $inc: { 'stats.reputationPoints': -1 }
-      });
+      await decrementReputationClamped(comment.author, 1);
 
       return res.status(200).json({
         success: true,
@@ -230,9 +235,7 @@ async function toggleReLinkPost(req, res, next) {
         { new: true }
       );
 
-      await User.findByIdAndUpdate(post.author, {
-        $inc: { 'stats.reputationPoints': -1 }
-      });
+      await decrementReputationClamped(post.author, 1);
 
       return res.status(200).json({
         success: true,

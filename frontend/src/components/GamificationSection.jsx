@@ -13,7 +13,13 @@ const ACTION_LABELS = {
   relink_received: 'Received a ReLink',
   quiz_completed: 'Completed a quiz',
   quest_completed: 'Completed a quest',
-  daily_login: 'Daily login'
+  daily_login: 'Daily login',
+  hub_poll_created: 'Created a poll',
+  hub_poll_voted: 'Voted in a poll',
+  hub_qa_asked: 'Asked a senior',
+  hub_qa_answered: 'Answered a question',
+  hub_review_created: 'Shared a review',
+  hub_moment_created: 'Shared a campus moment'
 };
 
 export function PointsBadgesWidget({ token }) {

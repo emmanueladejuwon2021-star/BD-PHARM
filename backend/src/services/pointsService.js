@@ -45,15 +45,22 @@ async function evaluateBadges(userId) {
     { $group: { _id: '$action', n: { $sum: 1 } } }
   ]);
   const byAction = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+  const existingBadges = await UserBadge.find({ user: uid });
+  const existingKeys = new Set(existingBadges.map((b) => String(b.badge)));
   const earned = [];
   for (const b of BADGES) {
+    if (existingKeys.has(b.key)) continue;
     const value = b.type === 'points' ? total : byAction[b.action] || 0;
     if (value >= b.threshold) {
       try {
         await UserBadge.create({ user: uid, badge: b.key });
+        existingKeys.add(b.key);
         earned.push(b.key);
       } catch (err) {
-        if (err.code !== 11000) throw err;
+        const msg = String(err.message || '');
+        if (err.code !== 11000 && !msg.includes('UNIQUE constraint') && !msg.includes('SQLITE_CONSTRAINT')) {
+          throw err;
+        }
       }
     }
   }

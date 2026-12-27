@@ -71,6 +71,32 @@ async function resolvePopulateEntry(db, doc, entry) {
   return doc;
 }
 
+function toComparable(v) {
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) {
+    const ts = Date.parse(v);
+    if (!Number.isNaN(ts)) return ts;
+  }
+  return v;
+}
+
+function compareOrdered(a, b, op) {
+  const ca = toComparable(a);
+  const cb = toComparable(b);
+  if (op === '$gte') return ca >= cb;
+  if (op === '$lte') return ca <= cb;
+  if (op === '$gt') return ca > cb;
+  if (op === '$lt') return ca < cb;
+  return false;
+}
+
+function getFieldValue(obj, path) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  if (path in obj) return obj[path];
+  if (!path.includes('.')) return obj[path];
+  return path.split('.').reduce((cur, k) => (cur && typeof cur === 'object' ? cur[k] : undefined), obj);
+}
+
 function matchesFilter(doc, filter = {}) {
   if (!filter || typeof filter !== 'object') return true;
   for (const [key, cond] of Object.entries(filter)) {
@@ -82,7 +108,7 @@ function matchesFilter(doc, filter = {}) {
       if (!cond.every((sub) => matchesFilter(doc, sub))) return false;
       continue;
     }
-    const val = key === '_id' ? (doc._id ?? doc.id) : doc[key];
+    const val = key === '_id' ? (doc._id ?? doc.id) : getFieldValue(doc, key);
     if (cond && typeof cond === 'object' && !Array.isArray(cond) && !(cond instanceof Date) && !(cond instanceof RegExp)) {
       if ('$in' in cond) {
         const targets = cond.$in.map(String);
@@ -92,10 +118,10 @@ function matchesFilter(doc, filter = {}) {
         if (!matched) return false;
       }
       if ('$ne' in cond && String(val) === String(cond.$ne)) return false;
-      if ('$gte' in cond && !(val >= cond.$gte)) return false;
-      if ('$lte' in cond && !(val <= cond.$lte)) return false;
-      if ('$gt' in cond && !(val > cond.$gt)) return false;
-      if ('$lt' in cond && !(val < cond.$lt)) return false;
+      if ('$gte' in cond && !compareOrdered(val, cond.$gte, '$gte')) return false;
+      if ('$lte' in cond && !compareOrdered(val, cond.$lte, '$lte')) return false;
+      if ('$gt' in cond && !compareOrdered(val, cond.$gt, '$gt')) return false;
+      if ('$lt' in cond && !compareOrdered(val, cond.$lt, '$lt')) return false;
       if ('$regex' in cond) {
         const re = cond.$regex instanceof RegExp ? cond.$regex : new RegExp(cond.$regex, cond.$options || '');
         const matched = Array.isArray(val)
@@ -163,8 +189,8 @@ class TursoQuery {
       const entries = Object.entries(this._sort);
       rows.sort((a, b) => {
         for (const [field, dir] of entries) {
-          const av = a[field] ?? '';
-          const bv = b[field] ?? '';
+          const av = getFieldValue(a, field) ?? '';
+          const bv = getFieldValue(b, field) ?? '';
           if (av < bv) return dir < 0 ? 1 : -1;
           if (av > bv) return dir < 0 ? -1 : 1;
         }
@@ -385,8 +411,8 @@ function createTursoModel(tableName, options = {}) {
         const entries = Object.entries(stage.$sort);
         docs.sort((a, b) => {
           for (const [field, dir] of entries) {
-            const av = a[field] ?? '';
-            const bv = b[field] ?? '';
+            const av = getFieldValue(a, field) ?? '';
+            const bv = getFieldValue(b, field) ?? '';
             if (av < bv) return dir < 0 ? 1 : -1;
             if (av > bv) return dir < 0 ? -1 : 1;
           }
