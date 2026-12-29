@@ -170,16 +170,15 @@ async function uploadMaterial(req, res, next) {
     }
 
     const canMarkOfficial = ['admin', 'moderator', 'pans_exec'].includes(user.role);
-    const normalizedSourceType =
-      typeof sourceType === 'string' && ALLOWED_SOURCE_TYPES.has(sourceType.trim().toLowerCase())
-        ? sourceType.trim().toLowerCase()
-        : (isVerifiedOfficial ? 'official' : 'unofficial');
+    const requestedOfficial =
+      (typeof sourceType === 'string' && sourceType.trim().toLowerCase() === 'official') ||
+      isVerifiedOfficial === true ||
+      isVerifiedOfficial === 'true';
+    const verifiedOfficial = Boolean(canMarkOfficial && requestedOfficial);
+    const normalizedSourceType = verifiedOfficial ? 'official' : 'unofficial';
     const cleanAttribution = typeof sourceAttribution === 'string'
       ? sourceAttribution.trim().slice(0, 120)
       : '';
-    const verifiedOfficial = Boolean(
-      canMarkOfficial && (isVerifiedOfficial === true || isVerifiedOfficial === 'true' || normalizedSourceType === 'official')
-    );
 
     const newMaterial = new Material({
       title: title.trim(),

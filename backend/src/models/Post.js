@@ -15,12 +15,16 @@ const Post = createTursoModel('posts', {
     toSafePost(currentUserId) {
       const obj = typeof this.toObject === 'function' ? this.toObject() : { ...this };
       const authorId = obj.author && typeof obj.author === 'object' ? obj.author._id : obj.author;
+      const isAuthor = Boolean(currentUserId && authorId && String(authorId) === String(currentUserId));
       if (obj.author && typeof obj.author === 'object') {
         const a = { ...obj.author };
         delete a.password;
+        if (!isAuthor && a.privacy?.showMatricNumber !== true) {
+          delete a.matricNumber;
+        }
         obj.author = a;
       }
-      obj.isAuthor = Boolean(currentUserId && authorId && String(authorId) === String(currentUserId));
+      obj.isAuthor = isAuthor;
       return obj;
     }
   }

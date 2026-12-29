@@ -16,7 +16,8 @@ import {
   Sun,
   Moon,
   MessageCircle,
-  Sparkles
+  Sparkles,
+  MoreHorizontal
 } from 'lucide-react';
 import AuthModal from './components/AuthModal';
 import FeedSection from './components/FeedSection';
@@ -308,8 +309,18 @@ export default function App() {
   const [chatTargetPeer, setChatTargetPeer] = useState(null);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const [headerAvatarFailed, setHeaderAvatarFailed] = useState(false);
   const adminTapCountRef = useRef(0);
   const adminTapTimerRef = useRef(null);
+
+  useEffect(() => {
+    setHeaderAvatarFailed(false);
+  }, [user?.avatar]);
+
+  useEffect(() => {
+    setIsMobileMoreOpen(false);
+  }, [activeView]);
 
   useEffect(() => () => {
     if (adminTapTimerRef.current) {
@@ -535,8 +546,10 @@ export default function App() {
     setActiveView('admin');
   };
 
+  const hasMobileNav = Boolean(user && !isLockedUnverified && !(activeView === 'admin' && isStaff));
+
   return (
-    <div className="app-container" data-testid="pharmalink-app">
+    <div className={`app-container ${hasMobileNav ? 'has-mobile-nav' : ''}`} data-testid="pharmalink-app">
       {/* Header */}
       <header className="app-header">
         <div className="brand-section">
@@ -612,13 +625,22 @@ export default function App() {
                 title={isLockedUnverified ? 'Awaiting Verification' : `${user.fullName || 'Profile'}${user.level ? ` · ${user.level}` : ''}`}
                 aria-label={isLockedUnverified ? 'Awaiting Verification' : 'Open Profile'}
               >
-                <span className="user-avatar" aria-hidden="true">
-                  {(user.fullName || 'U')
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((p) => p.charAt(0).toUpperCase())
-                    .join('')}
+                <span className="user-avatar" aria-hidden="true" style={{ overflow: 'hidden' }}>
+                  {user.avatar && !headerAvatarFailed ? (
+                    <img
+                      src={user.avatar}
+                      alt=""
+                      onError={() => setHeaderAvatarFailed(true)}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  ) : (
+                    (user.fullName || 'U')
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p.charAt(0).toUpperCase())
+                      .join('')
+                  )}
                 </span>
                 {user.verificationStatus === 'verified' && (
                   <span className="header-verified-dot" aria-hidden="true">
@@ -741,7 +763,7 @@ export default function App() {
             <span>Quizzes</span>
           </a>
           <a
-            href="#leaderboards"
+            href="#gamification"
             className={`nav-link ${activeView === 'gamification' ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
@@ -1177,6 +1199,17 @@ export default function App() {
             <UserIcon />
             <span>Profile</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setIsMobileMoreOpen((prev) => !prev)}
+            className={`mobile-nav-link ${isMobileMoreOpen || ['hub', 'quizzes', 'gamification', 'levels'].includes(activeView) ? 'active' : ''}`}
+            data-testid="mobile-nav-more"
+            aria-expanded={isMobileMoreOpen}
+            aria-haspopup="menu"
+          >
+            <MoreHorizontal />
+            <span>More</span>
+          </button>
           {isStaff && (
             <button
               type="button"
@@ -1190,6 +1223,78 @@ export default function App() {
             </button>
           )}
         </nav>
+      )}
+
+      {isMobileMoreOpen && hasMobileNav && (
+        <>
+          <div
+            className="mobile-more-backdrop"
+            onClick={() => setIsMobileMoreOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="mobile-more-sheet" role="menu" aria-label="More navigation links" data-testid="mobile-more-menu">
+            <button
+              type="button"
+              role="menuitem"
+              className={`mobile-more-item ${activeView === 'hub' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveView('hub');
+                setIsMobileMoreOpen(false);
+              }}
+            >
+              <Sparkles size={16} />
+              <span>Community Hub</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={`mobile-more-item ${activeView === 'quizzes' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveView('quizzes');
+                setIsMobileMoreOpen(false);
+              }}
+            >
+              <Layers size={16} />
+              <span>Quizzes</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={`mobile-more-item ${activeView === 'gamification' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveView('gamification');
+                setIsMobileMoreOpen(false);
+              }}
+            >
+              <Trophy size={16} />
+              <span>Leaderboards</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={`mobile-more-item ${activeView === 'levels' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveView('levels');
+                setIsMobileMoreOpen(false);
+              }}
+            >
+              <GraduationCap size={16} />
+              <span>Courses</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mobile-more-item"
+              onClick={() => {
+                setIsMobileMoreOpen(false);
+                setIsSupportOpen(true);
+              }}
+            >
+              <HelpCircle size={16} />
+              <span>Help &amp; Support</span>
+            </button>
+          </div>
+        </>
       )}
 
       {/* Footer */}
@@ -1252,6 +1357,7 @@ export default function App() {
             cursor: 'pointer',
             padding: 0,
             font: 'inherit',
+            fontWeight: 600,
             textDecoration: 'underline'
           }}
         >

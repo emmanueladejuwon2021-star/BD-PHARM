@@ -1610,6 +1610,52 @@ button.admin-kpi-cell:focus-visible {
   height: 19px;
 }
 
+.mobile-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.mobile-more-sheet {
+  position: fixed;
+  right: 10px;
+  bottom: 62px;
+  z-index: 101;
+  min-width: 205px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mobile-more-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 9px 11px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mobile-more-item:hover,
+.mobile-more-item.active {
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 600;
+}
+
 /* Header Action Controls */
 .header-actions {
   display: flex;
@@ -1749,7 +1795,7 @@ button.admin-kpi-cell:focus-visible {
     display: flex;
   }
 
-  .app-container {
+  .app-container.has-mobile-nav {
     padding-bottom: 54px; /* Space for mobile nav bar */
   }
 

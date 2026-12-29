@@ -130,13 +130,33 @@ async function listConversations(req, res, next) {
 async function getUnreadMessagesCount(req, res, next) {
   try {
     const meId = String(req.user._id);
-    const messages = await Message.find({ recipient: meId });
+    const [convs, messages] = await Promise.all([
+      Conversation.find({ participants: meId }),
+      Message.find({ recipient: meId })
+    ]);
+    const convById = new Map();
+    for (const c of convs) {
+      convById.set(String(c._id), c);
+    }
     let count = 0;
     for (const m of messages) {
       if (m.isDeletedForEveryone) continue;
       const deletedFor = Array.isArray(m.deletedFor) ? m.deletedFor.map(String) : [];
       if (deletedFor.includes(meId)) continue;
-      if (!m.readAt) count += 1;
+      if (m.readAt) continue;
+
+      const conv = convById.get(String(m.conversation));
+      if (conv) {
+        const hidden = Array.isArray(conv.hiddenFor) ? conv.hiddenFor.map(String) : [];
+        if (hidden.includes(meId)) continue;
+        const clearedAtStr = conv.clearedAt?.[meId] || null;
+        if (clearedAtStr) {
+          const clearedAtMs = new Date(clearedAtStr).getTime();
+          const msgMs = new Date(m.createdAt).getTime();
+          if (clearedAtMs && msgMs <= clearedAtMs) continue;
+        }
+      }
+      count += 1;
     }
     return res.status(200).json({ success: true, unreadCount: count });
   } catch (error) {
@@ -397,9 +417,17 @@ async function updateWallpaper(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid wallpaper theme.' });
     }
     if (type === 'image') {
-      const isSafeImg = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(rawValue) || /^https:\/\//i.test(rawValue);
-      if (!isSafeImg || rawValue.length > 2_500_000) {
-        return res.status(400).json({ success: false, message: 'Wallpaper image must be a JPG, PNG, or WebP under 1.8 MB.' });
+      const isDataImg = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(rawValue);
+      let isHttpsImg = false;
+      if (!isDataImg && /^https:\/\//i.test(rawValue) && !/["'()\\\s]/.test(rawValue)) {
+        try {
+          isHttpsImg = new URL(rawValue).protocol === 'https:';
+        } catch {
+          isHttpsImg = false;
+        }
+      }
+      if ((!isDataImg && !isHttpsImg) || rawValue.length > 2_500_000) {
+        return res.status(400).json({ success: false, message: 'Wallpaper image must be a valid HTTPS URL or a JPG, PNG, or WebP under 1.8 MB.' });
       }
     }
 
@@ -505,8 +533,8 @@ async function editMessage(req, res, next) {
     if (!text) {
       return res.status(400).json({ success: false, message: 'Message text cannot be empty.' });
     }
-    if (text.length > 2000) {
-      return res.status(400).json({ success: false, message: 'Message cannot exceed 2000 characters.' });
+    if (text.length > 4000) {
+      return res.status(400).json({ success: false, message: 'Message cannot exceed 4000 characters.' });
     }
 
     const msg = await Message.findById(messageId);

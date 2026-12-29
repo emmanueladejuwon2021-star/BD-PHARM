@@ -64,7 +64,7 @@ async function globalSearch(req, res, next) {
       }
 
       results.posts = await Post.find(postFilter)
-        .populate('author', 'fullName matricNumber level department avatar verificationStatus role')
+        .populate('author', 'fullName level department avatar verificationStatus role')
         .sort({ createdAt: -1 })
         .limit(parsedLimit);
     }
@@ -115,7 +115,7 @@ async function globalSearch(req, res, next) {
         isSuspended: { $ne: true },
         $or: [
           { fullName: safeRegex },
-          { matricNumber: safeRegex }
+          { matricNumber: safeRegex, 'privacy.showMatricNumber': true }
         ]
       };
 

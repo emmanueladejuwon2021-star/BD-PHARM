@@ -185,7 +185,7 @@ async function listStudentDirectory(req, res, next) {
       const term = search.trim();
       query.$or = [
         { fullName: { $regex: term, $options: 'i' } },
-        { matricNumber: { $regex: term, $options: 'i' } }
+        { matricNumber: { $regex: term, $options: 'i' }, 'privacy.showMatricNumber': true }
       ];
     }
 

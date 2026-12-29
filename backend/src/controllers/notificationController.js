@@ -90,7 +90,7 @@ async function getNotifications(req, res, next) {
 
     const [notifications, total, unreadCount] = await Promise.all([
       Notification.find(listQuery)
-        .populate('sender', 'fullName matricNumber level department avatar verificationStatus role')
+        .populate('sender', 'fullName level department avatar verificationStatus role')
         .populate('post', 'content category')
         .populate('material', 'title courseCode')
         .populate('announcement', 'title category priority')

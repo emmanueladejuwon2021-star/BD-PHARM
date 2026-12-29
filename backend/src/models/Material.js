@@ -17,12 +17,16 @@ const Material = createTursoModel('materials', {
     toSafeMaterial(currentUserId) {
       const obj = typeof this.toObject === 'function' ? this.toObject() : { ...this };
       const uploaderId = obj.uploader && typeof obj.uploader === 'object' ? obj.uploader._id : obj.uploader;
+      const isUploader = Boolean(currentUserId && uploaderId && String(uploaderId) === String(currentUserId));
       if (obj.uploader && typeof obj.uploader === 'object') {
         const u = { ...obj.uploader };
         delete u.password;
+        if (!isUploader && u.privacy?.showMatricNumber !== true) {
+          delete u.matricNumber;
+        }
         obj.uploader = u;
       }
-      obj.isUploader = Boolean(currentUserId && uploaderId && String(uploaderId) === String(currentUserId));
+      obj.isUploader = isUploader;
       return obj;
     }
   }

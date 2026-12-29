@@ -9,7 +9,7 @@ const {
   toggleBookmarkMaterial,
   toggleHelpfulMaterial
 } = require('../controllers/materialController');
-const { requireAuth, requireVerified } = require('../middleware/authMiddleware');
+const { requireAuth, requireVerified, requireNotMuted } = require('../middleware/authMiddleware');
 const { uploadMaterialFile } = require('../middleware/uploadMiddleware');
 const { uploadLimiter } = require('../middleware/rateLimitMiddleware');
 
@@ -18,12 +18,12 @@ router.use(requireAuth, requireVerified);
 
 // List materials and upload material
 router.get('/', requireAuth, getMaterials);
-router.post('/', requireAuth, uploadLimiter, uploadMaterialFile, uploadMaterial);
+router.post('/', requireAuth, requireNotMuted, uploadLimiter, uploadMaterialFile, uploadMaterial);
 
 // Single material retrieval, update (supports file replacement), and delete
 router.get('/:id', requireAuth, getMaterialById);
-router.patch('/:id', requireAuth, uploadLimiter, uploadMaterialFile, updateMaterial);
-router.put('/:id', requireAuth, uploadLimiter, uploadMaterialFile, updateMaterial);
+router.patch('/:id', requireAuth, requireNotMuted, uploadLimiter, uploadMaterialFile, updateMaterial);
+router.put('/:id', requireAuth, requireNotMuted, uploadLimiter, uploadMaterialFile, updateMaterial);
 router.delete('/:id', requireAuth, deleteMaterial);
 
 // Download tracking, bookmarks, and helpful upvote

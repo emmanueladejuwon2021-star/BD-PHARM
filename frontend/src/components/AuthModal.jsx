@@ -257,14 +257,15 @@ export default function AuthModal({ onAuthSuccess }) {
             : 'Apply for Verification'}
         </h3>
         <p className="auth-subtitle">
-          Faculty of Pharmacy, University of Lagos (200L–600L)
+          Faculty of Pharmacy, University of Lagos{' '}
+          <span style={{ whiteSpace: 'nowrap' }}>(200L–600L)</span>
         </p>
       </div>
 
       <div className="auth-tabs">
         <button
           type="button"
-          className={`auth-tab-btn ${mode === 'login' ? 'active' : ''}`}
+          className={`auth-tab-btn ${mode === 'login' || mode === 'forgot' ? 'active' : ''}`}
           onClick={() => {
             setMode('login');
             setError(null);

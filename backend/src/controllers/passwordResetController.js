@@ -3,6 +3,7 @@ const PasswordReset = require('../models/PasswordReset');
 const User = require('../models/User');
 const SupportTicket = require('../models/SupportTicket');
 const AuditLog = require('../models/AuditLog');
+const config = require('../config');
 
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
 
@@ -11,14 +12,14 @@ function hashToken(rawToken) {
 }
 
 function getBaseOrigin(req) {
-  const origin = req.headers.origin;
-  if (origin && /^https?:\/\//i.test(origin)) {
-    return origin.replace(/\/$/, '');
+  const origin = typeof req.headers?.origin === 'string' ? req.headers.origin.trim().replace(/\/$/, '') : '';
+  if (origin && config.allowedOrigins.includes(origin)) {
+    return origin;
   }
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  const proto = req.headers['x-forwarded-proto'] || 'https';
-  if (host) return `${proto}://${host}`;
-  return 'https://bdpharm.vercel.app';
+  if (origin && config.env !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    return origin;
+  }
+  return (config.clientUrl || 'https://bdpharm.vercel.app').replace(/\/$/, '');
 }
 
 /**
@@ -182,12 +183,13 @@ async function consumePasswordResetToken(req, res, next) {
       return res.status(404).json({ success: false, message: 'Account not found.' });
     }
 
-    // Update password and atomically mark reset token as used
-    user.password = password;
-    await user.save();
-
+    // Mark reset token used first to reduce replay race window, then update password and revoke old sessions
     record.usedAt = new Date();
     await record.save();
+
+    user.password = password;
+    user.tokensRevokedAt = new Date();
+    await user.save();
 
     // Auto-resolve the linked support ticket if one exists
     if (record.ticketId) {

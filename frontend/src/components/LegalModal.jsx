@@ -27,6 +27,7 @@ const TECH_TEAM = [
 
 export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose }) {
   const [tab, setTab] = useState(initialTab);
+  const [failedPhotos, setFailedPhotos] = useState({});
 
   useEffect(() => {
     if (isOpen) setTab(initialTab || 'guidelines');
@@ -53,28 +54,55 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-content" style={{ maxWidth: '580px', width: '94vw', maxHeight: '84vh', overflowY: 'auto' }} data-testid="legal-modal">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <h3 style={{ margin: 0, fontSize: '1.08rem' }}>About &amp; Policies</h3>
-          <button type="button" className="btn-icon-close" onClick={onClose} aria-label="Close policies">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '14px', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={tab === id ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
-              onClick={() => setTab(id)}
-            >
-              <Icon size={13} /> {label}
+      <div
+        className="modal-content"
+        style={{
+          maxWidth: '620px',
+          width: '94vw',
+          maxHeight: '84vh',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          padding: 0
+        }}
+        data-testid="legal-modal"
+      >
+        <div style={{ padding: '18px 20px 10px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h3 style={{ margin: 0, fontSize: '1.08rem' }}>About &amp; Policies</h3>
+            <button type="button" className="btn-icon-close" onClick={onClose} aria-label="Close policies">
+              <X size={18} />
             </button>
-          ))}
+          </div>
+
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={tab === id ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
+                onClick={() => setTab(id)}
+              >
+                <Icon size={13} /> {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div style={{ fontSize: '0.88rem', lineHeight: 1.6, color: 'var(--text-main)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div
+          style={{
+            padding: '4px 20px 20px',
+            overflowY: 'auto',
+            flex: '1 1 auto',
+            minHeight: 0,
+            fontSize: '0.88rem',
+            lineHeight: 1.6,
+            color: 'var(--text-main)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px'
+          }}
+        >
           {tab === 'about' && (
             <>
               <p style={{ margin: 0 }}><strong>About the Faculty of Pharmacy, UNILAG</strong></p>
@@ -110,7 +138,7 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
               <p style={{ margin: '4px 0 0' }}><strong>Exams, Grading &amp; Pass Marks</strong></p>
               <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                 <li><strong>Continuous Assessment:</strong> 30% of every course score; final exam is 70%. Credit units range from 1 to 3.</li>
-                <li><strong>Grades:</strong> A (70–100%, 5 pts), B (60–69%, 4 pts), C (50–59%, 3 pts), D (45–49%, 2 pts), E (40–44%, 1 pt), F (&lt;50%, 0 pts). Overall CGPA of <strong>2.50–5.00 = PASS</strong>; 0.00–2.49 = FAIL.</li>
+                <li><strong>Grades:</strong> A (70–100%, 5 pts), B (60–69%, 4 pts), C (50–59%, 3 pts), D (45–49%, 2 pts), E (40–44%, 1 pt), F (&lt;40%, 0 pts). In Pharmacy, courses under 50% still fail the faculty pass mark. Overall CGPA of <strong>2.50–5.00 = PASS</strong>; 0.00–2.49 = FAIL.</li>
                 <li><strong>60% Special Pass Mark:</strong> Dispensing Practicals (<strong>PCT-CM 203, 204, 303, 306</strong>) and Forensic Pharmacy (<strong>CLI 323</strong>) require at least 60% under PCN rules.</li>
                 <li><strong>Failed Compulsory Courses:</strong> Must be repeated the next time the department offers them.</li>
               </ul>
@@ -167,10 +195,11 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
                       }}
                       aria-hidden="true"
                     >
-                      {member.photo ? (
+                      {member.photo && !failedPhotos[member.name] ? (
                         <img
                           src={member.photo}
                           alt={member.name}
+                          onError={() => setFailedPhotos((prev) => ({ ...prev, [member.name]: true }))}
                           style={{
                             width: '100%',
                             height: '100%',

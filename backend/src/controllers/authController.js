@@ -291,16 +291,17 @@ async function register(req, res, next) {
  */
 async function login(req, res, next) {
   try {
-    const { identifier, password } = req.body;
+    const rawIdentifier = typeof req.body?.identifier === 'string' ? req.body.identifier : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-    if (!identifier || !password) {
+    if (!rawIdentifier.trim() || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide both email/matric number and password.'
       });
     }
 
-    const cleanIdentifier = identifier.trim().toLowerCase();
+    const cleanIdentifier = rawIdentifier.trim().toLowerCase();
     const configuredSuperEmail = String(process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
     const configuredSuperPassword = String(process.env.SUPER_ADMIN_PASSWORD || '');
 
@@ -315,7 +316,7 @@ async function login(req, res, next) {
     let user = await User.findOne({
       $or: [
         { email: cleanIdentifier },
-        { matricNumber: identifier.trim() }
+        { matricNumber: rawIdentifier.trim() }
       ]
     }).select('+password');
 
@@ -408,7 +409,8 @@ async function getMe(req, res) {
  */
 async function changePassword(req, res, next) {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
 
     if (!currentPassword || !newPassword) {
       return res.status(400).json({
@@ -434,11 +436,14 @@ async function changePassword(req, res, next) {
     }
 
     user.password = newPassword;
+    user.tokensRevokedAt = new Date();
     await user.save();
 
+    const token = generateToken(user);
     res.status(200).json({
       success: true,
-      message: 'Password updated successfully.'
+      message: 'Password updated successfully.',
+      token
     });
   } catch (error) {
     next(error);
@@ -470,32 +475,43 @@ async function requestPasswordReset(req, res, next) {
     if (matchedUser) {
       try {
         const SupportTicket = require('../models/SupportTicket');
-        await SupportTicket.create({
+        const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
+        const recentTickets = await SupportTicket.find({
           user: matchedUser._id,
-          category: 'account',
           subject: 'Password Reset Request',
-          message: `Password reset requested for ${matchedUser.fullName || 'student'} (${matchedUser.email || matchedUser.matricNumber}).${note ? ` Student note: ${note}` : ''}`,
-          status: 'open',
-          priority: 'high'
+          status: 'open'
         });
-
-        const { sendNotification } = require('./notificationController');
-        const admins = await User.find({ role: 'admin', isSuspended: { $ne: true } });
-        await Promise.all(
-          (admins || []).slice(0, 10).map((adminUser) =>
-            sendNotification({
-              recipient: adminUser._id,
-              sender: matchedUser._id,
-              type: 'support_ticket',
-              message: `${matchedUser.fullName || 'A student'} requested a password reset.`
-            })
-          )
+        const hasRecentTicket = (recentTickets || []).some(
+          (t) => t.createdAt && new Date(t.createdAt).getTime() >= thirtyMinAgo.getTime()
         );
+
+        if (!hasRecentTicket) {
+          await SupportTicket.create({
+            user: matchedUser._id,
+            category: 'account',
+            subject: 'Password Reset Request',
+            message: `Password reset requested for ${matchedUser.fullName || 'student'} (${matchedUser.email || matchedUser.matricNumber}).${note ? ` Student note: ${note}` : ''}`,
+            status: 'open',
+            priority: 'high'
+          });
+
+          const { sendNotification } = require('./notificationController');
+          const admins = await User.find({ role: 'admin', isSuspended: { $ne: true } });
+          await Promise.all(
+            (admins || []).slice(0, 10).map((adminUser) =>
+              sendNotification({
+                recipient: adminUser._id,
+                sender: matchedUser._id,
+                type: 'support_ticket',
+                message: `${matchedUser.fullName || 'A student'} requested a password reset.`
+              })
+            )
+          );
+        }
 
         // Auto-send reset email when RESEND_API_KEY is configured
         const { isEmailConfigured, sendPasswordResetEmail } = require('../services/emailService');
-        if (isEmailConfigured() && matchedUser.email) {
-          const crypto = require('crypto');
+        if (isEmailConfigured() && matchedUser.email && !hasRecentTicket) {
           const PasswordReset = require('../models/PasswordReset');
           const rawToken = crypto.randomBytes(32).toString('base64url');
           const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -508,9 +524,12 @@ async function requestPasswordReset(req, res, next) {
             usedAt: null,
             revokedAt: null
           });
-          const origin = (req.headers.origin && /^https?:\/\//i.test(req.headers.origin))
-            ? req.headers.origin.replace(/\/$/, '')
-            : 'https://bdpharm.vercel.app';
+          const reqOrigin = typeof req.headers?.origin === 'string' ? req.headers.origin.trim().replace(/\/$/, '') : '';
+          const origin =
+            (reqOrigin && config.allowedOrigins.includes(reqOrigin)) ||
+            (reqOrigin && config.env !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqOrigin))
+              ? reqOrigin
+              : (config.clientUrl || 'https://bdpharm.vercel.app').replace(/\/$/, '');
           const resetUrl = `${origin}/#reset-password=${encodeURIComponent(rawToken)}`;
           sendPasswordResetEmail({
             to: matchedUser.email,
