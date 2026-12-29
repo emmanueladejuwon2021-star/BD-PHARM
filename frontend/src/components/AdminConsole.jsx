@@ -21,7 +21,6 @@ import {
   GraduationCap,
   X,
   Send,
-  ChevronDown,
   SlidersHorizontal,
   Plus,
   BarChart3,
@@ -46,7 +45,7 @@ import {
   fetchAuditLogs,
   sendAdminBroadcast
 } from '../api/admin';
-import { downloadAuditLogsCsv } from '../api/adminSystems';
+import { downloadAuditLogsCsv, createPasswordResetLinkAdmin } from '../api/adminSystems';
 import { fetchReportsQueue, resolveReport, bulkResolveReports } from '../api/reports';
 import { fetchSupportTickets as fetchTickets, updateSupportTicket as updateTicket } from '../api/support';
 import {
@@ -75,13 +74,11 @@ import { exportToCsv } from '../utils/exportCsv';
 const LEVELS = ['200L', '300L', '400L', '500L', '600L'];
 const DEPARTMENTS = ['CPH', 'PCH', 'PCT', 'PCG', 'PHM', 'PCL', 'SAP', 'GEN'];
 
-const SECONDARY_TOOL_LABELS = {
-  support: 'Support',
-  invites: 'Admin Invites',
-  academic: 'Courses & Sessions',
-  broadcast: 'Broadcast',
-  audit: 'Audit Log'
-};
+// Mirrors shared/src/validation.js isValidCourseCode (CJS package cannot be named-imported by Vite)
+function isValidCourseCode(code) {
+  if (!code || typeof code !== 'string') return false;
+  return /^[A-Z]{2,4}(?:-[A-Z]{2,4})?[\s-]?\d{3}[A-Z]?$/.test(code.trim().toUpperCase());
+}
 
 const TAB_LABELS = {
   verifications: 'Verifications',
@@ -107,12 +104,31 @@ const AUDIT_ACTION_LABELS = {
   user_role_updated: 'Role updated',
   user_suspended: 'User suspended',
   user_unsuspended: 'User restored',
+  user_warned: 'User warned',
+  user_muted: 'User muted',
+  user_unmuted: 'User unmuted',
+  user_notified_direct: 'Direct notice sent',
+  user_sessions_revoked: 'Sessions revoked',
+  user_profile_edited_admin: 'Profile edited',
+  bulk_level_promotion: 'Level promotion',
+  points_adjusted_admin: 'Points adjusted',
+  badge_awarded_admin: 'Badge awarded',
+  leaderboard_visibility_toggled: 'Leaderboard visibility',
   verifications_bulk_approved: 'Bulk approved',
   verifications_bulk_rejected: 'Bulk rejected',
   verification_approved: 'Approved',
   verification_rejected: 'Rejected',
   report_resolved: 'Report resolved',
   report_dismissed: 'Report dismissed',
+  reports_bulk_resolved: 'Bulk reports resolved',
+  post_deleted_admin: 'Post deleted',
+  comment_deleted_admin: 'Comment deleted',
+  material_verified_admin: 'Material verified',
+  material_unverified_admin: 'Material unverified',
+  material_deleted_admin: 'Material deleted',
+  trash_restored_post: 'Post restored',
+  trash_restored_comment: 'Comment restored',
+  trash_restored_material: 'Material restored',
   broadcast_sent: 'Broadcast sent',
   system_settings_updated: 'Settings updated'
 };
@@ -129,7 +145,7 @@ function isSafePreviewUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
   if (trimmed.startsWith('/uploads/') && !trimmed.includes('..')) return true;
-  if (/^data:(image\/(jpeg|jpg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+  if (/^data:(image\/(jpeg|jpg|png|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
     return true;
   }
   try {
@@ -150,12 +166,27 @@ function isInlinePdfUrl(url) {
 function isImagePreviewUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
-  if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmed)) return true;
+  if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(trimmed)) return true;
   return /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(trimmed);
 }
 
 function isDataUrl(url) {
   return typeof url === 'string' && /^data:/i.test(url.trim());
+}
+
+function getDownloadFilename(url, fallbackName = 'verification_file') {
+  const cleanName = String(fallbackName || 'verification_file').trim().replace(/[\\/:*?"<>|]/g, '_');
+  if (/\.[a-z0-9]{2,5}$/i.test(cleanName)) return cleanName;
+  const mimeMatch = typeof url === 'string' && url.match(/^data:([^;,]+);/i);
+  if (mimeMatch) {
+    const mime = mimeMatch[1].toLowerCase();
+    if (mime === 'application/pdf') return `${cleanName}.pdf`;
+    if (mime === 'image/png') return `${cleanName}.png`;
+    if (mime === 'image/webp') return `${cleanName}.webp`;
+    if (mime === 'image/gif') return `${cleanName}.gif`;
+    if (mime === 'image/jpeg' || mime === 'image/jpg') return `${cleanName}.jpg`;
+  }
+  return cleanName;
 }
 
 function formatShortAge(value) {
@@ -181,11 +212,13 @@ function getVerifBadgeClass(status) {
 function getTicketBadgeClass(status) {
   if (status === 'resolved') return 'admin-pill success upper';
   if (status === 'in_progress') return 'admin-pill info upper';
+  if (status === 'closed') return 'admin-pill upper';
   return 'admin-pill warn upper';
 }
 
 function formatRoleLabel(role) {
   if (role === 'pans_exec') return 'PANS Exec';
+  if (role === 'level_rep') return 'Level Rep';
   if (role === 'moderator') return 'Moderator';
   if (role === 'admin') return 'Admin';
   return 'Student';
@@ -205,14 +238,16 @@ export default function AdminConsole({
   const canViewConsole = isStaff || isPreview;
 
   const [activeTab, setActiveTab] = useState('verifications');
-  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [managingUser, setManagingUser] = useState(null);
   const [contextReportId, setContextReportId] = useState(null);
-  const toolsMenuRef = useRef(null);
+  const reqIdRef = useRef({ verifications: 0, users: 0, reports: 0, audit: 0, support: 0, academic: 0 });
+  const copyTimerRef = useRef(null);
 
   const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [tabLoading, setTabLoading] = useState({});
+  const setOneLoading = (tab, isBusy) => setTabLoading((prev) => ({ ...prev, [tab]: isBusy }));
+  const loading = Boolean(tabLoading[activeTab]);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -233,13 +268,15 @@ export default function AdminConsole({
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null); // { url, name, docType }
   const [reviewItem, setReviewItem] = useState(null); // verification object for side-by-side compare modal
+  const [reviewError, setReviewError] = useState('');
   const [verifSearch, setVerifSearch] = useState('');
   const [verifLevelFilter, setVerifLevelFilter] = useState('all');
-  const [rejectModal, setRejectModal] = useState(null); // { mode: 'single'|'bulk', id?, reason }
+  const [rejectModal, setRejectModal] = useState(null); // { mode: 'single'|'bulk', id?, reason, error? }
 
   // Users State + Filters + Pagination
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
+  const [appliedUserSearch, setAppliedUserSearch] = useState('');
   const [userLevel, setUserLevel] = useState('all');
   const [userDept, setUserDept] = useState('all');
   const [userRole, setUserRole] = useState('all');
@@ -258,6 +295,7 @@ export default function AdminConsole({
   const [auditActionFilter, setAuditActionFilter] = useState('all');
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
+  const [auditTotal, setAuditTotal] = useState(0);
 
   // Support Tickets State
   const [tickets, setTickets] = useState([]);
@@ -277,6 +315,7 @@ export default function AdminConsole({
   const [newSessionName, setNewSessionName] = useState('');
   const [newSessionSemester, setNewSessionSemester] = useState('First Semester');
   const [newCourse, setNewCourse] = useState({ code: '', title: '', department: 'CPH', level: '300L', semester: 'First Semester', units: 2 });
+  const [savingAcademic, setSavingAcademic] = useState(false);
 
   // Broadcast State
   const [broadcastMsg, setBroadcastMsg] = useState('');
@@ -286,11 +325,16 @@ export default function AdminConsole({
 
   const selectTab = (tab) => {
     setActiveTab(tab);
-    setToolsMenuOpen(false);
     setError('');
     setSelectedVerifications([]);
     setSelectedReports([]);
   };
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!successMsg) return;
@@ -299,29 +343,24 @@ export default function AdminConsole({
   }, [successMsg]);
 
   useEffect(() => {
-    if (!previewDoc && !reviewItem && !rejectModal && !toolsMenuOpen) return;
+    setSelectedVerifications([]);
+  }, [verifSearch, verifLevelFilter]);
+
+  useEffect(() => {
+    if (!previewDoc && !reviewItem && !rejectModal && !sidebarOpen) return;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         if (rejectModal) setRejectModal(null);
         else if (previewDoc) setPreviewDoc(null);
-        else if (reviewItem) setReviewItem(null);
-        else if (toolsMenuOpen) setToolsMenuOpen(false);
+        else if (reviewItem) {
+          setReviewItem(null);
+          setReviewError('');
+        } else if (sidebarOpen) setSidebarOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [previewDoc, reviewItem, rejectModal, toolsMenuOpen]);
-
-  useEffect(() => {
-    if (!toolsMenuOpen) return;
-    const onPointerDown = (e) => {
-      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target)) {
-        setToolsMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [toolsMenuOpen]);
+  }, [previewDoc, reviewItem, rejectModal, sidebarOpen]);
 
   useEffect(() => {
     if (!isStaff || !token) return;
@@ -335,7 +374,7 @@ export default function AdminConsole({
   }, [activeTab, isStaff, token]);
 
   useEffect(() => {
-    if (isStaff && token && activeTab === 'users') loadUsers(1);
+    if (isStaff && token && activeTab === 'users') loadUsers(1, appliedUserSearch);
   }, [userLevel, userDept, userRole, userVerif, userSuspended]);
 
   useEffect(() => {
@@ -367,25 +406,29 @@ export default function AdminConsole({
 
   async function loadVerifications() {
     if (!token) return;
+    const myReq = ++reqIdRef.current.verifications;
     try {
-      setLoading(true);
+      setOneLoading('verifications', true);
       setError('');
       setSelectedVerifications([]);
       const data = await fetchVerificationQueue({ status: 'pending', token });
+      if (myReq !== reqIdRef.current.verifications) return;
       setVerifications(data.requests || []);
     } catch (err) {
+      if (myReq !== reqIdRef.current.verifications) return;
       setVerifications([]);
       setError(err.message || 'Failed to load verification requests.');
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current.verifications) setOneLoading('verifications', false);
     }
   }
 
   async function loadUsers(targetPage = userPage, searchOverride) {
     if (!token) return;
-    const queryText = searchOverride !== undefined ? searchOverride : userSearch;
+    const queryText = searchOverride !== undefined ? searchOverride : appliedUserSearch;
+    const myReq = ++reqIdRef.current.users;
     try {
-      setLoading(true);
+      setOneLoading('users', true);
       setError('');
       const data = await fetchPlatformUsers({
         search: queryText.trim() || undefined,
@@ -398,78 +441,98 @@ export default function AdminConsole({
         limit: 20,
         token
       });
+      if (myReq !== reqIdRef.current.users) return;
       setUsers(data.users || []);
       setUserPage(data.pagination?.page || targetPage);
       setUserTotalPages(data.pagination?.totalPages || 1);
     } catch (err) {
+      if (myReq !== reqIdRef.current.users) return;
       setUsers([]);
       setError(err.message || 'Failed to load users.');
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current.users) setOneLoading('users', false);
     }
   }
 
   async function loadReports() {
     if (!token) return;
+    const myReq = ++reqIdRef.current.reports;
     try {
-      setLoading(true);
+      setOneLoading('reports', true);
       setError('');
       setSelectedReports([]);
       const data = await fetchReportsQueue({ status: 'pending', token });
+      if (myReq !== reqIdRef.current.reports) return;
       setReports(data.reports || []);
     } catch (err) {
+      if (myReq !== reqIdRef.current.reports) return;
       setReports([]);
       setError(err.message || 'Failed to load moderation reports.');
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current.reports) setOneLoading('reports', false);
     }
   }
 
   async function loadAuditLogs(targetPage = auditPage) {
     if (!token) return;
+    const myReq = ++reqIdRef.current.audit;
     try {
-      setLoading(true);
+      setOneLoading('audit', true);
       setError('');
       const data = await fetchAuditLogs({ action: auditActionFilter, page: targetPage, limit: 25, token });
+      if (myReq !== reqIdRef.current.audit) return;
       setAuditLogs(data.logs || []);
       setAuditPage(data.pagination?.page || targetPage);
       setAuditTotalPages(data.pagination?.totalPages || 1);
+      setAuditTotal(data.pagination?.total ?? (data.logs || []).length);
     } catch (err) {
+      if (myReq !== reqIdRef.current.audit) return;
+      setAuditLogs([]);
+      setAuditTotal(0);
       setError(err.message || 'Failed to load audit logs.');
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current.audit) setOneLoading('audit', false);
     }
   }
 
   async function loadTickets() {
     if (!token) return;
+    const myReq = ++reqIdRef.current.support;
     try {
-      setLoading(true);
+      setOneLoading('support', true);
       setError('');
       const data = await fetchTickets({ token });
+      if (myReq !== reqIdRef.current.support) return;
       setTickets(data.tickets || []);
     } catch (err) {
+      if (myReq !== reqIdRef.current.support) return;
+      setTickets([]);
       setError(err.message || 'Failed to load support tickets.');
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current.support) setOneLoading('support', false);
     }
   }
 
   async function loadAcademic() {
     if (!token) return;
+    const myReq = ++reqIdRef.current.academic;
     try {
-      setLoading(true);
+      setOneLoading('academic', true);
       setError('');
       const [sessRes, courseRes] = await Promise.all([
         fetchAcademicSessions(token),
         fetchCourses(token)
       ]);
+      if (myReq !== reqIdRef.current.academic) return;
       setSessions(sessRes.sessions || []);
       setCourses(courseRes.courses || []);
     } catch (err) {
+      if (myReq !== reqIdRef.current.academic) return;
+      setSessions([]);
+      setCourses([]);
       setError(err.message || 'Failed to load academic data.');
     } finally {
-      setLoading(false);
+      if (myReq === reqIdRef.current.academic) setOneLoading('academic', false);
     }
   }
 
@@ -477,6 +540,7 @@ export default function AdminConsole({
     try {
       setProcessingId(id);
       setError('');
+      setReviewError('');
       setSuccessMsg('');
       await approveVerification(id, { token });
       setVerifications((prev) => prev.filter((v) => v._id !== id));
@@ -485,7 +549,9 @@ export default function AdminConsole({
       setSuccessMsg('Student verification approved.');
       loadMetrics();
     } catch (err) {
-      setError(err.message || 'Failed to approve verification');
+      const msg = err.message || 'Failed to approve verification';
+      if (reviewItem?._id === id) setReviewError(msg);
+      else setError(msg);
     } finally {
       setProcessingId(null);
     }
@@ -496,10 +562,11 @@ export default function AdminConsole({
     const rawReason = (rejectModal.reason || '').trim();
     const reason = rawReason || 'Document unclear or does not match UNILAG matriculation.';
     if (reason.length < 5) {
-      setError('Please enter a rejection reason of at least 5 characters.');
+      setRejectModal((prev) => (prev ? { ...prev, error: 'Please enter a rejection reason of at least 5 characters.' } : prev));
       return;
     }
     try {
+      setRejectModal((prev) => (prev ? { ...prev, error: '' } : prev));
       if (rejectModal.mode === 'bulk') {
         setBulkProcessing(true);
         setError('');
@@ -507,6 +574,7 @@ export default function AdminConsole({
         setVerifications((prev) => prev.filter((v) => !selectedVerifications.includes(v._id)));
         setSelectedVerifications([]);
         setReviewItem(null);
+        setReviewError('');
         setSuccessMsg('Selected verifications rejected.');
         loadMetrics();
       } else {
@@ -516,12 +584,14 @@ export default function AdminConsole({
         setVerifications((prev) => prev.filter((v) => v._id !== rejectModal.id));
         setSelectedVerifications((prev) => prev.filter((x) => x !== rejectModal.id));
         setReviewItem((prev) => (prev?._id === rejectModal.id ? null : prev));
+        setReviewError('');
         setSuccessMsg('Verification request rejected.');
         loadMetrics();
       }
       setRejectModal(null);
     } catch (err) {
-      setError(err.message || 'Failed to reject verification');
+      const msg = err.message || 'Failed to reject verification';
+      setRejectModal((prev) => (prev ? { ...prev, error: msg } : prev));
     } finally {
       setProcessingId(null);
       setBulkProcessing(false);
@@ -601,7 +671,11 @@ export default function AdminConsole({
       setError('');
       const res = await bulkResolveReports(selectedReports, { status, resolutionAction, token });
       setSuccessMsg(res.message || 'Reports updated.');
-      setReports((prev) => prev.filter((r) => !selectedReports.includes(r._id)));
+      if (resolutionAction === 'content_removed') {
+        await loadReports();
+      } else {
+        setReports((prev) => prev.filter((r) => !selectedReports.includes(r._id)));
+      }
       setSelectedReports([]);
       loadMetrics();
     } catch (err) {
@@ -615,10 +689,19 @@ export default function AdminConsole({
     try {
       setProcessingId(ticketId);
       setError('');
-      const adminResponse = (ticketReplies[ticketId] || '').trim();
-      const res = await updateTicket(ticketId, { status, adminResponse: adminResponse || undefined }, { token });
-      setTickets((prev) => prev.map((t) => (t._id === ticketId ? (res.ticket || { ...t, status, adminResponse }) : t)));
-      if (status === 'resolved') {
+      const hasDraft = Object.prototype.hasOwnProperty.call(ticketReplies, ticketId);
+      const payload = { status };
+      if (hasDraft) {
+        payload.adminResponse = String(ticketReplies[ticketId] ?? '').trim();
+      }
+      const res = await updateTicket(ticketId, payload, { token });
+      setTickets((prev) => prev.map((t) => (t._id === ticketId ? (res.ticket || { ...t, ...payload }) : t)));
+      setTicketReplies((prev) => {
+        const next = { ...prev };
+        delete next[ticketId];
+        return next;
+      });
+      if (status === 'resolved' || status === 'closed') {
         setEditingTicketIds((prev) => prev.filter((id) => id !== ticketId));
       }
       setSuccessMsg(`Ticket marked as ${status.replace('_', ' ')}.`);
@@ -638,18 +721,7 @@ export default function AdminConsole({
     try {
       setProcessingId(ticket._id);
       setError('');
-      const res = await fetch('/api/admin/password-resets', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ userId, ticketId: ticket._id })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Failed to generate reset link.');
-      }
+      const data = await createPasswordResetLinkAdmin(token, userId, ticket._id);
       setResetLinks((prev) => ({
         ...prev,
         [ticket._id]: {
@@ -668,60 +740,84 @@ export default function AdminConsole({
 
   async function handleCreateSession(e) {
     e.preventDefault();
-    if (!/^\d{4}\/\d{4}$/.test(newSessionName.trim())) {
+    const trimmed = newSessionName.trim();
+    if (!/^\d{4}\/\d{4}$/.test(trimmed)) {
       setError('Session must be in YYYY/YYYY format (e.g. 2025/2026).');
       return;
     }
+    const [y1, y2] = trimmed.split('/').map(Number);
+    if (y2 !== y1 + 1) {
+      setError('Session years must be consecutive (e.g. 2025/2026).');
+      return;
+    }
     try {
+      setSavingAcademic(true);
       setError('');
-      await createAcademicSession(token, { name: newSessionName.trim(), currentSemester: newSessionSemester });
+      await createAcademicSession(token, { name: trimmed, currentSemester: newSessionSemester });
       setNewSessionName('');
       setShowAddSessionForm(false);
       setSuccessMsg('Academic session created.');
       loadAcademic();
     } catch (err) {
       setError(err.message || 'Failed to create session.');
+    } finally {
+      setSavingAcademic(false);
     }
   }
 
   async function handleSetCurrentSession(id) {
     try {
+      setProcessingId(id);
       setError('');
       await setCurrentAcademicSession(token, id);
       setSuccessMsg('Active academic session updated.');
       loadAcademic();
     } catch (err) {
       setError(err.message || 'Failed to set active session.');
+    } finally {
+      setProcessingId(null);
     }
   }
 
   async function handleCreateCourse(e) {
     e.preventDefault();
     const code = newCourse.code.trim().toUpperCase().replace(/^([A-Z]{3})\s*(\d{3})$/, '$1 $2');
-    if (!/^[A-Z]{3}\s\d{3}$/.test(code)) {
-      setError('Course code must look like PCH 301.');
+    if (!isValidCourseCode(code)) {
+      setError('Invalid course code format (e.g. PCH 301, PCT-CM 203, LAG-PHM 202, or CHM-CM101).');
+      return;
+    }
+    const unitsNum = Number(newCourse.units);
+    if (!Number.isInteger(unitsNum) || unitsNum < 1 || unitsNum > 6) {
+      setError('Course units must be a whole number between 1 and 6.');
       return;
     }
     try {
+      setSavingAcademic(true);
       setError('');
-      await createCourse(token, { ...newCourse, code, units: Number(newCourse.units) || 2 });
+      await createCourse(token, { ...newCourse, code, units: unitsNum });
       setNewCourse({ code: '', title: '', department: 'CPH', level: '300L', semester: 'First Semester', units: 2 });
       setShowAddCourseForm(false);
       setSuccessMsg('Course added to catalog.');
       loadAcademic();
     } catch (err) {
       setError(err.message || 'Failed to create course.');
+    } finally {
+      setSavingAcademic(false);
     }
   }
 
-  async function handleDeleteCourse(id) {
+  async function handleDeleteCourse(id, code) {
+    if (!window.confirm(`Delete course ${code || ''} from the catalog?`)) return;
     try {
+      setProcessingId(id);
       setError('');
       await deleteCourse(token, id);
       setCourses((prev) => prev.filter((c) => c._id !== id));
       setSuccessMsg('Course removed.');
     } catch (err) {
       setError(err.message || 'Failed to delete course.');
+    } finally {
+      setProcessingId(null);
     }
   }
 
@@ -772,7 +868,6 @@ export default function AdminConsole({
   const pendingVerificationsCount = metrics?.pendingVerifications ?? 0;
   const pendingReportsCount = metrics?.pendingReports ?? metrics?.openReports ?? 0;
 
-  const isSecondaryTabActive = Boolean(SECONDARY_TOOL_LABELS[activeTab]);
   const filteredTickets = ticketStatusFilter === 'all' ? tickets : tickets.filter((t) => t.status === ticketStatusFilter);
   const filteredCourses = courseSearch.trim()
     ? courses.filter((c) => {
@@ -826,7 +921,7 @@ export default function AdminConsole({
       {/* Dedicated Admin & Super-Admin Sidebar Shell */}
       <div className="admin-shell">
         {sidebarOpen && (
-          <div className="admin-drawer-backdrop" onClick={() => setSidebarOpen(false)} />
+          <div className="admin-drawer-backdrop" aria-hidden="true" onClick={() => setSidebarOpen(false)} />
         )}
         <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Admin navigation">
           <div className="admin-sidebar-brand">
@@ -839,88 +934,94 @@ export default function AdminConsole({
             </button>
           </div>
 
-          <div className="admin-sidebar-group">
-            <span className="admin-sidebar-label">Moderation</span>
-            <button type="button" role="tab" aria-selected={activeTab === 'verifications'} onClick={() => { selectTab('verifications'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'verifications' ? 'active' : ''}`} data-testid="admin-tab-verifications">
-              <span className="admin-nav-item-left"><CheckCircle2 size={14} /><span>Verifications</span></span>
-              {verifications.length > 0 && <span className="admin-tab-count warn">{verifications.length}</span>}
-            </button>
-            <button type="button" role="tab" aria-selected={activeTab === 'reports'} onClick={() => { selectTab('reports'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'reports' ? 'active' : ''}`} data-testid="admin-tab-reports">
-              <span className="admin-nav-item-left"><AlertTriangle size={14} /><span>Reports</span></span>
-              {reports.length > 0 && <span className="admin-tab-count danger">{reports.length}</span>}
-            </button>
-            <button type="button" role="tab" aria-selected={activeTab === 'content'} onClick={() => { selectTab('content'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'content' ? 'active' : ''}`} data-testid="admin-tab-content">
-              <span className="admin-nav-item-left"><MessageSquare size={14} /><span>Posts &amp; Comments</span></span>
-            </button>
-            <button type="button" role="tab" aria-selected={activeTab === 'vaultmod'} onClick={() => { selectTab('vaultmod'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'vaultmod' ? 'active' : ''}`} data-testid="admin-tab-vaultmod">
-              <span className="admin-nav-item-left"><FolderOpen size={14} /><span>Vault Queue</span></span>
-            </button>
-            <button type="button" role="tab" aria-selected={activeTab === 'trash'} onClick={() => { selectTab('trash'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'trash' ? 'active' : ''}`} data-testid="admin-tab-trash">
-              <span className="admin-nav-item-left"><Archive size={14} /><span>Trash / Restore</span></span>
-            </button>
-          </div>
+          <nav aria-label="Admin sections">
+            <div className="admin-sidebar-group">
+              <span className="admin-sidebar-label">Moderation</span>
+              <button type="button" aria-current={activeTab === 'verifications' ? 'page' : undefined} onClick={() => { selectTab('verifications'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'verifications' ? 'active' : ''}`} data-testid="admin-tab-verifications">
+                <span className="admin-nav-item-left"><CheckCircle2 size={14} /><span>Verifications</span></span>
+                {(metrics ? pendingVerificationsCount : verifications.length) > 0 && (
+                  <span className="admin-tab-count warn">{metrics ? pendingVerificationsCount : verifications.length}</span>
+                )}
+              </button>
+              <button type="button" aria-current={activeTab === 'reports' ? 'page' : undefined} onClick={() => { selectTab('reports'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'reports' ? 'active' : ''}`} data-testid="admin-tab-reports">
+                <span className="admin-nav-item-left"><AlertTriangle size={14} /><span>Reports</span></span>
+                {(metrics ? pendingReportsCount : reports.length) > 0 && (
+                  <span className="admin-tab-count danger">{metrics ? pendingReportsCount : reports.length}</span>
+                )}
+              </button>
+              <button type="button" aria-current={activeTab === 'content' ? 'page' : undefined} onClick={() => { selectTab('content'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'content' ? 'active' : ''}`} data-testid="admin-tab-content">
+                <span className="admin-nav-item-left"><MessageSquare size={14} /><span>Posts &amp; Comments</span></span>
+              </button>
+              <button type="button" aria-current={activeTab === 'vaultmod' ? 'page' : undefined} onClick={() => { selectTab('vaultmod'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'vaultmod' ? 'active' : ''}`} data-testid="admin-tab-vaultmod">
+                <span className="admin-nav-item-left"><FolderOpen size={14} /><span>Vault Queue</span></span>
+              </button>
+              <button type="button" aria-current={activeTab === 'trash' ? 'page' : undefined} onClick={() => { selectTab('trash'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'trash' ? 'active' : ''}`} data-testid="admin-tab-trash">
+                <span className="admin-nav-item-left"><Archive size={14} /><span>Trash / Restore</span></span>
+              </button>
+            </div>
 
-          <div className="admin-sidebar-group">
-            <span className="admin-sidebar-label">Community</span>
-            <button type="button" role="tab" aria-selected={activeTab === 'users'} onClick={() => { selectTab('users'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'users' ? 'active' : ''}`} data-testid="admin-tab-users">
-              <span className="admin-nav-item-left"><Users size={14} /><span>Users</span></span>
-            </button>
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'announcements'} onClick={() => { selectTab('announcements'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'announcements' ? 'active' : ''}`} data-testid="admin-tab-announcements">
-                <span className="admin-nav-item-left"><Megaphone size={14} /><span>Announcements</span></span>
+            <div className="admin-sidebar-group">
+              <span className="admin-sidebar-label">Community</span>
+              <button type="button" aria-current={activeTab === 'users' ? 'page' : undefined} onClick={() => { selectTab('users'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'users' ? 'active' : ''}`} data-testid="admin-tab-users">
+                <span className="admin-nav-item-left"><Users size={14} /><span>Users</span></span>
               </button>
-            )}
-            <button type="button" role="tab" aria-selected={activeTab === 'support'} onClick={() => { selectTab('support'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'support' ? 'active' : ''}`} data-testid="admin-tab-support">
-              <span className="admin-nav-item-left"><HelpCircle size={14} /><span>Support Tickets</span></span>
-            </button>
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'faqfeedback'} onClick={() => { selectTab('faqfeedback'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'faqfeedback' ? 'active' : ''}`} data-testid="admin-tab-faqfeedback">
-                <span className="admin-nav-item-left"><FileText size={14} /><span>FAQ &amp; Feedback</span></span>
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'announcements' ? 'page' : undefined} onClick={() => { selectTab('announcements'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'announcements' ? 'active' : ''}`} data-testid="admin-tab-announcements">
+                  <span className="admin-nav-item-left"><Megaphone size={14} /><span>Announcements</span></span>
+                </button>
+              )}
+              <button type="button" aria-current={activeTab === 'support' ? 'page' : undefined} onClick={() => { selectTab('support'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'support' ? 'active' : ''}`} data-testid="admin-tab-support">
+                <span className="admin-nav-item-left"><HelpCircle size={14} /><span>Support Tickets</span></span>
               </button>
-            )}
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'points'} onClick={() => { selectTab('points'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'points' ? 'active' : ''}`} data-testid="admin-tab-points">
-                <span className="admin-nav-item-left"><Award size={14} /><span>Points &amp; Badges</span></span>
-              </button>
-            )}
-          </div>
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'faqfeedback' ? 'page' : undefined} onClick={() => { selectTab('faqfeedback'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'faqfeedback' ? 'active' : ''}`} data-testid="admin-tab-faqfeedback">
+                  <span className="admin-nav-item-left"><FileText size={14} /><span>FAQ &amp; Feedback</span></span>
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'points' ? 'page' : undefined} onClick={() => { selectTab('points'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'points' ? 'active' : ''}`} data-testid="admin-tab-points">
+                  <span className="admin-nav-item-left"><Award size={14} /><span>Points &amp; Badges</span></span>
+                </button>
+              )}
+            </div>
 
-          <div className="admin-sidebar-group">
-            <span className="admin-sidebar-label">System</span>
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'analytics'} onClick={() => { selectTab('analytics'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'analytics' ? 'active' : ''}`} data-testid="admin-tab-analytics">
-                <span className="admin-nav-item-left"><BarChart3 size={14} /><span>Analytics</span></span>
+            <div className="admin-sidebar-group">
+              <span className="admin-sidebar-label">System</span>
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'analytics' ? 'page' : undefined} onClick={() => { selectTab('analytics'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'analytics' ? 'active' : ''}`} data-testid="admin-tab-analytics">
+                  <span className="admin-nav-item-left"><BarChart3 size={14} /><span>Analytics</span></span>
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'academic' ? 'page' : undefined} onClick={() => { selectTab('academic'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'academic' ? 'active' : ''}`} data-testid="admin-tab-academic">
+                  <span className="admin-nav-item-left"><GraduationCap size={14} /><span>Courses &amp; Sessions</span></span>
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'broadcast' ? 'page' : undefined} onClick={() => { selectTab('broadcast'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'broadcast' ? 'active' : ''}`} data-testid="admin-tab-broadcast">
+                  <span className="admin-nav-item-left"><Send size={14} /><span>Broadcast Alert</span></span>
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'quizzes' ? 'page' : undefined} onClick={() => { selectTab('quizzes'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'quizzes' ? 'active' : ''}`} data-testid="admin-tab-quizzes">
+                  <span className="admin-nav-item-left"><BookOpen size={14} /><span>Quizzes &amp; Quests</span></span>
+                </button>
+              )}
+              {(isAdmin || isPreview) && (
+                <button type="button" aria-current={activeTab === 'invites' ? 'page' : undefined} onClick={() => { selectTab('invites'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'invites' ? 'active' : ''}`} data-testid="admin-tab-invites">
+                  <span className="admin-nav-item-left"><Users size={14} /><span>Admin Invites</span></span>
+                </button>
+              )}
+              {isAdmin && (
+                <button type="button" aria-current={activeTab === 'settings' ? 'page' : undefined} onClick={() => { selectTab('settings'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'settings' ? 'active' : ''}`} data-testid="admin-tab-settings">
+                  <span className="admin-nav-item-left"><Settings size={14} /><span>Controls &amp; Auto-Mod</span></span>
+                </button>
+              )}
+              <button type="button" aria-current={activeTab === 'audit' ? 'page' : undefined} onClick={() => { selectTab('audit'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'audit' ? 'active' : ''}`} data-testid="admin-tab-audit">
+                <span className="admin-nav-item-left"><History size={14} /><span>Audit Log</span></span>
               </button>
-            )}
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'academic'} onClick={() => { selectTab('academic'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'academic' ? 'active' : ''}`} data-testid="admin-tab-academic">
-                <span className="admin-nav-item-left"><GraduationCap size={14} /><span>Courses &amp; Sessions</span></span>
-              </button>
-            )}
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'broadcast'} onClick={() => { selectTab('broadcast'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'broadcast' ? 'active' : ''}`} data-testid="admin-tab-broadcast">
-                <span className="admin-nav-item-left"><Send size={14} /><span>Broadcast Alert</span></span>
-              </button>
-            )}
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'quizzes'} onClick={() => { selectTab('quizzes'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'quizzes' ? 'active' : ''}`} data-testid="admin-tab-quizzes">
-                <span className="admin-nav-item-left"><BookOpen size={14} /><span>Quizzes &amp; Quests</span></span>
-              </button>
-            )}
-            {(isAdmin || isPreview) && (
-              <button type="button" role="tab" aria-selected={activeTab === 'invites'} onClick={() => { selectTab('invites'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'invites' ? 'active' : ''}`} data-testid="admin-tab-invites">
-                <span className="admin-nav-item-left"><Users size={14} /><span>Admin Invites</span></span>
-              </button>
-            )}
-            {isAdmin && (
-              <button type="button" role="tab" aria-selected={activeTab === 'settings'} onClick={() => { selectTab('settings'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'settings' ? 'active' : ''}`} data-testid="admin-tab-settings">
-                <span className="admin-nav-item-left"><Settings size={14} /><span>Controls &amp; Auto-Mod</span></span>
-              </button>
-            )}
-            <button type="button" role="tab" aria-selected={activeTab === 'audit'} onClick={() => { selectTab('audit'); setSidebarOpen(false); }} className={`admin-nav-item ${activeTab === 'audit' ? 'active' : ''}`} data-testid="admin-tab-audit">
-              <span className="admin-nav-item-left"><History size={14} /><span>Audit Log</span></span>
-            </button>
-          </div>
+            </div>
+          </nav>
 
           {onExitAdmin && (
             <div className="admin-sidebar-footer">
@@ -933,10 +1034,12 @@ export default function AdminConsole({
 
         <div className="admin-main-area">
           <div className="admin-mobile-bar">
-            <button type="button" className="btn-secondary btn-sm" onClick={() => setSidebarOpen(true)} aria-label="Open admin menu">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setSidebarOpen(true)} aria-label="Open admin menu" aria-expanded={sidebarOpen}>
               <Menu size={15} /> Menu
             </button>
-            <strong style={{ fontSize: '13px' }}>{TAB_LABELS[activeTab] || activeTab}</strong>
+            <strong style={{ fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '58%' }}>
+              {TAB_LABELS[activeTab] || activeTab}
+            </strong>
             {onExitAdmin && (
               <button type="button" className="btn-secondary btn-sm" onClick={onExitAdmin}>
                 Exit
@@ -1084,6 +1187,7 @@ export default function AdminConsole({
                     </label>
                     <button
                       type="button"
+                      disabled={filteredVerifications.length === 0}
                       onClick={() =>
                         exportToCsv(
                           'pending_verifications.csv',
@@ -1124,7 +1228,7 @@ export default function AdminConsole({
                     <button
                       type="button"
                       disabled={bulkProcessing}
-                      onClick={() => setRejectModal({ mode: 'bulk', reason: '' })}
+                      onClick={() => setRejectModal({ mode: 'bulk', reason: '', error: '' })}
                       className="btn-secondary btn-sm btn-danger-outline"
                       data-testid="bulk-reject-verifications-btn"
                     >
@@ -1183,6 +1287,7 @@ export default function AdminConsole({
                             type="checkbox"
                             className="admin-checkbox"
                             checked={selectedVerifications.includes(req._id)}
+                            disabled={bulkProcessing}
                             onChange={(e) =>
                               setSelectedVerifications((prev) =>
                                 e.target.checked ? [...prev, req._id] : prev.filter((id) => id !== req._id)
@@ -1194,8 +1299,12 @@ export default function AdminConsole({
                           <button
                             type="button"
                             className="admin-verif-avatar-btn"
-                            onClick={() => setReviewItem(req)}
+                            onClick={() => {
+                              setReviewError('');
+                              setReviewItem(req);
+                            }}
                             title="Review photo and proof side by side"
+                            aria-label={`Review ${displayName} photo and proof document`}
                             data-testid={`view-photo-btn-${req._id}`}
                           >
                             {hasPhoto ? (
@@ -1227,7 +1336,11 @@ export default function AdminConsole({
                         <div className="admin-verif-actions">
                           <button
                             type="button"
-                            onClick={() => setReviewItem(req)}
+                            onClick={() => {
+                              setReviewError('');
+                              setReviewItem(req);
+                            }}
+                            disabled={bulkProcessing}
                             className="btn-secondary btn-sm"
                             data-testid={`view-doc-btn-${req._id}`}
                           >
@@ -1235,8 +1348,8 @@ export default function AdminConsole({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setRejectModal({ mode: 'single', id: req._id, reason: '' })}
-                            disabled={processingId === req._id}
+                            onClick={() => setRejectModal({ mode: 'single', id: req._id, reason: '', error: '' })}
+                            disabled={bulkProcessing || processingId === req._id}
                             className="btn-secondary btn-sm btn-danger-outline"
                             data-testid={`reject-verification-btn-${req._id}`}
                           >
@@ -1245,7 +1358,7 @@ export default function AdminConsole({
                           <button
                             type="button"
                             onClick={() => handleApproveVerification(req._id)}
-                            disabled={processingId === req._id}
+                            disabled={bulkProcessing || processingId === req._id}
                             className="btn-primary btn-sm"
                             data-testid={`approve-verification-btn-${req._id}`}
                           >
@@ -1272,6 +1385,7 @@ export default function AdminConsole({
               <div className="admin-section-actions">
                 <button
                   type="button"
+                  disabled={users.length === 0}
                   onClick={() =>
                     exportToCsv(
                       'bdpharm_users.csv',
@@ -1290,8 +1404,9 @@ export default function AdminConsole({
                   }
                   className="btn-secondary btn-sm"
                   data-testid="export-users-csv"
+                  title="Exports currently loaded page"
                 >
-                  <Download size={13} /> Export CSV
+                  <Download size={13} /> Export Page CSV
                 </button>
               </div>
             </div>
@@ -1299,7 +1414,8 @@ export default function AdminConsole({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                loadUsers(1);
+                setAppliedUserSearch(userSearch);
+                loadUsers(1, userSearch);
               }}
               className="admin-toolbar"
             >
@@ -1310,6 +1426,7 @@ export default function AdminConsole({
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="Search by name, matric, or email..."
+                  aria-label="Search users by name, matric number, or email"
                   className="admin-input admin-search-input"
                   data-testid="user-search-input"
                 />
@@ -1319,6 +1436,7 @@ export default function AdminConsole({
                     className="admin-search-clear"
                     onClick={() => {
                       setUserSearch('');
+                      setAppliedUserSearch('');
                       loadUsers(1, '');
                     }}
                     aria-label="Clear search"
@@ -1369,6 +1487,7 @@ export default function AdminConsole({
                     <option value="all">All Roles</option>
                     <option value="student">Student</option>
                     <option value="pans_exec">PANS Exec</option>
+                    <option value="level_rep">Level Rep</option>
                     <option value="moderator">Moderator</option>
                     <option value="admin">Admin</option>
                   </select>
@@ -1447,11 +1566,17 @@ export default function AdminConsole({
               </div>
             ) : (
               <div className="admin-list">
-                {users.map((u) => (
+                {users.map((u) => {
+                  const isSelf = u._id === currentUser?._id;
+                  const isProtected = Boolean(u.isSuperAdmin);
+                  return (
                   <div key={u._id} className="admin-row" data-testid={`user-item-${u._id}`}>
                     <div className="admin-row-content">
                       <div className="admin-row-title-line">
                         <span className="admin-row-title">{u.fullName}</span>
+                        {u.isSuperAdmin && (
+                          <span className="admin-pill info upper">Super Admin</span>
+                        )}
                         {u.verificationStatus && (
                           <span className={getVerifBadgeClass(u.verificationStatus)}>
                             {u.verificationStatus}
@@ -1484,13 +1609,14 @@ export default function AdminConsole({
                           <select
                             value={u.role}
                             onChange={(e) => handleRoleChange(u._id, e.target.value)}
-                            disabled={processingId === u._id || u._id === currentUser._id}
+                            disabled={processingId === u._id || isSelf || isProtected}
                             className="admin-select"
                             aria-label={`Role for ${u.fullName}`}
                             data-testid={`role-select-${u._id}`}
                           >
                             <option value="student">Student</option>
                             <option value="pans_exec">PANS Exec</option>
+                            <option value="level_rep">Level Rep</option>
                             <option value="moderator">Moderator</option>
                             <option value="admin">Admin</option>
                           </select>
@@ -1498,7 +1624,7 @@ export default function AdminConsole({
                           <button
                             type="button"
                             onClick={() => handleToggleSuspend(u._id)}
-                            disabled={processingId === u._id || u._id === currentUser._id}
+                            disabled={processingId === u._id || isSelf || isProtected}
                             className={`btn-secondary btn-sm ${u.isSuspended ? 'btn-success-outline' : 'btn-danger-outline'}`}
                             data-testid={`suspend-user-btn-${u._id}`}
                           >
@@ -1508,7 +1634,8 @@ export default function AdminConsole({
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
 
                 {userTotalPages > 1 && (
                   <div className="admin-pagination">
@@ -1549,46 +1676,52 @@ export default function AdminConsole({
 
               {reports.length > 0 && (
                 <div className="admin-section-actions">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportToCsv(
-                        'moderation_reports.csv',
-                        [
-                          { label: 'Content Type', key: 'contentType' },
-                          { label: 'Reason', key: 'reason' },
-                          { label: 'Preview', key: 'targetPreview' },
-                          { label: 'Reporter', get: (r) => r.reporter?.fullName },
-                          { label: 'Status', key: 'status' }
-                        ],
-                        reports
-                      )
-                    }
-                    className="btn-secondary btn-sm"
-                    data-testid="export-reports-csv"
-                  >
-                    <Download size={13} /> Export CSV
-                  </button>
+                    <button
+                      type="button"
+                      disabled={reports.length === 0}
+                      onClick={() =>
+                        exportToCsv(
+                          'moderation_reports.csv',
+                          [
+                            { label: 'Content Type', key: 'contentType' },
+                            { label: 'Reason', key: 'reason' },
+                            { label: 'Preview', key: 'targetPreview' },
+                            { label: 'Reporter', get: (r) => r.reporter?.fullName },
+                            { label: 'Status', key: 'status' }
+                          ],
+                          reports
+                        )
+                      }
+                      className="btn-secondary btn-sm"
+                      data-testid="export-reports-csv"
+                    >
+                      <Download size={13} /> Export CSV
+                    </button>
                 </div>
               )}
             </div>
 
-            {selectedReports.length > 0 && (
+            {selectedReports.length > 0 && (() => {
+              const removableCount = reports.filter(
+                (r) => selectedReports.includes(r._id) && ['post', 'comment', 'material'].includes(r.contentType)
+              ).length;
+              return (
               <div className="admin-bulk-bar">
                 <strong>{selectedReports.length} selected</strong>
                 <div className="admin-bulk-actions">
                   <button type="button" disabled={bulkProcessing} onClick={() => handleBulkReports('none')} className="btn-secondary btn-sm" data-testid="bulk-dismiss-reports-btn">
                     Dismiss Selected ({selectedReports.length})
                   </button>
-                  <button type="button" disabled={bulkProcessing} onClick={() => handleBulkReports('content_removed')} className="btn-primary btn-sm btn-danger" data-testid="bulk-remove-reports-btn">
-                    Remove Selected ({selectedReports.length})
+                  <button type="button" disabled={bulkProcessing || removableCount === 0} onClick={() => handleBulkReports('content_removed')} className="btn-primary btn-sm btn-danger" data-testid="bulk-remove-reports-btn">
+                    Remove Selected ({removableCount})
                   </button>
                   <button type="button" className="admin-clear-link" onClick={() => setSelectedReports([])}>
                     Clear
                   </button>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {reports.length === 0 ? (
               <div className="admin-empty" data-testid="reports-empty">
@@ -1596,13 +1729,17 @@ export default function AdminConsole({
               </div>
             ) : (
               <div className="admin-list">
-                {reports.map((rep) => (
+                {reports.map((rep) => {
+                  const isRemovable = ['post', 'comment', 'material'].includes(rep.contentType);
+                  const isUserReport = rep.contentType === 'user';
+                  return (
                   <div key={rep._id} className="admin-row" data-testid={`report-item-${rep._id}`}>
                     <div className="admin-row-main">
                       <input
                         type="checkbox"
                         className="admin-checkbox"
                         checked={selectedReports.includes(rep._id)}
+                        disabled={bulkProcessing}
                         onChange={(e) =>
                           setSelectedReports((prev) =>
                             e.target.checked ? [...prev, rep._id] : prev.filter((id) => id !== rep._id)
@@ -1643,24 +1780,42 @@ export default function AdminConsole({
                       <button
                         type="button"
                         onClick={() => handleResolveReport(rep._id, 'none')}
-                        disabled={processingId === rep._id}
+                        disabled={bulkProcessing || processingId === rep._id}
                         className="btn-secondary btn-sm"
                         data-testid={`dismiss-report-btn-${rep._id}`}
                       >
                         Dismiss
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleResolveReport(rep._id, 'content_removed')}
-                        disabled={processingId === rep._id}
-                        className="btn-primary btn-sm btn-danger"
-                        data-testid={`remove-content-btn-${rep._id}`}
-                      >
-                        <Trash2 size={13} /> Remove Content
-                      </button>
+                      {isRemovable && (
+                        <button
+                          type="button"
+                          onClick={() => handleResolveReport(rep._id, 'content_removed')}
+                          disabled={bulkProcessing || processingId === rep._id}
+                          className="btn-primary btn-sm btn-danger"
+                          data-testid={`remove-content-btn-${rep._id}`}
+                        >
+                          <Trash2 size={13} /> Remove Content
+                        </button>
+                      )}
+                      {isUserReport && isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm('Suspend the reported user account and resolve this report?')) {
+                              handleResolveReport(rep._id, 'user_suspended');
+                            }
+                          }}
+                          disabled={bulkProcessing || processingId === rep._id}
+                          className="btn-primary btn-sm btn-danger"
+                          data-testid={`suspend-reported-user-btn-${rep._id}`}
+                        >
+                          <Lock size={13} /> Suspend User
+                        </button>
+                      )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1685,6 +1840,7 @@ export default function AdminConsole({
                 <option value="open">Open</option>
                 <option value="in_progress">In Progress</option>
                 <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
               </select>
             </div>
 
@@ -1696,7 +1852,8 @@ export default function AdminConsole({
               <div className="admin-list">
                 {filteredTickets.map((t) => {
                   const isEditing = editingTicketIds.includes(t._id);
-                  const showComposer = t.status !== 'resolved' || isEditing;
+                  const isFinal = t.status === 'resolved' || t.status === 'closed';
+                  const showComposer = !isFinal || isEditing;
                   return (
                     <div key={t._id} className="admin-row admin-row-stacked" data-testid={`ticket-item-${t._id}`}>
                       <div className="admin-ticket-header">
@@ -1732,10 +1889,21 @@ export default function AdminConsole({
                                   <button
                                     type="button"
                                     className="btn-secondary btn-sm"
-                                    onClick={() => {
-                                      navigator.clipboard?.writeText(resetLinks[t._id].resetUrl).catch(() => {});
-                                      setCopiedResetId(t._id);
-                                      setTimeout(() => setCopiedResetId((id) => (id === t._id ? null : id)), 2000);
+                                    onClick={async () => {
+                                      try {
+                                        if (!navigator.clipboard?.writeText) {
+                                          throw new Error('Clipboard unavailable.');
+                                        }
+                                        await navigator.clipboard.writeText(resetLinks[t._id].resetUrl);
+                                        setCopiedResetId(t._id);
+                                        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+                                        copyTimerRef.current = setTimeout(
+                                          () => setCopiedResetId((id) => (id === t._id ? null : id)),
+                                          2000
+                                        );
+                                      } catch {
+                                        setError('Could not copy reset link to clipboard.');
+                                      }
                                     }}
                                   >
                                     {copiedResetId === t._id ? 'Copied!' : 'Copy Link'}
@@ -1765,7 +1933,7 @@ export default function AdminConsole({
                       {!showComposer ? (
                         <div className="admin-ticket-reply-box">
                           <span>
-                            <strong>Staff reply:</strong> {t.adminResponse || 'Marked resolved with no reply note.'}
+                            <strong>Staff reply:</strong> {t.adminResponse || `Marked ${t.status} with no reply note.`}
                           </span>
                           <button
                             type="button"
@@ -1780,11 +1948,12 @@ export default function AdminConsole({
                           <input
                             type="text"
                             placeholder="Write staff response..."
+                            aria-label={`Staff reply for ticket ${t.subject}`}
                             value={ticketReplies[t._id] ?? t.adminResponse ?? ''}
                             onChange={(e) => setTicketReplies((prev) => ({ ...prev, [t._id]: e.target.value }))}
                             className="admin-input"
                           />
-                          {t.status !== 'resolved' && (
+                          {!isFinal && (
                             <button
                               type="button"
                               disabled={processingId === t._id}
@@ -1797,16 +1966,23 @@ export default function AdminConsole({
                           <button
                             type="button"
                             disabled={processingId === t._id}
-                            onClick={() => handleUpdateTicket(t._id, 'resolved')}
+                            onClick={() => handleUpdateTicket(t._id, isFinal ? t.status : 'resolved')}
                             className="btn-primary btn-sm"
                           >
-                            {t.status === 'resolved' ? 'Save Reply' : 'Resolve'}
+                            {isFinal ? 'Save Reply' : 'Resolve'}
                           </button>
-                          {t.status === 'resolved' && (
+                          {isFinal && (
                             <button
                               type="button"
                               className="admin-clear-link"
-                              onClick={() => setEditingTicketIds((prev) => prev.filter((id) => id !== t._id))}
+                              onClick={() => {
+                                setEditingTicketIds((prev) => prev.filter((id) => id !== t._id));
+                                setTicketReplies((prev) => {
+                                  const next = { ...prev };
+                                  delete next[t._id];
+                                  return next;
+                                });
+                              }}
                             >
                               Cancel
                             </button>
@@ -1908,14 +2084,23 @@ export default function AdminConsole({
                         </select>
                       </label>
                       <label className="admin-field">
+                        <span className="admin-field-label">Semester</span>
+                        <select value={newCourse.semester} onChange={(e) => setNewCourse({ ...newCourse, semester: e.target.value })} className="admin-select">
+                          <option value="First Semester">First Semester</option>
+                          <option value="Second Semester">Second Semester</option>
+                        </select>
+                      </label>
+                      <label className="admin-field">
                         <span className="admin-field-label">Units</span>
                         <input
                           type="number"
                           min={1}
                           max={6}
+                          step={1}
                           value={newCourse.units}
                           onChange={(e) => setNewCourse({ ...newCourse, units: e.target.value })}
                           className="admin-input"
+                          required
                         />
                       </label>
                     </div>
@@ -1923,8 +2108,8 @@ export default function AdminConsole({
                       <button type="button" className="btn-secondary btn-sm" onClick={() => setShowAddCourseForm(false)}>
                         Cancel
                       </button>
-                      <button type="submit" className="btn-primary btn-sm">
-                        Save Course
+                      <button type="submit" disabled={savingAcademic} className="btn-primary btn-sm">
+                        {savingAcademic ? 'Saving...' : 'Save Course'}
                       </button>
                     </div>
                   </form>
@@ -1937,6 +2122,7 @@ export default function AdminConsole({
                       <input
                         type="text"
                         placeholder="Filter courses by code, title, department, or level..."
+                        aria-label="Filter courses"
                         value={courseSearch}
                         onChange={(e) => setCourseSearch(e.target.value)}
                         className="admin-input admin-search-input"
@@ -1968,19 +2154,23 @@ export default function AdminConsole({
                             <span className="admin-row-title">{c.code}</span>
                             <span className="admin-pill info">{c.department}</span>
                             <span className="admin-pill">{c.level}</span>
+                            {c.semester && <span className="admin-pill">{c.semester === 'First Semester' ? '1st Sem' : '2nd Sem'}</span>}
                             <span className="admin-pill">{c.units}u</span>
                           </div>
                           <p className="admin-row-meta">{c.title}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCourse(c._id)}
-                          className="admin-icon-danger"
-                          title="Delete course"
-                          aria-label={`Delete ${c.code}`}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        <div className="admin-row-actions">
+                          <button
+                            type="button"
+                            disabled={processingId === c._id}
+                            onClick={() => handleDeleteCourse(c._id, c.code)}
+                            className="admin-icon-danger"
+                            title="Delete course"
+                            aria-label={`Delete ${c.code}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2016,8 +2206,8 @@ export default function AdminConsole({
                       <button type="button" className="btn-secondary btn-sm" onClick={() => setShowAddSessionForm(false)}>
                         Cancel
                       </button>
-                      <button type="submit" className="btn-primary btn-sm">
-                        Save Session
+                      <button type="submit" disabled={savingAcademic} className="btn-primary btn-sm">
+                        {savingAcademic ? 'Saving...' : 'Save Session'}
                       </button>
                     </div>
                   </form>
@@ -2042,10 +2232,11 @@ export default function AdminConsole({
                           <div className="admin-row-actions">
                             <button
                               type="button"
+                              disabled={processingId === s._id}
                               onClick={() => handleSetCurrentSession(s._id)}
                               className="btn-secondary btn-sm"
                             >
-                              Set Active
+                              {processingId === s._id ? 'Setting...' : 'Set Active'}
                             </button>
                           </div>
                         )}
@@ -2059,7 +2250,7 @@ export default function AdminConsole({
         )}
 
         {/* TAB 6: TARGETED BROADCAST */}
-        {!loading && activeTab === 'broadcast' && isAdmin && (
+        {activeTab === 'broadcast' && isAdmin && (
           <div>
             <div className="admin-section-head">
               <div className="admin-section-title-group">
@@ -2124,7 +2315,7 @@ export default function AdminConsole({
             <div className="admin-section-head">
               <div className="admin-section-title-group">
                 <h3 className="admin-section-title">Staff Activity Log</h3>
-                <span className="admin-section-meta">{auditLogs.length} entries</span>
+                <span className="admin-section-meta">{auditTotal} entries</span>
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                 <select
@@ -2134,17 +2325,13 @@ export default function AdminConsole({
                   aria-label="Filter audit actions"
                 >
                   <option value="all">All Actions</option>
-                  <option value="user_role_updated">Role Updated</option>
-                  <option value="user_suspended">User Suspended</option>
-                  <option value="user_muted">User Muted</option>
-                  <option value="user_warned">User Warned</option>
-                  <option value="verifications_bulk_approved">Bulk Approvals</option>
-                  <option value="report_resolved">Report Resolved</option>
-                  <option value="broadcast_sent">Broadcast Sent</option>
-                  <option value="system_settings_updated">Settings Updated</option>
+                  {Object.entries(AUDIT_ACTION_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
                 </select>
                 <button
                   type="button"
+                  disabled={auditLogs.length === 0}
                   className="btn-secondary btn-sm"
                   onClick={() => downloadAuditLogsCsv(token, auditActionFilter).catch((err) => handlePanelFeedback('error', err.message))}
                   data-testid="export-audit-csv-btn"
@@ -2160,23 +2347,25 @@ export default function AdminConsole({
               </div>
             ) : (
               <div className="admin-list">
-                {auditLogs.map((log) => (
+                {auditLogs.map((log) => {
+                  const ts = log.createdAt ? new Date(log.createdAt) : null;
+                  const tsLabel = ts && !Number.isNaN(ts.getTime()) ? ts.toLocaleString() : '—';
+                  return (
                   <div key={log._id} className="admin-row">
                     <div className="admin-row-content">
                       <div className="admin-row-title-line">
                         <span className="admin-pill info">
                           {AUDIT_ACTION_LABELS[log.action] || log.action?.replace(/_/g, ' ')}
                         </span>
-                        <span className="admin-row-title">{log.actorName}</span>
+                        <span className="admin-row-title">{log.actorName || 'System'}</span>
                         <span className="admin-row-meta" style={{ marginTop: 0 }}>({formatRoleLabel(log.actorRole)})</span>
                       </div>
                       {log.summary && <p className="admin-row-meta">{log.summary}</p>}
                     </div>
-                    <span className="admin-timestamp">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </span>
+                    <span className="admin-timestamp">{tsLabel}</span>
                   </div>
-                ))}
+                  );
+                })}
 
                 {auditTotalPages > 1 && (
                   <div className="admin-pagination">
@@ -2205,7 +2394,7 @@ export default function AdminConsole({
 
         {/* TAB 8: ANALYTICS */}
         {activeTab === 'analytics' && isAdmin && (
-          <AnalyticsPanel token={token} currentUser={currentUser} embedded />
+          <AnalyticsPanel token={token} embedded />
         )}
 
         {/* NEW END-TO-END ADMIN SYSTEMS */}
@@ -2275,6 +2464,12 @@ export default function AdminConsole({
               </div>
 
               <div className="modal-body admin-review-body">
+                {reviewError && (
+                  <div className="alert-box error admin-alert" role="alert" style={{ marginBottom: '12px' }}>
+                    <AlertTriangle size={15} />
+                    <span>{reviewError}</span>
+                  </div>
+                )}
                 <div className="admin-review-grid">
                   {/* Left: Student Photo + Compact Facts */}
                   <div className="admin-review-pane">
@@ -2298,10 +2493,8 @@ export default function AdminConsole({
                     </div>
                     <div className="admin-review-media">
                       {safePhoto ? (
-                        <img
-                          src={reviewItem.studentPhotoUrl}
-                          alt={`${displayName} selfie`}
-                          className="admin-review-img"
+                        <button
+                          type="button"
                           onClick={() =>
                             setPreviewDoc({
                               url: reviewItem.studentPhotoUrl,
@@ -2309,7 +2502,15 @@ export default function AdminConsole({
                               docType: 'Student Photo / Selfie'
                             })
                           }
-                        />
+                          aria-label={`Zoom ${displayName} photo`}
+                          style={{ all: 'unset', cursor: 'zoom-in', display: 'flex', justifyContent: 'center', width: '100%' }}
+                        >
+                          <img
+                            src={reviewItem.studentPhotoUrl}
+                            alt={`${displayName} selfie`}
+                            className="admin-review-img"
+                          />
+                        </button>
                       ) : (
                         <span className="admin-review-empty">No photo uploaded</span>
                       )}
@@ -2366,10 +2567,8 @@ export default function AdminConsole({
                     <div className="admin-review-media admin-review-media-doc">
                       {safeDoc ? (
                         docIsImage ? (
-                          <img
-                            src={reviewItem.documentUrl}
-                            alt={reviewItem.fileName || reviewItem.documentType}
-                            className="admin-review-img"
+                          <button
+                            type="button"
                             onClick={() =>
                               setPreviewDoc({
                                 url: reviewItem.documentUrl,
@@ -2377,7 +2576,15 @@ export default function AdminConsole({
                                 docType: reviewItem.documentType
                               })
                             }
-                          />
+                            aria-label={`Zoom ${reviewItem.fileName || reviewItem.documentType || 'proof document'}`}
+                            style={{ all: 'unset', cursor: 'zoom-in', display: 'flex', justifyContent: 'center', width: '100%' }}
+                          >
+                            <img
+                              src={reviewItem.documentUrl}
+                              alt={reviewItem.fileName || reviewItem.documentType}
+                              className="admin-review-img"
+                            />
+                          </button>
                         ) : isInlinePdfUrl(reviewItem.documentUrl) ? (
                           <iframe
                             src={reviewItem.documentUrl}
@@ -2406,7 +2613,10 @@ export default function AdminConsole({
               <div className="admin-review-footer">
                 <button
                   type="button"
-                  onClick={() => setReviewItem(null)}
+                  onClick={() => {
+                    setReviewItem(null);
+                    setReviewError('');
+                  }}
                   className="btn-secondary btn-sm"
                 >
                   Close
@@ -2414,8 +2624,8 @@ export default function AdminConsole({
                 <div className="admin-review-footer-actions">
                   <button
                     type="button"
-                    onClick={() => setRejectModal({ mode: 'single', id: reviewItem._id, reason: '' })}
-                    disabled={processingId === reviewItem._id}
+                    onClick={() => setRejectModal({ mode: 'single', id: reviewItem._id, reason: '', error: '' })}
+                    disabled={bulkProcessing || processingId === reviewItem._id}
                     className="btn-secondary btn-sm btn-danger-outline"
                   >
                     <XCircle size={13} /> Reject
@@ -2423,7 +2633,7 @@ export default function AdminConsole({
                   <button
                     type="button"
                     onClick={() => handleApproveVerification(reviewItem._id)}
-                    disabled={processingId === reviewItem._id}
+                    disabled={bulkProcessing || processingId === reviewItem._id}
                     className="btn-primary btn-sm"
                   >
                     <CheckCircle size={13} /> Approve Student
@@ -2486,7 +2696,11 @@ export default function AdminConsole({
               {isSafePreviewUrl(previewDoc.url) && (
                 <div style={{ marginTop: '10px' }}>
                   {isDataUrl(previewDoc.url) ? (
-                    <a href={previewDoc.url} download={previewDoc.name || 'verification_file'} className="admin-inline-link">
+                    <a
+                      href={previewDoc.url}
+                      download={getDownloadFilename(previewDoc.url, previewDoc.name)}
+                      className="admin-inline-link"
+                    >
                       <Download size={12} /> Download file
                     </a>
                   ) : (
@@ -2509,28 +2723,34 @@ export default function AdminConsole({
           aria-modal="true"
           aria-labelledby="reject-modal-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setRejectModal(null);
+            if (e.target === e.currentTarget && !bulkProcessing) setRejectModal(null);
           }}
           data-testid="reject-reason-modal"
         >
           <div className="modal-container admin-modal-narrow">
             <div className="modal-header">
-              <div className="modal-title" id="reject-modal-title" style={{ color: 'var(--danger)' }}>
+              <div className="modal-title" id="reject-modal-title" style={{ color: 'var(--error-text)' }}>
                 <XCircle size={16} />
                 <span>{rejectModal.mode === 'bulk' ? `Reject ${selectedVerifications.length} Verification(s)` : 'Reject Verification'}</span>
               </div>
-              <button type="button" onClick={() => setRejectModal(null)} className="btn-icon-close" aria-label="Close">
+              <button type="button" onClick={() => setRejectModal(null)} disabled={bulkProcessing} className="btn-icon-close" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
             <div className="modal-body">
+              {rejectModal.error && (
+                <div className="alert-box error admin-alert" role="alert" style={{ marginBottom: '10px' }}>
+                  <AlertTriangle size={15} />
+                  <span>{rejectModal.error}</span>
+                </div>
+              )}
               <div className="admin-reject-presets" aria-label="Quick rejection reasons">
                 {REJECT_PRESETS.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     className={`admin-preset-chip ${rejectModal.reason === preset ? 'active' : ''}`}
-                    onClick={() => setRejectModal((prev) => ({ ...prev, reason: preset }))}
+                    onClick={() => setRejectModal((prev) => ({ ...prev, reason: preset, error: '' }))}
                   >
                     {preset}
                   </button>
@@ -2543,19 +2763,22 @@ export default function AdminConsole({
                   maxLength={300}
                   placeholder="e.g. ID card photo is blurry or matric number does not match..."
                   value={rejectModal.reason}
-                  onChange={(e) => setRejectModal((prev) => ({ ...prev, reason: e.target.value }))}
+                  onChange={(e) => setRejectModal((prev) => ({ ...prev, reason: e.target.value, error: '' }))}
                   className="admin-textarea"
                   data-testid="reject-reason-input"
                 />
               </label>
               <div className="admin-modal-footer-row">
-                <button type="button" onClick={() => setRejectModal(null)} className="btn-secondary btn-sm">
+                <button type="button" onClick={() => setRejectModal(null)} disabled={bulkProcessing} className="btn-secondary btn-sm">
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmReject}
-                  disabled={bulkProcessing || Boolean(processingId)}
+                  disabled={
+                    bulkProcessing ||
+                    (rejectModal.mode === 'single' && processingId === rejectModal.id)
+                  }
                   className="btn-primary btn-sm btn-danger"
                   data-testid="confirm-reject-btn"
                 >
@@ -2569,6 +2792,7 @@ export default function AdminConsole({
 
       <AdminUserActionsModal
         user={managingUser}
+        currentUser={currentUser}
         token={token}
         isAdmin={isAdmin}
         onClose={() => setManagingUser(null)}

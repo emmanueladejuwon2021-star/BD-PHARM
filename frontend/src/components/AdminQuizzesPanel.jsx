@@ -14,6 +14,7 @@ export default function AdminQuizzesPanel({ token }) {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState('');
 
   // Quiz form
   const [quizTitle, setQuizTitle] = useState('');
@@ -29,6 +30,12 @@ export default function AdminQuizzesPanel({ token }) {
   const [questPassMark, setQuestPassMark] = useState(60);
   const [questReward, setQuestReward] = useState(50);
   const [questDays, setQuestDays] = useState(7);
+
+  const switchSubTab = (next) => {
+    setSubTab(next);
+    setMsg('');
+    setError('');
+  };
 
   const loadAll = useCallback(async () => {
     if (!token) return;
@@ -70,6 +77,7 @@ export default function AdminQuizzesPanel({ token }) {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (saving) return;
     setError('');
     setMsg('');
 
@@ -162,8 +170,14 @@ export default function AdminQuizzesPanel({ token }) {
   };
 
   const handleToggleStatus = async (type, item) => {
+    if (busyId) return;
+    setBusyId(item._id);
+    setError('');
+    setMsg('');
     const nextStatus = item.status === 'published' ? 'draft' : 'published';
-    const url = type === 'quiz' ? `/api/quizzes/admin/${item._id}` : `/api/quests/admin/${item._id}`;
+    const url = type === 'quiz'
+      ? `/api/quizzes/admin/${encodeURIComponent(item._id)}`
+      : `/api/quests/admin/${encodeURIComponent(item._id)}`;
     try {
       const res = await fetch(url, {
         method: 'PUT',
@@ -171,14 +185,24 @@ export default function AdminQuizzesPanel({ token }) {
         body: JSON.stringify({ status: nextStatus })
       });
       await parseJsonResponse(res, 'Could not update status.');
+      setMsg(`Marked as ${nextStatus}.`);
       loadAll();
     } catch (err) {
       setError(err.message || 'Could not update status.');
+    } finally {
+      setBusyId('');
     }
   };
 
-  const handleDelete = async (type, id) => {
-    const url = type === 'quiz' ? `/api/quizzes/admin/${id}` : `/api/quests/admin/${id}`;
+  const handleDelete = async (type, item) => {
+    if (busyId) return;
+    if (!window.confirm(`Delete "${item.title}"?`)) return;
+    setBusyId(item._id);
+    setError('');
+    setMsg('');
+    const url = type === 'quiz'
+      ? `/api/quizzes/admin/${encodeURIComponent(item._id)}`
+      : `/api/quests/admin/${encodeURIComponent(item._id)}`;
     try {
       const res = await fetch(url, {
         method: 'DELETE',
@@ -189,27 +213,29 @@ export default function AdminQuizzesPanel({ token }) {
       loadAll();
     } catch (err) {
       setError(err.message || 'Could not delete item.');
+    } finally {
+      setBusyId('');
     }
   };
 
   const list = subTab === 'quizzes' ? quizzes : quests;
 
   return (
-    <div className="admin-section" data-testid="admin-quizzes-panel">
-      <div className="admin-card" style={{ marginBottom: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} data-testid="admin-quizzes-panel">
+      <div className="card" style={{ margin: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button
               type="button"
               className={subTab === 'quizzes' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
-              onClick={() => setSubTab('quizzes')}
+              onClick={() => switchSubTab('quizzes')}
             >
               <HelpCircle size={13} /> Daily Dose Quizzes ({quizzes.length})
             </button>
             <button
               type="button"
               className={subTab === 'quests' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
-              onClick={() => setSubTab('quests')}
+              onClick={() => switchSubTab('quests')}
             >
               <Award size={13} /> Weekly Quests ({quests.length})
             </button>
@@ -217,21 +243,28 @@ export default function AdminQuizzesPanel({ token }) {
         </div>
 
         {msg && (
-          <div className="alert-box success" style={{ marginBottom: '10px', fontSize: '0.82rem' }}>
+          <div className="alert-box success" role="status" style={{ marginBottom: '10px', fontSize: '0.82rem' }}>
             <CheckCircle2 size={14} /> <span>{msg}</span>
           </div>
         )}
         {error && (
-          <div className="alert-box error" style={{ marginBottom: '10px', fontSize: '0.82rem' }}>
-            <AlertCircle size={14} /> <span>{error}</span>
+          <div className="alert-box error" role="alert" style={{ marginBottom: '10px', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <AlertCircle size={14} /> <span>{error}</span>
+            </span>
+            <button type="button" className="btn-secondary btn-sm" onClick={loadAll} disabled={loading}>
+              Retry
+            </button>
           </div>
         )}
 
         <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div className="form-row">
             <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-              <label>{subTab === 'quizzes' ? 'Quiz Title *' : 'Quest Title *'}</label>
+              <label htmlFor="quiz-title-input">{subTab === 'quizzes' ? 'Quiz Title *' : 'Quest Title *'}</label>
               <input
+                id="quiz-title-input"
+                className="admin-input"
                 type="text"
                 placeholder={subTab === 'quizzes' ? 'e.g. Pharmacology Daily Dose #1' : 'e.g. Beta-Lactam Mastery Quest'}
                 value={quizTitle}
@@ -241,8 +274,10 @@ export default function AdminQuizzesPanel({ token }) {
             </div>
             {subTab === 'quizzes' ? (
               <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-                <label>Topic</label>
+                <label htmlFor="quiz-topic-input">Topic</label>
                 <input
+                  id="quiz-topic-input"
+                  className="admin-input"
                   type="text"
                   placeholder="e.g. Autonomic Pharmacology"
                   value={quizTopic}
@@ -251,8 +286,8 @@ export default function AdminQuizzesPanel({ token }) {
               </div>
             ) : (
               <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-                <label>Difficulty</label>
-                <select value={questDifficulty} onChange={(e) => setQuestDifficulty(e.target.value)}>
+                <label htmlFor="quest-difficulty-select">Difficulty</label>
+                <select id="quest-difficulty-select" className="admin-select" value={questDifficulty} onChange={(e) => setQuestDifficulty(e.target.value)}>
                   <option value="easy">Easy</option>
                   <option value="medium">Medium</option>
                   <option value="hard">Hard</option>
@@ -263,8 +298,10 @@ export default function AdminQuizzesPanel({ token }) {
 
           {subTab === 'quests' && (
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label>Description</label>
+              <label htmlFor="quest-desc-input">Description</label>
               <input
+                id="quest-desc-input"
+                className="admin-input"
                 type="text"
                 placeholder="Brief challenge overview for students..."
                 value={questDesc}
@@ -276,34 +313,34 @@ export default function AdminQuizzesPanel({ token }) {
           <div className="form-row">
             {subTab === 'quizzes' ? (
               <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-                <label>Publish Date</label>
-                <input type="date" value={quizDateKey} onChange={(e) => setQuizDateKey(e.target.value)} required />
+                <label htmlFor="quiz-date-input">Publish Date</label>
+                <input id="quiz-date-input" className="admin-input" type="date" value={quizDateKey} onChange={(e) => setQuizDateKey(e.target.value)} required />
               </div>
             ) : (
               <>
                 <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-                  <label>Pass Mark (%)</label>
-                  <input type="number" min={1} max={100} value={questPassMark} onChange={(e) => setQuestPassMark(e.target.value)} />
+                  <label htmlFor="quest-passmark-input">Pass Mark (%)</label>
+                  <input id="quest-passmark-input" className="admin-input" type="number" min={1} max={100} value={questPassMark} onChange={(e) => setQuestPassMark(e.target.value)} />
                 </div>
                 <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-                  <label>Reward Points</label>
-                  <input type="number" min={0} max={1000} value={questReward} onChange={(e) => setQuestReward(e.target.value)} />
+                  <label htmlFor="quest-reward-input">Reward Points</label>
+                  <input id="quest-reward-input" className="admin-input" type="number" min={0} max={1000} value={questReward} onChange={(e) => setQuestReward(e.target.value)} />
                 </div>
                 <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-                  <label>Open Days</label>
-                  <input type="number" min={1} max={60} value={questDays} onChange={(e) => setQuestDays(e.target.value)} />
+                  <label htmlFor="quest-days-input">Open Days</label>
+                  <input id="quest-days-input" className="admin-input" type="number" min={1} max={60} value={questDays} onChange={(e) => setQuestDays(e.target.value)} />
                 </div>
               </>
             )}
             <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-              <label>Target Level</label>
-              <select value={quizLevel} onChange={(e) => setQuizLevel(e.target.value)}>
+              <label htmlFor="quiz-level-select">Target Level</label>
+              <select id="quiz-level-select" className="admin-select" value={quizLevel} onChange={(e) => setQuizLevel(e.target.value)}>
                 {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </div>
             <div className="form-group flex-1" style={{ marginBottom: 0 }}>
-              <label>Status</label>
-              <select value={quizStatus} onChange={(e) => setQuizStatus(e.target.value)}>
+              <label htmlFor="quiz-status-select">Status</label>
+              <select id="quiz-status-select" className="admin-select" value={quizStatus} onChange={(e) => setQuizStatus(e.target.value)}>
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
               </select>
@@ -316,8 +353,10 @@ export default function AdminQuizzesPanel({ token }) {
               <div key={qIdx} style={{ border: '1px solid var(--border)', borderRadius: '8px', padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                   <input
+                    className="admin-input"
                     type="text"
                     placeholder={`Question ${qIdx + 1} text`}
+                    aria-label={`Question ${qIdx + 1} text`}
                     value={q.text}
                     onChange={(e) => updateQuestion(qIdx, 'text', e.target.value)}
                     style={{ flex: 1 }}
@@ -329,24 +368,27 @@ export default function AdminQuizzesPanel({ token }) {
                     </button>
                   )}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '6px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '6px' }}>
                   {q.options.map((opt, oIdx) => (
-                    <label key={oIdx} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem' }}>
+                    <div key={oIdx} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}>
                       <input
                         type="radio"
                         name={`correct-${qIdx}`}
                         checked={q.correctIndex === oIdx}
                         onChange={() => updateQuestion(qIdx, 'correctIndex', oIdx)}
                         title="Mark as correct answer"
+                        aria-label={`Mark option ${oIdx + 1} as correct answer for question ${qIdx + 1}`}
                       />
                       <input
+                        className="admin-input"
                         type="text"
                         placeholder={`Option ${oIdx + 1}`}
+                        aria-label={`Question ${qIdx + 1} option ${oIdx + 1}`}
                         value={opt}
                         onChange={(e) => updateOption(qIdx, oIdx, e.target.value)}
-                        style={{ width: '100%' }}
+                        style={{ flex: 1, minWidth: 0 }}
                       />
-                    </label>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -368,7 +410,7 @@ export default function AdminQuizzesPanel({ token }) {
         </form>
       </div>
 
-      <div className="admin-card">
+      <div className="card" style={{ margin: 0 }}>
         <h4 style={{ margin: '0 0 10px', fontSize: '0.94rem' }}>
           Existing {subTab === 'quizzes' ? 'Daily Quizzes' : 'Quests'}
         </h4>
@@ -398,7 +440,12 @@ export default function AdminQuizzesPanel({ token }) {
                 }}
               >
                 <div>
-                  <strong>{item.title}</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <strong>{item.title}</strong>
+                    <span className={`admin-pill ${item.status === 'published' ? 'success' : 'warn'}`}>
+                      {item.status || 'draft'}
+                    </span>
+                  </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     {subTab === 'quizzes' ? `${item.dateKey} · ` : `${item.difficulty} · ${item.rewardPoints} pts · `}
                     {(item.questions || []).length} question(s) · {(item.targetLevels || ['All Levels']).join(', ')}
@@ -408,16 +455,17 @@ export default function AdminQuizzesPanel({ token }) {
                   <button
                     type="button"
                     className="btn-secondary btn-sm"
+                    disabled={busyId === item._id}
                     onClick={() => handleToggleStatus(subTab === 'quizzes' ? 'quiz' : 'quest', item)}
                   >
                     {item.status === 'published' ? 'Unpublish' : 'Publish'}
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary btn-sm"
+                    className="btn-secondary btn-sm btn-danger-outline"
+                    disabled={busyId === item._id}
                     aria-label={`Delete ${item.title}`}
-                    style={{ color: 'var(--error-text)' }}
-                    onClick={() => handleDelete(subTab === 'quizzes' ? 'quiz' : 'quest', item._id)}
+                    onClick={() => handleDelete(subTab === 'quizzes' ? 'quiz' : 'quest', item)}
                   >
                     <Trash2 size={12} />
                   </button>

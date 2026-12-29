@@ -2,7 +2,10 @@ const Report = require('../models/Report');
 const Post = require('../models/Post');
 const Comment = require('../models/Comment');
 const Material = require('../models/Material');
+const Message = require('../models/Message');
 const User = require('../models/User');
+const { getTursoClient } = require('../config/turso');
+const { isProtectedSuperAdmin } = require('../utils/permissions');
 const { recordAudit } = require('../services/auditService');
 const {
   isValidReportContentType,
@@ -143,6 +146,14 @@ async function getReports(req, res, next) {
           } else if (r.contentType === 'user') {
             const u = await User.findById(r.contentId);
             targetPreview = !u ? '[Deleted user]' : `${u.fullName} (${u.level || ''} • ${u.matricNumber || ''})`;
+          } else if (r.contentType === 'message') {
+            const msg = await Message.findById(r.contentId).populate('sender', 'fullName level');
+            if (!msg) {
+              targetPreview = '[Deleted message]';
+            } else {
+              const senderLabel = msg.sender?.fullName ? `${msg.sender.fullName}: ` : '';
+              targetPreview = `${senderLabel}${String(msg.text || msg.content || '').slice(0, 160)}`;
+            }
           }
         } catch {
           targetPreview = '[Preview unavailable]';
@@ -191,72 +202,110 @@ async function resolveReport(req, res, next) {
     if (!['none', 'content_removed', 'user_suspended'].includes(resolutionAction)) {
       return res.status(400).json({ success: false, message: 'Invalid resolution action.' });
     }
+    if (resolutionAction === 'content_removed' && !['post', 'comment', 'material'].includes(report.contentType)) {
+      return res.status(400).json({
+        success: false,
+        message: `Remove Content is not applicable to ${report.contentType} reports.`
+      });
+    }
+    if (resolutionAction === 'user_suspended' && report.contentType !== 'user') {
+      return res.status(400).json({
+        success: false,
+        message: 'Suspend User can only be executed directly on user reports.'
+      });
+    }
 
-    report.status = status;
-    report.resolutionAction = resolutionAction;
-    report.resolutionNotes = typeof resolutionNotes === 'string' ? resolutionNotes.trim() : '';
-    report.resolvedBy = moderator._id;
-    report.resolvedAt = new Date();
+    const db = getTursoClient();
+    const nowIso = new Date().toISOString();
+    const cleanNotes = typeof resolutionNotes === 'string' ? resolutionNotes.trim() : '';
+    const deleteReason = cleanNotes || `Removed via moderation report (${report.reason || 'policy violation'}).`;
 
     // Execute enforcement actions if content removal or suspension selected
     if (resolutionAction === 'content_removed') {
       if (report.contentType === 'post') {
-        const removedPost = await Post.findOneAndUpdate(
-          { _id: report.contentId, isDeleted: false },
-          { $set: { isDeleted: true } }
-        );
-        if (removedPost) {
-          const authorId = removedPost.author && typeof removedPost.author === 'object' ? removedPost.author._id : removedPost.author;
-          const authorDoc = authorId ? await User.findById(authorId) : null;
-          if (authorDoc) {
-            await User.findByIdAndUpdate(authorId, {
-              $set: { 'stats.postsCount': Math.max(0, (Number(authorDoc.stats?.postsCount) || 0) - 1) }
-            });
+        const post = await Post.findById(report.contentId);
+        if (post) {
+          const claim = await db.execute({
+            sql: `UPDATE posts
+                  SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                      updated_at = ?
+                  WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+            args: [nowIso, String(moderator._id), deleteReason, nowIso, String(post._id)]
+          });
+          if ((claim.rowsAffected || 0) === 1 && post.author) {
+            const authorId = typeof post.author === 'object' ? post.author._id : post.author;
+            const authorDoc = authorId ? await User.findById(authorId) : null;
+            if (authorDoc) {
+              await User.findByIdAndUpdate(authorId, {
+                $set: { 'stats.postsCount': Math.max(0, (Number(authorDoc.stats?.postsCount) || 0) - 1) }
+              });
+            }
           }
         }
       } else if (report.contentType === 'comment') {
-        const removedComment = await Comment.findOneAndUpdate(
-          { _id: report.contentId, isDeleted: false },
-          { $set: { isDeleted: true } }
-        );
-        if (removedComment) {
-          const parentPost = removedComment.post ? await Post.findById(removedComment.post) : null;
-          if (parentPost) {
-            await Post.findByIdAndUpdate(removedComment.post, {
-              $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
-            });
+        const comment = await Comment.findById(report.contentId);
+        if (comment) {
+          const claim = await db.execute({
+            sql: `UPDATE comments
+                  SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                      updated_at = ?
+                  WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+            args: [nowIso, String(moderator._id), deleteReason, nowIso, String(comment._id)]
+          });
+          if ((claim.rowsAffected || 0) === 1 && comment.post) {
+            const parentPost = await Post.findById(comment.post);
+            if (parentPost) {
+              await Post.findByIdAndUpdate(comment.post, {
+                $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
+              });
+            }
           }
         }
       } else if (report.contentType === 'material') {
-        const removedMaterial = await Material.findOneAndUpdate(
-          { _id: report.contentId, isDeleted: false },
-          { $set: { isDeleted: true } }
-        );
-        if (removedMaterial) {
-          const uploaderId = removedMaterial.uploader && typeof removedMaterial.uploader === 'object' ? removedMaterial.uploader._id : removedMaterial.uploader;
-          const uploaderDoc = uploaderId ? await User.findById(uploaderId) : null;
-          if (uploaderDoc) {
-            await User.findByIdAndUpdate(uploaderId, {
-              $set: { 'stats.materialsCount': Math.max(0, (Number(uploaderDoc.stats?.materialsCount) || 0) - 1) }
-            });
+        const mat = await Material.findById(report.contentId);
+        if (mat) {
+          const claim = await db.execute({
+            sql: `UPDATE materials
+                  SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                      updated_at = ?
+                  WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+            args: [nowIso, String(moderator._id), deleteReason, nowIso, String(mat._id)]
+          });
+          if ((claim.rowsAffected || 0) === 1 && mat.uploader) {
+            const uploaderId = typeof mat.uploader === 'object' ? mat.uploader._id : mat.uploader;
+            const uploaderDoc = uploaderId ? await User.findById(uploaderId) : null;
+            if (uploaderDoc) {
+              await User.findByIdAndUpdate(uploaderId, {
+                $set: { 'stats.materialsCount': Math.max(0, (Number(uploaderDoc.stats?.materialsCount) || 0) - 1) }
+              });
+            }
           }
         }
       }
     } else if (resolutionAction === 'user_suspended') {
-      if (report.contentType === 'user') {
-        const targetUser = await User.findById(report.contentId);
-        if (targetUser) {
-          if (targetUser.isSuperAdmin) {
-            return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended.' });
-          }
-          if (targetUser.role === 'admin' && moderator.role !== 'admin') {
-            return res.status(403).json({ success: false, message: 'Only admins can suspend admin accounts.' });
-          }
-          await User.findByIdAndUpdate(report.contentId, { $set: { isSuspended: true } });
+      if (moderator.role !== 'admin' && !moderator.isSuperAdmin) {
+        return res.status(403).json({ success: false, message: 'Only administrators can suspend user accounts.' });
+      }
+      const targetUser = await User.findById(report.contentId);
+      if (targetUser) {
+        if (String(targetUser._id) === String(moderator._id)) {
+          return res.status(400).json({ success: false, message: 'Cannot suspend your own account.' });
         }
+        if (isProtectedSuperAdmin(targetUser)) {
+          return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended.' });
+        }
+        await db.execute({
+          sql: `UPDATE users SET data = json_set(data, '$.isSuspended', json('true')), updated_at = ? WHERE id = ?`,
+          args: [nowIso, String(targetUser._id)]
+        });
       }
     }
 
+    report.status = status;
+    report.resolutionAction = resolutionAction;
+    report.resolutionNotes = cleanNotes;
+    report.resolvedBy = moderator._id;
+    report.resolvedAt = new Date(nowIso);
     await report.save();
 
     await recordAudit({
@@ -293,6 +342,7 @@ async function bulkResolveReports(req, res, next) {
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ success: false, message: 'Select at least one report.' });
     }
+    const db = getTursoClient();
     const uniqueIds = [...new Set(ids.map(String))].slice(0, 50);
     let processed = 0;
     let skipped = 0;
@@ -303,31 +353,78 @@ async function bulkResolveReports(req, res, next) {
         skipped += 1;
         continue;
       }
-      report.status = status;
-      report.resolutionAction = resolutionAction;
-      report.resolvedBy = req.user._id;
-      report.resolvedAt = new Date();
+      if (resolutionAction === 'content_removed' && !['post', 'comment', 'material'].includes(report.contentType)) {
+        skipped += 1;
+        continue;
+      }
+      const nowIso = new Date().toISOString();
+      const deleteReason = `Removed via bulk report resolution (${report.reason || 'policy violation'}).`;
       if (resolutionAction === 'content_removed') {
         if (report.contentType === 'post') {
-          const removed = await Post.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
-          if (removed && removed.author) {
-            await User.findByIdAndUpdate(removed.author, { $inc: { 'stats.postsCount': -1 } });
-            await User.updateOne({ _id: removed.author, 'stats.postsCount': { $lt: 0 } }, { $set: { 'stats.postsCount': 0 } });
+          const post = await Post.findById(report.contentId);
+          if (post) {
+            const claim = await db.execute({
+              sql: `UPDATE posts
+                    SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                        updated_at = ?
+                    WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+              args: [nowIso, String(req.user._id), deleteReason, nowIso, String(post._id)]
+            });
+            if ((claim.rowsAffected || 0) === 1 && post.author) {
+              const authorId = typeof post.author === 'object' ? post.author._id : post.author;
+              const authorDoc = authorId ? await User.findById(authorId) : null;
+              if (authorDoc) {
+                await User.findByIdAndUpdate(authorId, {
+                  $set: { 'stats.postsCount': Math.max(0, (Number(authorDoc.stats?.postsCount) || 0) - 1) }
+                });
+              }
+            }
           }
         } else if (report.contentType === 'comment') {
-          const removed = await Comment.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
-          if (removed && removed.post) {
-            await Post.findByIdAndUpdate(removed.post, { $inc: { repliesCount: -1 } });
-            await Post.updateOne({ _id: removed.post, repliesCount: { $lt: 0 } }, { $set: { repliesCount: 0 } });
+          const comment = await Comment.findById(report.contentId);
+          if (comment) {
+            const claim = await db.execute({
+              sql: `UPDATE comments
+                    SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                        updated_at = ?
+                    WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+              args: [nowIso, String(req.user._id), deleteReason, nowIso, String(comment._id)]
+            });
+            if ((claim.rowsAffected || 0) === 1 && comment.post) {
+              const parentPost = await Post.findById(comment.post);
+              if (parentPost) {
+                await Post.findByIdAndUpdate(comment.post, {
+                  $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
+                });
+              }
+            }
           }
         } else if (report.contentType === 'material') {
-          const removed = await Material.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
-          if (removed && removed.uploader) {
-            await User.findByIdAndUpdate(removed.uploader, { $inc: { 'stats.materialsCount': -1 } });
-            await User.updateOne({ _id: removed.uploader, 'stats.materialsCount': { $lt: 0 } }, { $set: { 'stats.materialsCount': 0 } });
+          const mat = await Material.findById(report.contentId);
+          if (mat) {
+            const claim = await db.execute({
+              sql: `UPDATE materials
+                    SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                        updated_at = ?
+                    WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+              args: [nowIso, String(req.user._id), deleteReason, nowIso, String(mat._id)]
+            });
+            if ((claim.rowsAffected || 0) === 1 && mat.uploader) {
+              const uploaderId = typeof mat.uploader === 'object' ? mat.uploader._id : mat.uploader;
+              const uploaderDoc = uploaderId ? await User.findById(uploaderId) : null;
+              if (uploaderDoc) {
+                await User.findByIdAndUpdate(uploaderId, {
+                  $set: { 'stats.materialsCount': Math.max(0, (Number(uploaderDoc.stats?.materialsCount) || 0) - 1) }
+                });
+              }
+            }
           }
         }
       }
+      report.status = status;
+      report.resolutionAction = resolutionAction;
+      report.resolvedBy = req.user._id;
+      report.resolvedAt = new Date(nowIso);
       await report.save();
       processed += 1;
     }

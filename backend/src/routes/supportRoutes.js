@@ -1,11 +1,11 @@
 const express = require('express');
-const { requireAuth, requireRole } = require('../middleware/authMiddleware');
+const { requireAuth, requireRole, requireRolePermission } = require('../middleware/authMiddleware');
 const { verifyToken, isTokenRevoked } = require('../utils/token');
 const User = require('../models/User');
 const c = require('../controllers/supportController');
 
 const router = express.Router();
-const admin = requireRole('admin', 'moderator');
+const admin = [requireRole('admin', 'moderator'), requireRolePermission('support')];
 
 async function optionalAuth(req, res, next) {
   try {

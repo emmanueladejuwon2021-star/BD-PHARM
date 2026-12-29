@@ -39,9 +39,17 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
   const [label, setLabel] = useState('');
   const [latestLink, setLatestLink] = useState(null); // { url, role, label, expiresAt }
   const [copied, setCopied] = useState(false);
+  const [revokingId, setRevokingId] = useState('');
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const submitLockRef = useRef(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   async function loadInvites() {
     if (isPreview || !token) return;
@@ -89,7 +97,8 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
   }
 
   async function handleRevoke(id) {
-    if (isPreview || !token) return;
+    if (isPreview || !token || revokingId) return;
+    setRevokingId(id);
     setError('');
     setSuccessMsg('');
     try {
@@ -99,6 +108,8 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
     } catch (err) {
       setSuccessMsg('');
       setError(err.message || 'Failed to revoke invite link.');
+    } finally {
+      setRevokingId('');
     }
   }
 
@@ -115,7 +126,8 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
         document.body.removeChild(input);
       }
       setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
     } catch {
       setError('Copy blocked by browser - select the link manually and copy it.');
     }
@@ -137,13 +149,20 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
       </div>
 
       {error && (
-        <div className="alert-box error admin-alert">
-          <AlertCircle size={15} />
-          <span>{error}</span>
+        <div className="alert-box error admin-alert" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <AlertCircle size={15} />
+            <span>{error}</span>
+          </span>
+          {!isPreview && (
+            <button type="button" className="btn-secondary btn-sm" onClick={loadInvites} disabled={loading}>
+              Retry
+            </button>
+          )}
         </div>
       )}
       {successMsg && (
-        <div className="alert-box success admin-alert">
+        <div className="alert-box success admin-alert" role="status">
           <Check size={15} />
           <span>{successMsg}</span>
         </div>
@@ -279,9 +298,10 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
                   <button
                     type="button"
                     className="btn-secondary btn-sm btn-danger-outline"
+                    disabled={revokingId === inv._id}
                     onClick={() => handleRevoke(inv._id)}
                   >
-                    <Ban size={12} /> Revoke
+                    <Ban size={12} /> {revokingId === inv._id ? 'Revoking...' : 'Revoke'}
                   </button>
                 </div>
               )}

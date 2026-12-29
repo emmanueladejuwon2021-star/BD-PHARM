@@ -1507,45 +1507,6 @@ button.admin-kpi-cell:focus-visible {
   border-radius: 4px 4px 0 0;
 }
 
-/* Compact button modifiers */
-.btn-sm {
-  padding: 5px 10px;
-  font-size: 12px;
-  min-height: 32px;
-  border-radius: 7px;
-}
-
-.btn-danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #ffffff;
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: #dc2626;
-  border-color: #dc2626;
-}
-
-.btn-danger-outline {
-  color: var(--danger);
-  border-color: var(--error-border);
-}
-
-.btn-danger-outline:hover:not(:disabled) {
-  background: var(--error-bg);
-  border-color: var(--danger);
-}
-
-.btn-success-outline {
-  color: var(--primary-text);
-  border-color: var(--primary-border);
-}
-
-.btn-success-outline:hover:not(:disabled) {
-  background: var(--primary-light);
-  border-color: var(--primary);
-}
-
 /* Unverified Barriers & Alerts */
 .barrier-card {
   background: var(--warn-bg);
@@ -2040,6 +2001,45 @@ button.admin-kpi-cell:focus-visible {
 .btn-secondary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Compact & semantic button modifiers (must follow base .btn-primary/.btn-secondary) */
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 12px;
+  min-height: 32px;
+  border-radius: 7px;
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+.btn-danger-outline {
+  color: var(--error-text);
+  border-color: var(--error-border);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--error-bg);
+  border-color: var(--error-text);
+}
+
+.btn-success-outline {
+  color: var(--primary-text);
+  border-color: var(--primary-border);
+}
+
+.btn-success-outline:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary);
 }
 
 /* Prevent awkward 2-line button label wrapping */

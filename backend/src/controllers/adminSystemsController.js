@@ -9,6 +9,9 @@ const PointTransaction = require('../models/PointTransaction');
 const UserBadge = require('../models/UserBadge');
 const UserWarning = require('../models/UserWarning');
 const AuditLog = require('../models/AuditLog');
+const { getTursoClient } = require('../config/turso');
+const { isProtectedSuperAdmin } = require('../utils/permissions');
+const { isValidDepartmentCode, isValidMatricNumber } = require('@pharmalink/shared');
 const { sendNotification } = require('./notificationController');
 const { recordAudit } = require('../services/auditService');
 const { DEFAULT_SETTINGS, getSystemSettings, sanitizeRolePermissions } = require('../services/systemSettingsService');
@@ -48,20 +51,29 @@ async function deleteAdminPost(req, res, next) {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ success: false, message: 'Post not found.' });
-    const wasDeleted = Boolean(post.isDeleted);
     const reason = String(req.body?.reason || 'Removed by administration for policy violation.').trim();
-    post.isDeleted = true;
-    if (!wasDeleted) {
-      post.deletedAt = new Date();
-      post.deletedBy = req.user._id;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claim = await db.execute({
+      sql: `UPDATE posts
+            SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?, '$.deleteReason', ?),
+                updated_at = ?
+            WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+      args: [nowIso, String(req.user._id), reason, nowIso, String(post._id)]
+    });
+    if ((claim.rowsAffected || 0) !== 1) {
+      return res.status(409).json({ success: false, message: 'Post is already in Trash.' });
     }
-    post.deleteReason = reason;
-    await post.save();
-    if (!wasDeleted && post.author) {
-      await User.findByIdAndUpdate(post.author, { $inc: { 'stats.postsCount': -1 } });
-      await User.updateOne({ _id: post.author, 'stats.postsCount': { $lt: 0 } }, { $set: { 'stats.postsCount': 0 } });
+    if (post.author) {
+      const authorId = typeof post.author === 'object' ? post.author._id : post.author;
+      const authorDoc = authorId ? await User.findById(authorId) : null;
+      if (authorDoc) {
+        await User.findByIdAndUpdate(authorId, {
+          $set: { 'stats.postsCount': Math.max(0, (Number(authorDoc.stats?.postsCount) || 0) - 1) }
+        });
+      }
       await sendNotification({
-        recipient: post.author,
+        recipient: authorId,
         sender: req.user._id,
         type: 'announcement',
         message: `Your post was removed by Admin: ${reason}`
@@ -100,16 +112,25 @@ async function deleteAdminComment(req, res, next) {
   try {
     const comment = await Comment.findById(req.params.id);
     if (!comment) return res.status(404).json({ success: false, message: 'Comment not found.' });
-    const wasDeleted = Boolean(comment.isDeleted);
-    comment.isDeleted = true;
-    if (!wasDeleted) {
-      comment.deletedAt = new Date();
-      comment.deletedBy = req.user._id;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claim = await db.execute({
+      sql: `UPDATE comments
+            SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?),
+                updated_at = ?
+            WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+      args: [nowIso, String(req.user._id), nowIso, String(comment._id)]
+    });
+    if ((claim.rowsAffected || 0) !== 1) {
+      return res.status(409).json({ success: false, message: 'Comment is already in Trash.' });
     }
-    await comment.save();
-    if (!wasDeleted && comment.post) {
-      await Post.findByIdAndUpdate(comment.post, { $inc: { repliesCount: -1 } });
-      await Post.updateOne({ _id: comment.post, repliesCount: { $lt: 0 } }, { $set: { repliesCount: 0 } });
+    if (comment.post) {
+      const parentPost = await Post.findById(comment.post);
+      if (parentPost) {
+        await Post.findByIdAndUpdate(comment.post, {
+          $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
+        });
+      }
     }
     await recordAudit({
       actor: req.user,
@@ -152,16 +173,25 @@ async function toggleVerifyAdminMaterial(req, res, next) {
   try {
     const mat = await Material.findById(req.params.id);
     if (!mat) return res.status(404).json({ success: false, message: 'Material not found.' });
-    mat.isVerifiedOfficial = !mat.isVerifiedOfficial;
-    if (mat.isVerifiedOfficial) mat.sourceType = 'official';
-    await mat.save();
+    const nextVerified = !mat.isVerifiedOfficial;
+    const nextSourceType = nextVerified ? 'official' : mat.sourceType;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE materials
+            SET data = json_set(data, '$.isVerifiedOfficial', json(?), '$.sourceType', ?),
+                updated_at = ?
+            WHERE id = ?`,
+      args: [nextVerified ? 'true' : 'false', nextSourceType || 'unofficial', nowIso, String(mat._id)]
+    });
+    const updated = await Material.findById(mat._id).populate('uploader', 'fullName level department');
     await recordAudit({
       actor: req.user,
-      action: mat.isVerifiedOfficial ? 'material_verified_admin' : 'material_unverified_admin',
+      action: nextVerified ? 'material_verified_admin' : 'material_unverified_admin',
       targetType: 'material',
       targetId: mat._id
     });
-    return res.status(200).json({ success: true, material: mat });
+    return res.status(200).json({ success: true, material: updated || mat });
   } catch (err) {
     next(err);
   }
@@ -171,16 +201,26 @@ async function deleteAdminMaterial(req, res, next) {
   try {
     const mat = await Material.findById(req.params.id);
     if (!mat) return res.status(404).json({ success: false, message: 'Material not found.' });
-    const wasDeleted = Boolean(mat.isDeleted);
-    mat.isDeleted = true;
-    if (!wasDeleted) {
-      mat.deletedAt = new Date();
-      mat.deletedBy = req.user._id;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claim = await db.execute({
+      sql: `UPDATE materials
+            SET data = json_set(data, '$.isDeleted', json('true'), '$.deletedAt', ?, '$.deletedBy', ?),
+                updated_at = ?
+            WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
+      args: [nowIso, String(req.user._id), nowIso, String(mat._id)]
+    });
+    if ((claim.rowsAffected || 0) !== 1) {
+      return res.status(409).json({ success: false, message: 'Material is already in Trash.' });
     }
-    await mat.save();
-    if (!wasDeleted && mat.uploader) {
-      await User.findByIdAndUpdate(mat.uploader, { $inc: { 'stats.materialsCount': -1 } });
-      await User.updateOne({ _id: mat.uploader, 'stats.materialsCount': { $lt: 0 } }, { $set: { 'stats.materialsCount': 0 } });
+    if (mat.uploader) {
+      const uploaderId = typeof mat.uploader === 'object' ? mat.uploader._id : mat.uploader;
+      const uploaderDoc = uploaderId ? await User.findById(uploaderId) : null;
+      if (uploaderDoc) {
+        await User.findByIdAndUpdate(uploaderId, {
+          $set: { 'stats.materialsCount': Math.max(0, (Number(uploaderDoc.stats?.materialsCount) || 0) - 1) }
+        });
+      }
     }
     await recordAudit({
       actor: req.user,
@@ -199,7 +239,10 @@ async function warnOrMuteUser(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
-    if (target.isSuperAdmin) {
+    if (String(target._id) === String(req.user._id)) {
+      return res.status(400).json({ success: false, message: 'You cannot warn or mute your own account.' });
+    }
+    if (isProtectedSuperAdmin(target)) {
       return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be warned or muted.' });
     }
     if (target.role === 'admin' && req.user.role !== 'admin') {
@@ -217,11 +260,27 @@ async function warnOrMuteUser(req, res, next) {
       severity,
       muteHours
     });
-    target.warningsCount = (target.warningsCount || 0) + 1;
+    const nextWarningsCount = (Number(target.warningsCount) || 0) + 1;
+    const nextMutedUntil = muteHours > 0 ? new Date(Date.now() + muteHours * 60 * 60 * 1000) : target.mutedUntil || null;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
     if (muteHours > 0) {
-      target.mutedUntil = new Date(Date.now() + muteHours * 60 * 60 * 1000);
+      await db.execute({
+        sql: `UPDATE users
+              SET data = json_set(data, '$.warningsCount', ?, '$.mutedUntil', ?),
+                  updated_at = ?
+              WHERE id = ?`,
+        args: [nextWarningsCount, nextMutedUntil.toISOString(), nowIso, String(target._id)]
+      });
+    } else {
+      await db.execute({
+        sql: `UPDATE users
+              SET data = json_set(data, '$.warningsCount', ?),
+                  updated_at = ?
+              WHERE id = ?`,
+        args: [nextWarningsCount, nowIso, String(target._id)]
+      });
     }
-    await target.save();
 
     await sendNotification({
       recipient: target._id,
@@ -242,8 +301,8 @@ async function warnOrMuteUser(req, res, next) {
       success: true,
       message: muteHours > 0 ? `User warned and muted for ${muteHours}h.` : 'Official warning issued.',
       warning,
-      mutedUntil: target.mutedUntil || null,
-      warningsCount: target.warningsCount
+      mutedUntil: nextMutedUntil,
+      warningsCount: nextWarningsCount
     });
   } catch (err) {
     next(err);
@@ -254,8 +313,18 @@ async function unmuteUser(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
-    target.mutedUntil = null;
-    await target.save();
+    if (isProtectedSuperAdmin(target) && !req.user.isSuperAdmin) {
+      return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be modified here.' });
+    }
+    if (target.role === 'admin' && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only admins can unmute admin accounts.' });
+    }
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE users SET data = json_set(data, '$.mutedUntil', NULL), updated_at = ? WHERE id = ?`,
+      args: [nowIso, String(target._id)]
+    });
     await recordAudit({ actor: req.user, action: 'user_unmuted', targetType: 'user', targetId: target._id });
     return res.status(200).json({ success: true, message: 'User unmuted successfully.' });
   } catch (err) {
@@ -276,6 +345,12 @@ async function notifyUserDirectly(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (isProtectedSuperAdmin(target) && !req.user.isSuperAdmin) {
+      return res.status(403).json({ success: false, message: 'Only a Super Admin can send direct notices to a Super Admin.' });
+    }
+    if (target.role === 'admin' && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only admins can send direct notices to admin accounts.' });
+    }
     const message = String(req.body?.message || '').trim();
     if (!message) return res.status(400).json({ success: false, message: 'Message is required.' });
     await sendNotification({
@@ -314,23 +389,29 @@ async function listTrash(req, res, next) {
 async function restoreTrashItem(req, res, next) {
   try {
     const { type, id } = req.params;
+    const table = type === 'post' ? 'posts' : type === 'comment' ? 'comments' : type === 'material' ? 'materials' : null;
     const Model = type === 'post' ? Post : type === 'comment' ? Comment : type === 'material' ? Material : null;
-    if (!Model) return res.status(400).json({ success: false, message: 'Invalid item type.' });
+    if (!Model || !table) return res.status(400).json({ success: false, message: 'Invalid item type.' });
     const item = await Model.findById(id);
     if (!item) return res.status(404).json({ success: false, message: 'Item not found.' });
-    const wasDeleted = Boolean(item.isDeleted);
-    item.isDeleted = false;
-    item.deletedAt = null;
-    item.deletedBy = null;
-    await item.save();
-    if (wasDeleted) {
-      if (type === 'post' && item.author) {
-        await User.findByIdAndUpdate(item.author, { $inc: { 'stats.postsCount': 1 } });
-      } else if (type === 'comment' && item.post) {
-        await Post.findByIdAndUpdate(item.post, { $inc: { repliesCount: 1 } });
-      } else if (type === 'material' && item.uploader) {
-        await User.findByIdAndUpdate(item.uploader, { $inc: { 'stats.materialsCount': 1 } });
-      }
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claim = await db.execute({
+      sql: `UPDATE ${table}
+            SET data = json_set(data, '$.isDeleted', json('false'), '$.deletedAt', NULL, '$.deletedBy', NULL, '$.deleteReason', NULL),
+                updated_at = ?
+            WHERE id = ? AND json_extract(data, '$.isDeleted') = 1`,
+      args: [nowIso, String(item._id)]
+    });
+    if ((claim.rowsAffected || 0) !== 1) {
+      return res.status(409).json({ success: false, message: 'Item is already restored.' });
+    }
+    if (type === 'post' && item.author) {
+      await User.findByIdAndUpdate(item.author, { $inc: { 'stats.postsCount': 1 } });
+    } else if (type === 'comment' && item.post) {
+      await Post.findByIdAndUpdate(item.post, { $inc: { repliesCount: 1 } });
+    } else if (type === 'material' && item.uploader) {
+      await User.findByIdAndUpdate(item.uploader, { $inc: { 'stats.materialsCount': 1 } });
     }
     await recordAudit({ actor: req.user, action: `trash_restored_${type}`, targetType: type, targetId: item._id });
     return res.status(200).json({ success: true, message: `${type} restored successfully.` });
@@ -344,11 +425,18 @@ async function revokeUserSessions(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
-    if (target.isSuperAdmin && !req.user.isSuperAdmin) {
+    if (String(target._id) === String(req.user._id)) {
+      return res.status(400).json({ success: false, message: 'You cannot revoke your own active session from here.' });
+    }
+    if (isProtectedSuperAdmin(target) && !req.user.isSuperAdmin) {
       return res.status(403).json({ success: false, message: 'Cannot revoke super admin sessions.' });
     }
-    target.tokensRevokedAt = new Date();
-    await target.save();
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE users SET data = json_set(data, '$.tokensRevokedAt', ?), updated_at = ? WHERE id = ?`,
+      args: [nowIso, nowIso, String(target._id)]
+    });
     await recordAudit({ actor: req.user, action: 'user_sessions_revoked', targetType: 'user', targetId: target._id });
     return res.status(200).json({ success: true, message: `All active sessions revoked for ${target.fullName}.` });
   } catch (err) {
@@ -361,26 +449,90 @@ async function adminUpdateUserProfile(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
-    if (target.isSuperAdmin && !req.user.isSuperAdmin) {
+    if (isProtectedSuperAdmin(target) && !req.user.isSuperAdmin) {
       return res.status(403).json({ success: false, message: 'Only a Super Admin can modify a Super Admin account.' });
     }
-    const { fullName, matricNumber, level, department, verificationStatus } = req.body || {};
-    if (typeof fullName === 'string' && fullName.trim().length >= 2) target.fullName = fullName.trim();
-    if (typeof matricNumber === 'string' && matricNumber.trim()) target.matricNumber = matricNumber.trim();
-    if (['200L', '300L', '400L', '500L', '600L', 'Graduate'].includes(level)) target.level = level;
-    if (typeof department === 'string') target.department = department.trim().toUpperCase() || null;
-    if (['unverified', 'pending', 'verified', 'rejected'].includes(verificationStatus)) {
-      target.verificationStatus = verificationStatus;
+    if (target.role === 'admin' && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only admins can edit admin accounts.' });
     }
-    await target.save();
+    const { fullName, matricNumber, level, department, verificationStatus } = req.body || {};
+    const updates = [];
+    const args = [];
+    const meta = {};
+
+    if (fullName !== undefined) {
+      const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+      if (cleanName.length < 2 || cleanName.length > 100) {
+        return res.status(400).json({ success: false, message: 'Full name must be between 2 and 100 characters.' });
+      }
+      updates.push("'$.fullName', ?");
+      args.push(cleanName);
+      meta.fullName = cleanName;
+    }
+    if (matricNumber !== undefined) {
+      const cleanMatric = typeof matricNumber === 'string' ? matricNumber.trim() : '';
+      if (cleanMatric && !isValidMatricNumber(cleanMatric)) {
+        return res.status(400).json({ success: false, message: 'Matric number must be 9 digits.' });
+      }
+      if (cleanMatric) {
+        updates.push("'$.matricNumber', ?");
+        args.push(cleanMatric);
+        meta.matricNumber = cleanMatric;
+      }
+    }
+    if (level !== undefined) {
+      if (!['200L', '300L', '400L', '500L', '600L', 'Graduate'].includes(level)) {
+        return res.status(400).json({ success: false, message: 'Invalid academic level.' });
+      }
+      updates.push("'$.level', ?");
+      args.push(level);
+      meta.level = level;
+    }
+    if (department !== undefined) {
+      const cleanDept = typeof department === 'string' ? department.trim().toUpperCase() : '';
+      if (cleanDept && !isValidDepartmentCode(cleanDept)) {
+        return res.status(400).json({ success: false, message: 'Invalid department code.' });
+      }
+      updates.push("'$.department', ?");
+      args.push(cleanDept || null);
+      meta.department = cleanDept || null;
+    }
+    if (verificationStatus !== undefined) {
+      if (!['unverified', 'pending', 'verified', 'rejected'].includes(verificationStatus)) {
+        return res.status(400).json({ success: false, message: 'Invalid verification status.' });
+      }
+      updates.push("'$.verificationStatus', ?");
+      args.push(verificationStatus);
+      meta.verificationStatus = verificationStatus;
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ success: false, message: 'No valid profile fields provided.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    try {
+      await db.execute({
+        sql: `UPDATE users SET data = json_set(data, ${updates.join(', ')}), updated_at = ? WHERE id = ?`,
+        args: [...args, nowIso, String(target._id)]
+      });
+    } catch (dbErr) {
+      const msg = String(dbErr.message || '');
+      if (dbErr.code === 11000 || msg.includes('UNIQUE constraint') || msg.includes('SQLITE_CONSTRAINT')) {
+        return res.status(409).json({ success: false, message: 'Another account already uses that matric number.' });
+      }
+      throw dbErr;
+    }
+    const updatedUser = await User.findById(target._id);
     await recordAudit({
       actor: req.user,
       action: 'user_profile_edited_admin',
       targetType: 'user',
       targetId: target._id,
-      meta: { fullName: target.fullName, matricNumber: target.matricNumber, level: target.level, department: target.department }
+      meta
     });
-    return res.status(200).json({ success: true, message: 'User details updated.', user: target.toSafeObject() });
+    return res.status(200).json({ success: true, message: 'User details updated.', user: updatedUser.toSafeObject() });
   } catch (err) {
     next(err);
   }
@@ -393,7 +545,11 @@ async function promoteCohortLevels(req, res, next) {
     const includeGraduates = Boolean(req.body?.includeGraduates);
     const verifiedOnly = req.body?.verifiedOnly !== false;
 
-    const baseFilter = verifiedOnly ? { verificationStatus: 'verified' } : {};
+    const baseFilter = {
+      isDeleted: { $ne: true },
+      role: { $nin: ['admin'] },
+      ...(verifiedOnly ? { verificationStatus: 'verified' } : {})
+    };
     const [c200, c300, c400, c500, c600] = await Promise.all([
       User.countDocuments({ ...baseFilter, level: '200L' }),
       User.countDocuments({ ...baseFilter, level: '300L' }),
@@ -526,26 +682,45 @@ async function updateAdminSettings(req, res, next) {
 // ── 12. Gamification & Leaderboard Moderation ────────────────────────────────
 async function getAdminPointsOverview(req, res, next) {
   try {
-    const [txs, users] = await Promise.all([
-      PointTransaction.find({}),
-      User.find({ isSuspended: { $ne: true } }).select('fullName level department hideFromLeaderboard stats').limit(200)
-    ]);
+    const txs = await PointTransaction.find({}).select('user points');
     const totals = new Map();
     for (const tx of txs) {
-      const k = String(tx.user);
+      const k = String(tx.user || '');
+      if (!k) continue;
       totals.set(k, (totals.get(k) || 0) + (Number(tx.points) || 0));
     }
-    const leaderboard = users
+
+    const txUserIds = Array.from(totals.keys());
+    const [txUsers, recentUsers] = await Promise.all([
+      txUserIds.length > 0
+        ? User.find({ _id: { $in: txUserIds }, isSuspended: { $ne: true }, isDeleted: { $ne: true } })
+            .select('fullName level department hideFromLeaderboard stats')
+        : Promise.resolve([]),
+      User.find({ isSuspended: { $ne: true }, isDeleted: { $ne: true } })
+        .select('fullName level department hideFromLeaderboard stats')
+        .sort({ createdAt: -1 })
+        .limit(50)
+    ]);
+
+    const merged = new Map();
+    for (const u of txUsers) merged.set(String(u._id), u);
+    for (const u of recentUsers) {
+      const k = String(u._id);
+      if (!merged.has(k)) merged.set(k, u);
+    }
+
+    const leaderboard = Array.from(merged.values())
       .map((u) => ({
         userId: u._id,
         fullName: u.fullName,
         level: u.level,
         department: u.department,
         hideFromLeaderboard: Boolean(u.hideFromLeaderboard),
-        points: totals.get(String(u._id)) ?? u.stats?.reputationPoints ?? 0
+        points: totals.get(String(u._id)) || 0
       }))
-      .sort((a, b) => b.points - a.points)
+      .sort((a, b) => (b.points - a.points) || String(a.fullName || '').localeCompare(String(b.fullName || '')))
       .slice(0, 50);
+
     return res.status(200).json({ success: true, leaderboard, availableBadges: BADGES });
   } catch (err) {
     next(err);
@@ -555,12 +730,16 @@ async function getAdminPointsOverview(req, res, next) {
 async function adjustUserPoints(req, res, next) {
   try {
     const { userId, points, reason } = req.body || {};
-    const delta = parseInt(points, 10);
-    if (!userId || Number.isNaN(delta) || delta === 0) {
-      return res.status(400).json({ success: false, message: 'Provide a user and non-zero point amount.' });
+    const rawStr = typeof points === 'number' ? String(points) : typeof points === 'string' ? points.trim() : '';
+    if (!userId || !/^-?\d+$/.test(rawStr)) {
+      return res.status(400).json({ success: false, message: 'Provide a valid user and whole-number point amount.' });
+    }
+    const delta = Number(rawStr);
+    if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 10000) {
+      return res.status(400).json({ success: false, message: 'Point adjustment must be a non-zero integer between -10000 and 10000.' });
     }
     const target = await User.findById(userId);
-    if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (!target || target.isDeleted) return res.status(404).json({ success: false, message: 'User not found.' });
     const dedupeKey = `admin_adjust:${req.user._id}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
     await PointTransaction.create({
       user: target._id,
@@ -570,7 +749,12 @@ async function adjustUserPoints(req, res, next) {
       dedupeKey
     });
     const nextRep = Math.max(0, (Number(target.stats?.reputationPoints) || 0) + delta);
-    await User.findByIdAndUpdate(target._id, { $set: { 'stats.reputationPoints': nextRep } });
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE users SET data = json_set(data, '$.stats.reputationPoints', ?), updated_at = ? WHERE id = ?`,
+      args: [nextRep, nowIso, String(target._id)]
+    });
     await recordAudit({
       actor: req.user,
       action: 'points_adjusted_admin',
@@ -593,7 +777,7 @@ async function awardBadgeAdmin(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid badge key.' });
     }
     const target = await User.findById(userId);
-    if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (!target || target.isDeleted) return res.status(404).json({ success: false, message: 'User not found.' });
     const exists = await UserBadge.findOne({ user: userId, badge: badgeKey });
     if (!exists) {
       await UserBadge.create({ user: userId, badge: badgeKey });
@@ -608,23 +792,28 @@ async function awardBadgeAdmin(req, res, next) {
 async function toggleLeaderboardVisibility(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
-    if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
-    target.hideFromLeaderboard = !target.hideFromLeaderboard;
-    await target.save();
+    if (!target || target.isDeleted) return res.status(404).json({ success: false, message: 'User not found.' });
+    const nextHidden = !target.hideFromLeaderboard;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE users SET data = json_set(data, '$.hideFromLeaderboard', json(?)), updated_at = ? WHERE id = ?`,
+      args: [nextHidden ? 'true' : 'false', nowIso, String(target._id)]
+    });
     await recordAudit({
       actor: req.user,
       action: 'leaderboard_visibility_toggled',
       targetType: 'user',
       targetId: target._id,
-      meta: { hideFromLeaderboard: target.hideFromLeaderboard }
+      meta: { hideFromLeaderboard: nextHidden }
     });
-    return res.status(200).json({ success: true, hideFromLeaderboard: target.hideFromLeaderboard });
+    return res.status(200).json({ success: true, hideFromLeaderboard: nextHidden });
   } catch (err) {
     next(err);
   }
 }
 
-// ── 14. Reported DM Context Viewer ───────────────────────────────────────────
+// ── 14. Reported Content / DM Context Viewer ─────────────────────────────────
 async function getReportContext(req, res, next) {
   try {
     const report = await Report.findById(req.params.reportId);
@@ -634,6 +823,7 @@ async function getReportContext(req, res, next) {
       const targetMsg = await Message.findById(report.contentId);
       if (!targetMsg) return res.status(200).json({ success: true, report, messages: [] });
       const context = await Message.find({ conversation: targetMsg.conversation })
+        .populate('sender', 'fullName level role')
         .sort({ createdAt: -1 })
         .limit(15);
       return res.status(200).json({
@@ -647,6 +837,26 @@ async function getReportContext(req, res, next) {
     if (report.contentType === 'post' && report.contentId) {
       const post = await Post.findById(report.contentId).populate('author', 'fullName level department');
       return res.status(200).json({ success: true, report, post });
+    }
+
+    if (report.contentType === 'comment' && report.contentId) {
+      const comment = await Comment.findById(report.contentId).populate('author', 'fullName level department');
+      const post = comment?.post ? await Post.findById(comment.post).select('title courseCode category') : null;
+      return res.status(200).json({ success: true, report, comment, post });
+    }
+
+    if (report.contentType === 'material' && report.contentId) {
+      const material = await Material.findById(report.contentId).populate('uploader', 'fullName level department');
+      return res.status(200).json({ success: true, report, material });
+    }
+
+    if (report.contentType === 'user' && report.contentId) {
+      const targetUser = await User.findById(report.contentId);
+      return res.status(200).json({
+        success: true,
+        report,
+        user: targetUser ? targetUser.toSafeObject() : null
+      });
     }
 
     return res.status(200).json({ success: true, report, messages: [] });
@@ -663,17 +873,18 @@ async function exportAuditLogsCsv(req, res, next) {
     const logs = await AuditLog.find(filter)
       .populate('actor', 'fullName email role')
       .sort({ createdAt: -1 })
-      .limit(500);
+      .limit(1000);
 
-    const header = ['Timestamp', 'Actor', 'Role', 'Action', 'Target Type', 'Target ID', 'Metadata'].map(csvCell).join(',');
+    const header = ['Timestamp', 'Actor', 'Role', 'Action', 'Target Type', 'Target ID', 'Summary', 'Metadata'].map(csvCell).join(',');
     const rows = logs.map((l) =>
       [
         l.createdAt ? new Date(l.createdAt).toISOString() : '',
-        l.actor?.fullName || l.actor?.email || 'System',
-        l.actor?.role || '',
+        l.actor?.fullName || l.actor?.email || l.actorName || 'System',
+        l.actor?.role || l.actorRole || '',
         l.action || '',
         l.targetType || '',
         l.targetId || '',
+        l.summary || '',
         JSON.stringify(l.meta || {})
       ]
         .map(csvCell)

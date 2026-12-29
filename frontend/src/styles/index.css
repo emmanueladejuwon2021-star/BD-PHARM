@@ -73,8 +73,8 @@
   --text-lg: 18.5px;
   --text-xl: 22px;
   /* Danger Button Tokens */
-  --danger-bg: #ff3b30;
-  --danger-hover: #e03228;
+  --danger-bg: #c92a2a;
+  --danger-hover: #a51e1e;
   --danger-text: #ffffff;
   --skeleton-base: #e5e5ea;
   --skeleton-shine: #f2f2f7;
@@ -82,8 +82,8 @@
 
 html.dark {
   color-scheme: dark;
-  --primary: #0f8a5f; /* Deeper Rich Emerald on OLED (less bright/lemony) */
-  --primary-hover: #0b6e4b;
+  --primary: #0b7a53; /* Deep Emerald passing AA 4.5:1 with #fff */
+  --primary-hover: #086343;
   --primary-text: #34d399;
   --primary-light: rgba(15, 138, 95, 0.18);
   --primary-border: rgba(15, 138, 95, 0.42);
@@ -133,8 +133,8 @@ html.dark {
   --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.80);
   --bg-card: var(--surface);
   --text-primary: var(--text-main);
-  --danger-bg: #ff453a;
-  --danger-hover: #ff6961;
+  --danger-bg: #b91c1c;
+  --danger-hover: #991b1b;
   --danger-text: #ffffff;
   --skeleton-base: #2c2c2e;
   --skeleton-shine: #3a3a3c;
@@ -534,6 +534,11 @@ button.dept-filter-card.active {
   display: none;
 }
 
+.admin-shell .admin-workspace {
+  border: none;
+  border-radius: 0;
+}
+
 @media (max-width: 900px) {
   .admin-shell {
     grid-template-columns: 1fr;
@@ -553,12 +558,14 @@ button.dept-filter-card.active {
     max-height: 100vh;
     z-index: 1200;
     transform: translateX(-105%);
-    transition: transform 0.2s ease;
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s ease;
     box-shadow: var(--shadow-modal);
   }
 
   .admin-sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
   }
 
   .admin-drawer-backdrop {

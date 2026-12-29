@@ -29,17 +29,18 @@ export default function AdminPasswordResetsPanel({ token }) {
     loadResets();
   }, [loadResets]);
 
-  const handleRevoke = async (id) => {
-    setBusyId(id);
+  const handleRevoke = async (r) => {
+    if (!window.confirm(`Revoke password reset link for ${r.userName || 'this user'}?`)) return;
+    setBusyId(r._id);
     setError('');
     try {
-      const res = await fetch(`/api/admin/password-resets/${id}/revoke`, {
+      const res = await fetch(`/api/admin/password-resets/${encodeURIComponent(r._id)}/revoke`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
       await parseJsonResponse(res, 'Could not revoke reset link.');
       setResets((prev) =>
-        prev.map((r) => (r._id === id ? { ...r, status: 'revoked', revokedAt: new Date().toISOString() } : r))
+        prev.map((item) => (item._id === r._id ? { ...item, status: 'revoked', revokedAt: new Date().toISOString() } : item))
       );
     } catch (err) {
       setError(err.message || 'Could not revoke reset link.');
@@ -49,7 +50,7 @@ export default function AdminPasswordResetsPanel({ token }) {
   };
 
   return (
-    <div className="admin-card" style={{ marginTop: '14px' }} data-testid="admin-password-resets-panel">
+    <div className="card" style={{ marginTop: '14px' }} data-testid="admin-password-resets-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
         <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.94rem' }}>
           <KeyRound size={15} color="var(--primary-text)" /> Recent Password Reset Links
@@ -59,7 +60,14 @@ export default function AdminPasswordResetsPanel({ token }) {
         </button>
       </div>
 
-      {error && <div className="alert-box error" style={{ marginBottom: '8px', fontSize: '0.8rem' }}>{error}</div>}
+      {error && (
+        <div className="alert-box error" role="alert" style={{ marginBottom: '8px', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span>{error}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={loadResets} disabled={loading}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -90,20 +98,33 @@ export default function AdminPasswordResetsPanel({ token }) {
                 <strong>{r.userName}</strong>{' '}
                 {r.userEmail && <span style={{ color: 'var(--text-muted)' }}>({r.userEmail})</span>}
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                  Created {new Date(r.createdAt).toLocaleString()} · Expires {new Date(r.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  Created {new Date(r.createdAt).toLocaleString()} · Expires {new Date(r.expiresAt).toLocaleString()}
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span className={`admin-pill ${r.status === 'active' ? 'info' : r.status === 'used' ? 'success' : ''}`} style={{ textTransform: 'capitalize' }}>
+                <span
+                  className={`admin-pill ${
+                    r.status === 'active'
+                      ? 'info'
+                      : r.status === 'used'
+                        ? 'success'
+                        : r.status === 'revoked'
+                          ? 'danger'
+                          : r.status === 'expired'
+                            ? 'warn'
+                            : ''
+                  }`}
+                  style={{ textTransform: 'capitalize' }}
+                >
                   {r.status}
                 </span>
                 {r.status === 'active' && (
                   <button
                     type="button"
-                    className="btn-secondary btn-sm"
+                    className="btn-secondary btn-sm btn-danger-outline"
                     disabled={busyId === r._id}
-                    onClick={() => handleRevoke(r._id)}
-                    style={{ color: '#dc2626' }}
+                    aria-label={`Revoke reset link for ${r.userName || 'user'}`}
+                    onClick={() => handleRevoke(r)}
                   >
                     <Ban size={12} /> Revoke
                   </button>

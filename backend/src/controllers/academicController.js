@@ -126,6 +126,13 @@ async function createAcademicSession(req, res, next) {
         message: 'Invalid session format. Must be YYYY/YYYY (e.g., 2024/2025).'
       });
     }
+    const [startYear, endYear] = name.trim().split('/').map(Number);
+    if (endYear !== startYear + 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Academic session years must be consecutive (e.g., 2025/2026).'
+      });
+    }
 
     if (!isValidSemester(currentSemester)) {
       return res.status(400).json({

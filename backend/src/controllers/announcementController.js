@@ -15,11 +15,11 @@ async function createAnnouncement(req, res, next) {
   try {
     const user = req.user;
 
-    const allowedRoles = ['pans_exec', 'level_rep', 'admin'];
+    const allowedRoles = ['pans_exec', 'level_rep', 'moderator', 'admin'];
     if (!allowedRoles.includes(user.role)) {
       return res.status(403).json({
         success: false,
-        message: 'Only PANS Executives, Level Representatives, and Admins can publish official announcements.'
+        message: 'Only PANS Executives, Level Representatives, authorized Moderators, and Admins can publish official announcements.'
       });
     }
     const { hasRolePermission } = require('../services/systemSettingsService');

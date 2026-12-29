@@ -550,9 +550,18 @@ async function updateMaterial(req, res, next) {
       isVerifiedOfficial
     } = req.body;
 
-    // Non-owner moderators/PANS execs may only verify/unverify official status
+    // Non-owner moderators/PANS execs/level reps may only verify/unverify official status when permitted by Role Permissions Matrix
     const canEditContent = isUploader || isAdmin;
     if (!canEditContent && isStaff) {
+      const { hasRolePermission } = require('../services/systemSettingsService');
+      const requiredPerm = user.role === 'moderator' ? 'vault' : 'vaultVerify';
+      const allowedByMatrix = await hasRolePermission(user, requiredPerm);
+      if (!allowedByMatrix) {
+        return res.status(403).json({
+          success: false,
+          message: 'Verifying official materials is currently disabled for your role in System Settings.'
+        });
+      }
       if (isVerifiedOfficial !== undefined) {
         material.isVerifiedOfficial = Boolean(isVerifiedOfficial);
         if (material.isVerifiedOfficial) material.sourceType = 'official';

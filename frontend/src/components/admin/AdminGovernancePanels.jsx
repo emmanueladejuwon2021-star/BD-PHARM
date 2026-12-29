@@ -32,9 +32,11 @@ const PERM_LABELS = {
 
 const DEFAULT_ROLE_KEYS = {
   moderator: ['verifications', 'reports', 'content', 'vault', 'support', 'audit', 'usersEdit', 'announcements'],
-  pans_exec: ['announcements', 'vaultVerify', 'verifications', 'reports'],
-  level_rep: ['announcements', 'vaultVerify', 'verifications', 'reports']
+  pans_exec: ['announcements', 'vaultVerify'],
+  level_rep: ['announcements', 'vaultVerify']
 };
+
+const FEEDBACK_STATUSES = ['new', 'reviewed', 'planned', 'resolved', 'dismissed', 'archived'];
 
 function parseKeywords(rawText) {
   return Array.from(
@@ -72,12 +74,16 @@ export function AdminSettingsPanel({ token, onFeedback }) {
   const [loadError, setLoadError] = useState('');
   const [localFeedback, setLocalFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
+  const reqIdRef = React.useRef(0);
 
   const loadSettings = React.useCallback(async () => {
+    if (!token) return;
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     setLoadError('');
     try {
       const res = await fetchAdminSettings(token);
+      if (reqId !== reqIdRef.current) return;
       const next = res.settings || {};
       const wordsText = (next.bannedWords || []).join(', ');
       setSettings(next);
@@ -86,11 +92,12 @@ export function AdminSettingsPanel({ token, onFeedback }) {
       setSavedWordsText(wordsText);
       setSavedSnapshot(buildSettingsSnapshot(next, wordsText));
     } catch (err) {
+      if (reqId !== reqIdRef.current) return;
       const msg = err.message || 'Could not load system settings.';
       setLoadError(msg);
       onFeedback?.('error', msg);
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   }, [token]);
 
@@ -350,16 +357,19 @@ export function AdminPointsPanel({ token, onFeedback }) {
   const [leaderboard, setLeaderboard] = useState([]);
   const [badges, setBadges] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [deltaByUser, setDeltaByUser] = useState({});
   const [badgeByUser, setBadgeByUser] = useState({});
 
   const load = async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await fetchAdminPointsOverview(token);
       setLeaderboard(res.leaderboard || []);
       setBadges(res.availableBadges || []);
     } catch (err) {
+      setLoadError(err.message || 'Failed to load points overview.');
       onFeedback?.('error', err.message);
     } finally {
       setLoading(false);
@@ -374,6 +384,15 @@ export function AdminPointsPanel({ token, onFeedback }) {
 
   if (loading) return <SkeletonList count={3} lines={1} />;
 
+  if (loadError) {
+    return (
+      <div className="card" style={{ margin: 0 }}>
+        <p style={{ color: 'var(--error-text)', fontSize: '13px', margin: '0 0 10px' }} role="alert">{loadError}</p>
+        <button type="button" className="btn-primary btn-sm" onClick={load}>Retry</button>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} data-testid="admin-points-panel">
       {leaderboard.length === 0 ? (
@@ -382,12 +401,11 @@ export function AdminPointsPanel({ token, onFeedback }) {
         <div className="admin-list">
           {leaderboard.map((u) => {
             const rawDelta = deltaByUser[u.userId] ?? '';
-            const numDelta = Number(rawDelta);
-            const isValidDelta = rawDelta !== '' && Number.isFinite(numDelta) && numDelta !== 0;
+            const isValidDelta = /^-?\d+$/.test(String(rawDelta).trim()) && Number(rawDelta) !== 0 && Math.abs(Number(rawDelta)) <= 10000;
             return (
             <div key={u.userId} className="admin-row">
               <div style={{ flex: 1, minWidth: 0 }}>
-                <strong>{u.fullName}</strong> {u.hideFromLeaderboard && <small style={{ color: 'var(--accent)' }}>(Hidden)</small>}
+                <strong>{u.fullName}</strong> {u.hideFromLeaderboard && <small style={{ color: 'var(--warn-text)' }}>(Hidden)</small>}
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   {u.level} · {u.department || 'Pharmacy'} · <strong>{u.points} pts</strong>
                 </div>
@@ -395,6 +413,9 @@ export function AdminPointsPanel({ token, onFeedback }) {
               <div className="admin-row-actions" style={{ flexWrap: 'wrap' }}>
                 <input
                   type="number"
+                  step={1}
+                  min={-10000}
+                  max={10000}
                   placeholder="+/- pts"
                   aria-label={`Adjust points for ${u.fullName}`}
                   className="ui-select"
@@ -410,7 +431,7 @@ export function AdminPointsPanel({ token, onFeedback }) {
                     if (!isValidDelta) return;
                     setBusyKey(`pts:${u.userId}`);
                     try {
-                      const res = await adjustUserPointsAdmin(token, { userId: u.userId, points: Math.trunc(numDelta), reason: 'Admin moderation' });
+                      const res = await adjustUserPointsAdmin(token, { userId: u.userId, points: Number(rawDelta), reason: 'Admin moderation' });
                       setDeltaByUser((p) => ({ ...p, [u.userId]: '' }));
                       onFeedback?.('success', res.message);
                       load();
@@ -454,14 +475,18 @@ export function AdminPointsPanel({ token, onFeedback }) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
+                  disabled={busyKey === `vis:${u.userId}`}
                   title="Toggle leaderboard visibility"
                   aria-label={`Toggle leaderboard visibility for ${u.fullName}`}
                   onClick={async () => {
+                    setBusyKey(`vis:${u.userId}`);
                     try {
                       const res = await toggleLeaderboardVisibilityAdmin(token, u.userId);
                       setLeaderboard((prev) => prev.map((x) => (x.userId === u.userId ? { ...x, hideFromLeaderboard: res.hideFromLeaderboard } : x)));
                     } catch (err) {
                       onFeedback?.('error', err.message);
+                    } finally {
+                      setBusyKey('');
                     }
                   }}
                 >
@@ -481,20 +506,35 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
   const [faqs, setFaqs] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [newFaq, setNewFaq] = useState({ question: '', answer: '', category: 'General' });
 
   const load = async () => {
     setLoading(true);
+    setLoadError('');
     try {
-      const [faqRes, fbRes] = await Promise.all([
+      const [faqSettled, fbSettled] = await Promise.allSettled([
         fetchFaqs({ all: true, token }),
         fetchFeedback({ token })
       ]);
-      setFaqs(faqRes.faqs || []);
-      setFeedback(fbRes.feedback || []);
-    } catch (err) {
-      onFeedback?.('error', err.message);
+      const errors = [];
+      if (faqSettled.status === 'fulfilled') {
+        setFaqs(faqSettled.value.faqs || []);
+      } else {
+        errors.push(faqSettled.reason?.message || 'Failed to load FAQs.');
+      }
+      if (fbSettled.status === 'fulfilled') {
+        setFeedback(fbSettled.value.feedback || []);
+      } else {
+        errors.push(fbSettled.reason?.message || 'Failed to load feedback.');
+      }
+      if (errors.length > 0) {
+        const msg = errors.join(' ');
+        setLoadError(msg);
+        onFeedback?.('error', msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -517,6 +557,13 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
         </button>
       </div>
 
+      {loadError && (
+        <div className="alert-box error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: 0 }}>
+          <span>{loadError}</span>
+          <button type="button" className="btn-secondary btn-sm" onClick={load}>Retry</button>
+        </div>
+      )}
+
       {subTab === 'faqs' ? (
         <>
           <form
@@ -524,6 +571,8 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
             style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}
             onSubmit={async (e) => {
               e.preventDefault();
+              if (submitting) return;
+              setSubmitting(true);
               try {
                 await createFaq(newFaq, { token });
                 setNewFaq({ question: '', answer: '', category: 'General' });
@@ -531,47 +580,60 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
                 load();
               } catch (err) {
                 onFeedback?.('error', err.message);
+              } finally {
+                setSubmitting(false);
               }
             }}
           >
-            <input className="ui-select" required placeholder="Question" value={newFaq.question} onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })} />
-            <textarea className="ui-select" required rows="2" placeholder="Answer" value={newFaq.answer} onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })} />
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input className="ui-select" placeholder="Category" value={newFaq.category} onChange={(e) => setNewFaq({ ...newFaq, category: e.target.value })} />
-              <button type="submit" className="btn-primary btn-sm"><Plus size={13} /> Add FAQ</button>
+            <input className="ui-select" required aria-label="FAQ question" placeholder="Question" value={newFaq.question} onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })} />
+            <textarea className="ui-select" required rows="2" aria-label="FAQ answer" placeholder="Answer" value={newFaq.answer} onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })} />
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <input className="ui-select" aria-label="FAQ category" placeholder="Category" value={newFaq.category} onChange={(e) => setNewFaq({ ...newFaq, category: e.target.value })} />
+              <button type="submit" className="btn-primary btn-sm" disabled={submitting}>
+                <Plus size={13} /> {submitting ? 'Adding...' : 'Add FAQ'}
+              </button>
             </div>
           </form>
-          <div className="admin-list">
-            {faqs.map((f) => (
-              <div key={f._id} className="admin-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong>{f.question}</strong>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{f.answer}</div>
+          {faqs.length === 0 ? (
+            <EmptyState title="No FAQs yet" description="Add frequently asked questions using the form above." />
+          ) : (
+            <div className="admin-list">
+              {faqs.map((f) => (
+                <div key={f._id} className="admin-row">
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <strong>{f.question}</strong>
+                      {f.category && <span className="admin-pill info">{f.category}</span>}
+                      {f.isPublished === false && <span className="admin-pill warn">Draft</span>}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{f.answer}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-danger-ghost"
+                    title="Delete FAQ"
+                    aria-label={`Delete FAQ: ${f.question}`}
+                    disabled={busyId === f._id}
+                    onClick={async () => {
+                      if (!window.confirm(`Delete FAQ "${f.question}"?`)) return;
+                      setBusyId(f._id);
+                      try {
+                        await deleteFaq(f._id, { token });
+                        setFaqs((prev) => prev.filter((x) => x._id !== f._id));
+                        onFeedback?.('success', 'FAQ deleted.');
+                      } catch (err) {
+                        onFeedback?.('error', err.message || 'Failed to delete FAQ.');
+                      } finally {
+                        setBusyId('');
+                      }
+                    }}
+                  >
+                    <Trash2 size={12} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn-danger-ghost"
-                  title="Delete FAQ"
-                  aria-label={`Delete FAQ: ${f.question}`}
-                  disabled={busyId === f._id}
-                  onClick={async () => {
-                    setBusyId(f._id);
-                    try {
-                      await deleteFaq(f._id, { token });
-                      setFaqs((prev) => prev.filter((x) => x._id !== f._id));
-                      onFeedback?.('success', 'FAQ deleted.');
-                    } catch (err) {
-                      onFeedback?.('error', err.message || 'Failed to delete FAQ.');
-                    } finally {
-                      setBusyId('');
-                    }
-                  }}
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </>
       ) : feedback.length === 0 ? (
         <EmptyState title="No feedback yet" description="Student feature ideas and bug reports appear here." />
@@ -580,28 +642,52 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
           {feedback.map((fb) => (
             <div key={fb._id} className="admin-row">
               <div style={{ flex: 1, minWidth: 0 }}>
-                <strong>{fb.type || 'feedback'} · {fb.status || 'new'}</strong>
-                <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{fb.message}</div>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <strong style={{ textTransform: 'capitalize' }}>{fb.type || 'feedback'}</strong>
+                  <span className={`admin-pill ${fb.status === 'resolved' ? 'success' : fb.status === 'dismissed' ? 'danger' : fb.status === 'new' ? 'warn' : 'info'}`}>
+                    {fb.status || 'new'}
+                  </span>
+                  {fb.rating ? <span className="admin-pill">{fb.rating}/5</span> : null}
+                </div>
+                <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>{fb.message}</div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  {fb.user?.fullName || 'Student'}
+                  {fb.user?.level ? ` · ${fb.user.level}` : ''}
+                  {fb.createdAt ? ` · ${new Date(fb.createdAt).toLocaleString()}` : ''}
+                </div>
+                {fb.adminNote && (
+                  <div style={{ fontSize: '11.5px', color: 'var(--primary-text)', marginTop: '2px' }}>
+                    Note: {fb.adminNote}
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                disabled={busyId === fb._id || fb.status === 'reviewed'}
-                onClick={async () => {
-                  setBusyId(fb._id);
-                  try {
-                    await updateFeedback(fb._id, { status: 'reviewed' }, { token });
-                    setFeedback((prev) => prev.map((x) => (x._id === fb._id ? { ...x, status: 'reviewed' } : x)));
-                    onFeedback?.('success', 'Feedback marked reviewed.');
-                  } catch (err) {
-                    onFeedback?.('error', err.message || 'Failed to update feedback.');
-                  } finally {
-                    setBusyId('');
-                  }
-                }}
-              >
-                {fb.status === 'reviewed' ? 'Reviewed' : 'Mark Reviewed'}
-              </button>
+              <div className="admin-row-actions">
+                <select
+                  aria-label={`Status for feedback from ${fb.user?.fullName || 'student'}`}
+                  className="admin-select"
+                  value={fb.status || 'new'}
+                  disabled={busyId === fb._id}
+                  onChange={async (e) => {
+                    const nextStatus = e.target.value;
+                    setBusyId(fb._id);
+                    try {
+                      await updateFeedback(fb._id, { status: nextStatus }, { token });
+                      setFeedback((prev) => prev.map((x) => (x._id === fb._id ? { ...x, status: nextStatus } : x)));
+                      onFeedback?.('success', `Feedback marked ${nextStatus}.`);
+                    } catch (err) {
+                      onFeedback?.('error', err.message || 'Failed to update feedback.');
+                    } finally {
+                      setBusyId('');
+                    }
+                  }}
+                >
+                  {FEEDBACK_STATUSES.map((s) => (
+                    <option key={s} value={s} style={{ textTransform: 'capitalize' }}>
+                      {s.charAt(0).toUpperCase() + s.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           ))}
         </div>
@@ -617,13 +703,15 @@ export function AdminReportContextModal({ reportId, token, onClose }) {
 
   useEffect(() => {
     if (!reportId) return;
+    let active = true;
     setErr('');
     setData(null);
     setLoading(true);
     fetchReportContextAdmin(token, reportId)
-      .then(setData)
-      .catch((e) => setErr(e.message))
-      .finally(() => setLoading(false));
+      .then((res) => { if (active) setData(res); })
+      .catch((e) => { if (active) setErr(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [reportId, token]);
 
   useEffect(() => {
@@ -648,7 +736,7 @@ export function AdminReportContextModal({ reportId, token, onClose }) {
           {loading ? (
             <SkeletonList count={2} lines={2} />
           ) : err ? (
-            <p style={{ color: 'var(--danger)' }}>{err}</p>
+            <p style={{ color: 'var(--error-text)' }} role="alert">{err}</p>
           ) : data?.messages?.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {data.messages.map((m) => (
@@ -657,18 +745,61 @@ export function AdminReportContextModal({ reportId, token, onClose }) {
                   style={{
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    border: `1px solid ${String(m._id) === String(data.targetMessageId) ? 'var(--danger)' : 'var(--border)'}`,
+                    border: `1px solid ${String(m._id) === String(data.targetMessageId) ? 'var(--error-text)' : 'var(--border)'}`,
                     background: String(m._id) === String(data.targetMessageId) ? 'var(--error-bg)' : 'var(--surface-muted)',
                     fontSize: '12.5px'
                   }}
                 >
-                  {m.text || m.caption || '[Attachment]'}
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>
+                    <strong>{m.sender?.fullName || 'Student'}</strong>
+                    {m.createdAt ? ` · ${new Date(m.createdAt).toLocaleString()}` : ''}
+                    {String(m._id) === String(data.targetMessageId) && (
+                      <span className="admin-pill danger" style={{ marginLeft: '6px' }}>Reported</span>
+                    )}
+                  </div>
+                  <div>{m.text || m.content || m.caption || '[Attachment]'}</div>
                 </div>
               ))}
+            </div>
+          ) : data?.comment ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {data.post?.title && (
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  On post: <strong>{data.post.title}</strong>
+                </div>
+              )}
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                By <strong>{data.comment.author?.fullName || 'Student'}</strong> {data.comment.author?.level ? `(${data.comment.author.level})` : ''}
+              </div>
+              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>{data.comment.content}</p>
+            </div>
+          ) : data?.material ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <strong>{data.material.title}</strong>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                {data.material.courseCode} · {data.material.level} · {data.material.department} · Uploaded by {data.material.uploader?.fullName || 'Student'}
+              </div>
+              {data.material.description && (
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>{data.material.description}</p>
+              )}
+            </div>
+          ) : data?.user ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
+              <strong>{data.user.fullName}</strong>
+              <div style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
+                {[data.user.matricNumber, data.user.level, data.user.department, data.user.email].filter(Boolean).join(' · ')}
+              </div>
+              <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                Role: <strong>{data.user.role}</strong> · Status: <strong>{data.user.verificationStatus}</strong>
+                {data.user.isSuspended ? ' · Suspended' : ''}
+              </div>
             </div>
           ) : data?.post ? (
             <div>
               <strong>{data.post.title || 'Post'}</strong>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                By {data.post.author?.fullName || 'Student'} {data.post.author?.level ? `(${data.post.author.level})` : ''}
+              </div>
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{data.post.content}</p>
             </div>
           ) : (

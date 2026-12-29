@@ -19,12 +19,15 @@ export function AdminContentPanel({ token, onFeedback }) {
   const [posts, setPosts] = useState([]);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [busyId, setBusyId] = useState('');
   const [reasonById, setReasonById] = useState({});
   const reqIdRef = useRef(0);
 
   const load = async () => {
     const reqId = ++reqIdRef.current;
     setLoading(true);
+    setLoadError('');
     try {
       if (subTab === 'posts') {
         const res = await fetchAdminPosts(token, search);
@@ -37,6 +40,7 @@ export function AdminContentPanel({ token, onFeedback }) {
       }
     } catch (err) {
       if (reqId !== reqIdRef.current) return;
+      setLoadError(err.message || 'Failed to load content.');
       onFeedback?.('error', err.message);
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
@@ -65,6 +69,7 @@ export function AdminContentPanel({ token, onFeedback }) {
             <input
               type="text"
               placeholder={`Search ${subTab}...`}
+              aria-label={`Search ${subTab}`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="ui-select"
@@ -79,6 +84,11 @@ export function AdminContentPanel({ token, onFeedback }) {
 
       {loading ? (
         <SkeletonList count={3} lines={2} />
+      ) : loadError ? (
+        <div className="card" style={{ margin: 0 }}>
+          <p style={{ color: 'var(--error-text)', fontSize: '13px', margin: '0 0 10px' }} role="alert">{loadError}</p>
+          <button type="button" className="btn-primary btn-sm" onClick={load}>Retry</button>
+        </div>
       ) : subTab === 'posts' ? (
         posts.length === 0 ? (
           <EmptyState title="No posts found" description="Try adjusting your search query." />
@@ -100,6 +110,7 @@ export function AdminContentPanel({ token, onFeedback }) {
                   <input
                     type="text"
                     placeholder="Removal reason..."
+                    aria-label={`Removal reason for ${p.title || 'post'}`}
                     value={reasonById[p._id] || ''}
                     onChange={(e) => setReasonById((prev) => ({ ...prev, [p._id]: e.target.value }))}
                     className="ui-select"
@@ -107,14 +118,18 @@ export function AdminContentPanel({ token, onFeedback }) {
                   />
                   <button
                     type="button"
-                    className="btn-danger"
+                    className="btn-primary btn-sm btn-danger"
+                    disabled={busyId === p._id}
                     onClick={async () => {
+                      setBusyId(p._id);
                       try {
                         await deleteAdminPost(token, p._id, reasonById[p._id]);
                         setPosts((prev) => prev.filter((x) => x._id !== p._id));
                         onFeedback?.('success', 'Post moved to Trash and author notified.');
                       } catch (err) {
                         onFeedback?.('error', err.message);
+                      } finally {
+                        setBusyId('');
                       }
                     }}
                   >
@@ -140,14 +155,18 @@ export function AdminContentPanel({ token, onFeedback }) {
               <div className="admin-row-actions">
                 <button
                   type="button"
-                  className="btn-danger"
+                  className="btn-primary btn-sm btn-danger"
+                  disabled={busyId === c._id}
                   onClick={async () => {
+                    setBusyId(c._id);
                     try {
                       await deleteAdminComment(token, c._id);
                       setComments((prev) => prev.filter((x) => x._id !== c._id));
                       onFeedback?.('success', 'Comment moved to Trash.');
                     } catch (err) {
                       onFeedback?.('error', err.message);
+                    } finally {
+                      setBusyId('');
                     }
                   }}
                 >
@@ -167,17 +186,21 @@ export function AdminVaultPanel({ token, onFeedback }) {
   const [onlyUnverifiedOfficial, setOnlyUnverifiedOfficial] = useState(false);
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [busyId, setBusyId] = useState('');
   const reqIdRef = useRef(0);
 
   const load = async () => {
     const reqId = ++reqIdRef.current;
     setLoading(true);
+    setLoadError('');
     try {
       const res = await fetchAdminMaterials(token, search, onlyUnverifiedOfficial);
       if (reqId !== reqIdRef.current) return;
       setMaterials(res.materials || []);
     } catch (err) {
       if (reqId !== reqIdRef.current) return;
+      setLoadError(err.message || 'Failed to load Vault materials.');
       onFeedback?.('error', err.message);
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
@@ -195,6 +218,7 @@ export function AdminVaultPanel({ token, onFeedback }) {
         <input
           type="text"
           placeholder="Search title, course code, lecturer..."
+          aria-label="Search Vault materials"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="ui-select"
@@ -215,6 +239,11 @@ export function AdminVaultPanel({ token, onFeedback }) {
 
       {loading ? (
         <SkeletonList count={3} lines={2} />
+      ) : loadError ? (
+        <div className="card" style={{ margin: 0 }}>
+          <p style={{ color: 'var(--error-text)', fontSize: '13px', margin: '0 0 10px' }} role="alert">{loadError}</p>
+          <button type="button" className="btn-primary btn-sm" onClick={load}>Retry</button>
+        </div>
       ) : materials.length === 0 ? (
         <EmptyState title="Vault queue is clear" description="No materials match your filter." />
       ) : (
@@ -235,13 +264,28 @@ export function AdminVaultPanel({ token, onFeedback }) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
+                  disabled={busyId === m._id}
                   onClick={async () => {
+                    setBusyId(m._id);
                     try {
                       const res = await toggleVerifyAdminMaterial(token, m._id);
-                      setMaterials((prev) => prev.map((x) => (x._id === m._id ? { ...x, isVerifiedOfficial: res.material?.isVerifiedOfficial } : x)));
-                      onFeedback?.('success', res.material?.isVerifiedOfficial ? 'Marked Verified Official.' : 'Verification removed.');
+                      const updated = res.material;
+                      if (onlyUnverifiedOfficial && updated?.isVerifiedOfficial) {
+                        setMaterials((prev) => prev.filter((x) => x._id !== m._id));
+                      } else if (updated) {
+                        setMaterials((prev) =>
+                          prev.map((x) =>
+                            x._id === m._id
+                              ? { ...x, ...updated, uploader: updated.uploader?.fullName ? updated.uploader : x.uploader }
+                              : x
+                          )
+                        );
+                      }
+                      onFeedback?.('success', updated?.isVerifiedOfficial ? 'Marked Verified Official.' : 'Verification removed.');
                     } catch (err) {
                       onFeedback?.('error', err.message);
+                    } finally {
+                      setBusyId('');
                     }
                   }}
                 >
@@ -249,14 +293,18 @@ export function AdminVaultPanel({ token, onFeedback }) {
                 </button>
                 <button
                   type="button"
-                  className="btn-danger"
+                  className="btn-primary btn-sm btn-danger"
+                  disabled={busyId === m._id}
                   onClick={async () => {
+                    setBusyId(m._id);
                     try {
                       await deleteAdminMaterial(token, m._id);
                       setMaterials((prev) => prev.filter((x) => x._id !== m._id));
                       onFeedback?.('success', 'Material moved to Trash.');
                     } catch (err) {
                       onFeedback?.('error', err.message);
+                    } finally {
+                      setBusyId('');
                     }
                   }}
                 >
@@ -274,13 +322,17 @@ export function AdminVaultPanel({ token, onFeedback }) {
 export function AdminTrashPanel({ token, onFeedback }) {
   const [trash, setTrash] = useState({ posts: [], comments: [], materials: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [busyKey, setBusyKey] = useState('');
 
   const load = async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await fetchAdminTrash(token);
       setTrash(res.trash || { posts: [], comments: [], materials: [] });
     } catch (err) {
+      setLoadError(err.message || 'Failed to load Trash.');
       onFeedback?.('error', err.message);
     } finally {
       setLoading(false);
@@ -292,6 +344,8 @@ export function AdminTrashPanel({ token, onFeedback }) {
   }, [token]);
 
   const restore = async (type, id) => {
+    const key = `${type}:${id}`;
+    setBusyKey(key);
     try {
       await restoreAdminTrashItem(token, type, id);
       setTrash((prev) => ({
@@ -301,69 +355,90 @@ export function AdminTrashPanel({ token, onFeedback }) {
       onFeedback?.('success', `Restored ${type} successfully.`);
     } catch (err) {
       onFeedback?.('error', err.message);
+    } finally {
+      setBusyKey('');
     }
   };
 
-  if (loading) return <SkeletonList count={3} lines={1} />;
-
   const total = (trash.posts?.length || 0) + (trash.comments?.length || 0) + (trash.materials?.length || 0);
-  if (total === 0) {
-    return <EmptyState title="Trash is empty" description="Deleted posts, comments, and Vault materials can be restored here." />;
-  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }} data-testid="admin-trash-panel">
-      {trash.posts?.length > 0 && (
-        <div>
-          <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Deleted Posts ({trash.posts.length})</h4>
-          <div className="admin-list">
-            {trash.posts.map((p) => (
-              <div key={p._id} className="admin-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong>{p.title || String(p.content || '').slice(0, 70)}</strong>
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>By {p.author?.fullName || 'Student'}</div>
-                </div>
-                <button type="button" className="btn-secondary btn-sm" onClick={() => restore('post', p._id)}>
-                  <RotateCcw size={12} /> Restore
-                </button>
-              </div>
-            ))}
-          </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+          {loading ? 'Loading deleted items...' : `${total} item(s) in Trash`}
+        </span>
+        <button type="button" className="btn-secondary btn-sm" onClick={load} disabled={loading} aria-label="Refresh trash">
+          <RefreshCw size={13} /> Refresh
+        </button>
+      </div>
+
+      {loading ? (
+        <SkeletonList count={3} lines={1} />
+      ) : loadError ? (
+        <div className="card" style={{ margin: 0 }}>
+          <p style={{ color: 'var(--error-text)', fontSize: '13px', margin: '0 0 10px' }} role="alert">{loadError}</p>
+          <button type="button" className="btn-primary btn-sm" onClick={load}>Retry</button>
         </div>
-      )}
-      {trash.comments?.length > 0 && (
-        <div>
-          <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Deleted Comments ({trash.comments.length})</h4>
-          <div className="admin-list">
-            {trash.comments.map((c) => (
-              <div key={c._id} className="admin-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <span>{String(c.content || '').slice(0, 120)}</span>
-                </div>
-                <button type="button" className="btn-secondary btn-sm" onClick={() => restore('comment', c._id)}>
-                  <RotateCcw size={12} /> Restore
-                </button>
+      ) : total === 0 ? (
+        <EmptyState title="Trash is empty" description="Deleted posts, comments, and Vault materials can be restored here." />
+      ) : (
+        <>
+          {trash.posts?.length > 0 && (
+            <div>
+              <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Deleted Posts ({trash.posts.length})</h4>
+              <div className="admin-list">
+                {trash.posts.map((p) => (
+                  <div key={p._id} className="admin-row">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong>{p.title || String(p.content || '').slice(0, 70)}</strong>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                        By {p.author?.fullName || 'Student'}{p.deleteReason ? ` · ${p.deleteReason}` : ''}
+                      </div>
+                    </div>
+                    <button type="button" className="btn-secondary btn-sm" disabled={busyKey === `post:${p._id}`} onClick={() => restore('post', p._id)}>
+                      <RotateCcw size={12} /> Restore
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {trash.materials?.length > 0 && (
-        <div>
-          <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Deleted Vault Materials ({trash.materials.length})</h4>
-          <div className="admin-list">
-            {trash.materials.map((m) => (
-              <div key={m._id} className="admin-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong>{m.title}</strong> ({m.courseCode})
-                </div>
-                <button type="button" className="btn-secondary btn-sm" onClick={() => restore('material', m._id)}>
-                  <RotateCcw size={12} /> Restore
-                </button>
+            </div>
+          )}
+          {trash.comments?.length > 0 && (
+            <div>
+              <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Deleted Comments ({trash.comments.length})</h4>
+              <div className="admin-list">
+                {trash.comments.map((c) => (
+                  <div key={c._id} className="admin-row">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span>{String(c.content || '').slice(0, 120)}</span>
+                    </div>
+                    <button type="button" className="btn-secondary btn-sm" disabled={busyKey === `comment:${c._id}`} onClick={() => restore('comment', c._id)}>
+                      <RotateCcw size={12} /> Restore
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          )}
+          {trash.materials?.length > 0 && (
+            <div>
+              <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Deleted Vault Materials ({trash.materials.length})</h4>
+              <div className="admin-list">
+                {trash.materials.map((m) => (
+                  <div key={m._id} className="admin-row">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong>{m.title}</strong> ({m.courseCode})
+                    </div>
+                    <button type="button" className="btn-secondary btn-sm" disabled={busyKey === `material:${m._id}`} onClick={() => restore('material', m._id)}>
+                      <RotateCcw size={12} /> Restore
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

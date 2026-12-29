@@ -6,12 +6,16 @@ function getAuthHeaders(token) {
   return headers;
 }
 
+async function parseJson(res) {
+  return res.json().catch(() => ({}));
+}
+
 export async function fetchAdminMetrics({ token } = {}) {
   const res = await fetch(`${API_BASE}/admin/metrics`, {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to fetch admin metrics');
   return data;
 }
@@ -25,28 +29,28 @@ export async function fetchVerificationQueue({ status = 'pending', level, token 
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to fetch verification queue');
   return data;
 }
 
 export async function approveVerification(id, { token } = {}) {
-  const res = await fetch(`${API_BASE}/admin/verifications/${id}/approve`, {
+  const res = await fetch(`${API_BASE}/admin/verifications/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to approve verification');
   return data;
 }
 
 export async function rejectVerification(id, reason, { token } = {}) {
-  const res = await fetch(`${API_BASE}/admin/verifications/${id}/reject`, {
+  const res = await fetch(`${API_BASE}/admin/verifications/${encodeURIComponent(id)}/reject`, {
     method: 'POST',
     headers: getAuthHeaders(token),
     body: JSON.stringify({ reason })
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to reject verification');
   return data;
 }
@@ -57,7 +61,7 @@ export async function bulkVerifications(ids, action, reason = '', { token } = {}
     headers: getAuthHeaders(token),
     body: JSON.stringify({ ids, action, reason })
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Bulk verification action failed');
   return data;
 }
@@ -77,28 +81,28 @@ export async function fetchPlatformUsers({ role, level, department, verification
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to fetch users');
   return data;
 }
 
 export async function updateUserRole(id, role, { token } = {}) {
-  const res = await fetch(`${API_BASE}/admin/users/${id}/role`, {
+  const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(id)}/role`, {
     method: 'PATCH',
     headers: getAuthHeaders(token),
     body: JSON.stringify({ role })
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to update user role');
   return data;
 }
 
 export async function toggleUserSuspension(id, { token } = {}) {
-  const res = await fetch(`${API_BASE}/admin/users/${id}/suspend`, {
+  const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(id)}/suspend`, {
     method: 'PATCH',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to toggle suspension');
   return data;
 }
@@ -113,7 +117,7 @@ export async function fetchAuditLogs({ action, page = 1, limit = 25, token } = {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to fetch audit logs');
   return data;
 }
@@ -124,7 +128,7 @@ export async function sendAdminBroadcast({ message, level = 'All Levels', depart
     headers: getAuthHeaders(token),
     body: JSON.stringify({ message, level, department })
   });
-  const data = await res.json();
+  const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || 'Failed to send broadcast');
   return data;
 }

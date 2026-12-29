@@ -6,7 +6,10 @@ const Material = require('../models/Material');
 const Announcement = require('../models/Announcement');
 const Report = require('../models/Report');
 const AuditLog = require('../models/AuditLog');
+const { getTursoClient } = require('../config/turso');
 const { recordAudit } = require('../services/auditService');
+const { awardPoints } = require('../services/pointsService');
+const { isProtectedSuperAdmin } = require('../utils/permissions');
 const { sendNotification } = require('./notificationController');
 const { USER_ROLES, VERIFICATION_STATUS } = require('@pharmalink/shared');
 
@@ -26,8 +29,8 @@ async function getAdminMetrics(req, res, next) {
       totalAnnouncements,
       pendingReports
     ] = await Promise.all([
-      User.countDocuments({ isSuspended: { $ne: true } }),
-      User.countDocuments({ verificationStatus: VERIFICATION_STATUS.VERIFIED, isSuspended: { $ne: true } }),
+      User.countDocuments({ isSuspended: { $ne: true }, isDeleted: { $ne: true } }),
+      User.countDocuments({ verificationStatus: VERIFICATION_STATUS.VERIFIED, isSuspended: { $ne: true }, isDeleted: { $ne: true } }),
       VerificationRequest.countDocuments({ status: VERIFICATION_STATUS.PENDING }),
       Post.countDocuments({ isDeleted: { $ne: true } }),
       Comment.countDocuments({ isDeleted: { $ne: true } }),
@@ -136,11 +139,33 @@ async function approveVerification(req, res, next) {
       });
     }
 
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claim = await db.execute({
+      sql: `UPDATE verification_requests
+            SET data = json_set(data, '$.status', ?, '$.reviewedBy', ?, '$.reviewedAt', ?, '$.rejectionReason', NULL),
+                updated_at = ?
+            WHERE id = ? AND json_extract(data, '$.status') = ?`,
+      args: [
+        VERIFICATION_STATUS.VERIFIED,
+        String(adminUser._id),
+        nowIso,
+        nowIso,
+        String(verification._id),
+        VERIFICATION_STATUS.PENDING
+      ]
+    });
+    if ((claim.rowsAffected || 0) !== 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'This request has already been reviewed. Please refresh the queue.'
+      });
+    }
+
     verification.status = VERIFICATION_STATUS.VERIFIED;
     verification.reviewedBy = adminUser._id;
-    verification.reviewedAt = new Date();
+    verification.reviewedAt = new Date(nowIso);
     verification.rejectionReason = null;
-    await verification.save();
 
     const updateFields = { verificationStatus: VERIFICATION_STATUS.VERIFIED };
     if (verification.department && !student.department) {
@@ -150,10 +175,15 @@ async function approveVerification(req, res, next) {
       updateFields.avatar = verification.studentPhotoUrl;
     }
 
-    // Update student user record
+    // Update student user record and record canonical point transaction
     await User.findByIdAndUpdate(verification.user, {
       $set: updateFields,
-      $inc: { 'stats.reputationPoints': 10 } // Bonus on verification
+      $inc: { 'stats.reputationPoints': 10 }
+    });
+    await awardPoints(verification.user, 'verification_bonus', {
+      points: 10,
+      dedupeKey: String(verification._id),
+      reason: 'Student verification bonus'
     });
 
     await recordAudit({
@@ -225,11 +255,34 @@ async function rejectVerification(req, res, next) {
       });
     }
 
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claim = await db.execute({
+      sql: `UPDATE verification_requests
+            SET data = json_set(data, '$.status', ?, '$.rejectionReason', ?, '$.reviewedBy', ?, '$.reviewedAt', ?),
+                updated_at = ?
+            WHERE id = ? AND json_extract(data, '$.status') = ?`,
+      args: [
+        VERIFICATION_STATUS.REJECTED,
+        rawReason,
+        String(adminUser._id),
+        nowIso,
+        nowIso,
+        String(verification._id),
+        VERIFICATION_STATUS.PENDING
+      ]
+    });
+    if ((claim.rowsAffected || 0) !== 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'This request has already been reviewed. Please refresh the queue.'
+      });
+    }
+
     verification.status = VERIFICATION_STATUS.REJECTED;
     verification.rejectionReason = rawReason;
     verification.reviewedBy = adminUser._id;
-    verification.reviewedAt = new Date();
-    await verification.save();
+    verification.reviewedAt = new Date(nowIso);
 
     await User.findByIdAndUpdate(verification.user, {
       $set: { verificationStatus: VERIFICATION_STATUS.REJECTED }
@@ -277,7 +330,7 @@ async function listUsers(req, res, next) {
       limit = 20
     } = req.query;
 
-    const query = {};
+    const query = { isDeleted: { $ne: true } };
     if (role && role !== 'all') query.role = role;
     if (level && level !== 'all') query.level = level;
     if (department && department !== 'all') query.department = String(department).toUpperCase();
@@ -318,13 +371,6 @@ async function listUsers(req, res, next) {
   }
 }
 
-function isProtectedSuperAdmin(user) {
-  if (!user) return false;
-  if (user.isSuperAdmin) return true;
-  const superEmail = String(process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
-  return Boolean(superEmail && String(user.email || '').trim().toLowerCase() === superEmail);
-}
-
 /**
  * Update User Role
  * PATCH /api/admin/users/:id/role
@@ -354,6 +400,12 @@ async function updateUserRole(req, res, next) {
       return res.status(403).json({
         success: false,
         message: 'The Super Admin account cannot be demoted.'
+      });
+    }
+    if (String(req.user._id) === String(id) && role !== USER_ROLES.ADMIN && !isProtectedSuperAdmin(req.user)) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot demote your own administrator account.'
       });
     }
 
@@ -409,8 +461,14 @@ async function toggleUserSuspension(req, res, next) {
       });
     }
 
-    user.isSuspended = !user.isSuspended;
-    await user.save();
+    const nextSuspended = !user.isSuspended;
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE users SET data = json_set(data, '$.isSuspended', json(?)), updated_at = ? WHERE id = ?`,
+      args: [nextSuspended ? 'true' : 'false', nowIso, String(user._id)]
+    });
+    user.isSuspended = nextSuspended;
 
     await recordAudit({
       actor: req.user,
@@ -444,7 +502,15 @@ async function bulkVerifications(req, res, next) {
     if (!['approve', 'reject'].includes(action)) {
       return res.status(400).json({ success: false, message: 'Invalid bulk action. Must be approve or reject.' });
     }
+    const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 300) : '';
+    if (action === 'reject' && cleanReason.length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a clear rejection reason (at least 5 characters) for bulk rejection.'
+      });
+    }
 
+    const db = getTursoClient();
     const uniqueIds = [...new Set(ids.map(String))].slice(0, 50);
     let processed = 0;
     let skipped = 0;
@@ -463,13 +529,27 @@ async function bulkVerifications(req, res, next) {
         continue;
       }
 
-      verification.status = action === 'approve' ? VERIFICATION_STATUS.VERIFIED : VERIFICATION_STATUS.REJECTED;
-      verification.reviewedBy = req.user._id;
-      verification.reviewedAt = new Date();
-      if (action === 'reject') {
-        verification.rejectionReason = String(reason || 'Document could not be verified.').trim().slice(0, 300);
+      const nowIso = new Date().toISOString();
+      const nextStatus = action === 'approve' ? VERIFICATION_STATUS.VERIFIED : VERIFICATION_STATUS.REJECTED;
+      const claim = action === 'approve'
+        ? await db.execute({
+            sql: `UPDATE verification_requests
+                  SET data = json_set(data, '$.status', ?, '$.reviewedBy', ?, '$.reviewedAt', ?, '$.rejectionReason', NULL),
+                      updated_at = ?
+                  WHERE id = ? AND json_extract(data, '$.status') = ?`,
+            args: [nextStatus, String(req.user._id), nowIso, nowIso, String(verification._id), VERIFICATION_STATUS.PENDING]
+          })
+        : await db.execute({
+            sql: `UPDATE verification_requests
+                  SET data = json_set(data, '$.status', ?, '$.reviewedBy', ?, '$.reviewedAt', ?, '$.rejectionReason', ?),
+                      updated_at = ?
+                  WHERE id = ? AND json_extract(data, '$.status') = ?`,
+            args: [nextStatus, String(req.user._id), nowIso, cleanReason, nowIso, String(verification._id), VERIFICATION_STATUS.PENDING]
+          });
+      if ((claim.rowsAffected || 0) !== 1) {
+        skipped += 1;
+        continue;
       }
-      await verification.save();
 
       if (action === 'approve') {
         const updateSet = { verificationStatus: VERIFICATION_STATUS.VERIFIED };
@@ -478,6 +558,11 @@ async function bulkVerifications(req, res, next) {
         await User.findByIdAndUpdate(student._id, {
           $set: updateSet,
           $inc: { 'stats.reputationPoints': 10 }
+        });
+        await awardPoints(student._id, 'verification_bonus', {
+          points: 10,
+          dedupeKey: String(verification._id),
+          reason: 'Student verification bonus'
         });
       } else {
         await User.findByIdAndUpdate(student._id, {
@@ -491,7 +576,7 @@ async function bulkVerifications(req, res, next) {
         type: action === 'approve' ? 'verification_approved' : 'verification_rejected',
         message: action === 'approve'
           ? 'Your UNILAG Pharmacy student verification has been approved!'
-          : `Your verification was not approved: ${verification.rejectionReason}`
+          : `Your verification was not approved: ${cleanReason}`
       });
       processed += 1;
     }
@@ -564,21 +649,27 @@ async function sendBroadcast(req, res, next) {
       });
     }
 
-    const query = { isSuspended: { $ne: true } };
+    const query = { isSuspended: { $ne: true }, isDeleted: { $ne: true } };
     if (level && level !== 'All Levels' && level !== 'all') query.level = level;
     if (department && department !== 'all') query.department = String(department).toUpperCase();
 
     const recipients = await User.find(query).select('_id');
+    const targets = recipients.filter((r) => String(r._id) !== String(req.user._id));
     let sentCount = 0;
-    for (const r of recipients) {
-      if (String(r._id) === String(req.user._id)) continue;
-      await sendNotification({
-        recipient: r._id,
-        sender: req.user._id,
-        type: 'pans_broadcast',
-        message: trimmed
-      });
-      sentCount += 1;
+    const CHUNK_SIZE = 20;
+    for (let i = 0; i < targets.length; i += CHUNK_SIZE) {
+      const chunk = targets.slice(i, i + CHUNK_SIZE);
+      const results = await Promise.allSettled(
+        chunk.map((r) =>
+          sendNotification({
+            recipient: r._id,
+            sender: req.user._id,
+            type: 'pans_broadcast',
+            message: trimmed
+          })
+        )
+      );
+      sentCount += results.filter((resItem) => resItem.status === 'fulfilled').length;
     }
 
     await recordAudit({

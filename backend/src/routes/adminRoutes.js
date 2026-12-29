@@ -101,12 +101,12 @@ router.post('/content/materials/:id/verify', requireAuth, requireRole('admin', '
 router.delete('/content/materials/:id', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('vault'), deleteAdminMaterial);
 
 // 4, 6, 7, 8, 9. User warnings, temp mute, direct notice, revoke sessions, edit profile, bulk promotion
-router.get('/users/:id/warnings', requireAuth, requireRole('admin', 'moderator'), getUserWarnings);
-router.post('/users/:id/warn', requireAuth, requireRole('admin', 'moderator'), warnOrMuteUser);
-router.post('/users/:id/unmute', requireAuth, requireRole('admin', 'moderator'), unmuteUser);
-router.post('/users/:id/notify', requireAuth, requireRole('admin', 'moderator'), notifyUserDirectly);
+router.get('/users/:id/warnings', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), getUserWarnings);
+router.post('/users/:id/warn', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), warnOrMuteUser);
+router.post('/users/:id/unmute', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), unmuteUser);
+router.post('/users/:id/notify', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), notifyUserDirectly);
 router.post('/users/:id/revoke-sessions', requireAuth, requireRole('admin'), revokeUserSessions);
-router.patch('/users/:id/profile', requireAuth, requireRole('admin'), adminUpdateUserProfile);
+router.patch('/users/:id/profile', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('usersEdit'), adminUpdateUserProfile);
 router.post('/users/promote-levels', requireAuth, requireRole('admin'), promoteCohortLevels);
 router.patch('/users/:id/leaderboard-visibility', requireAuth, requireRole('admin'), toggleLeaderboardVisibility);
 

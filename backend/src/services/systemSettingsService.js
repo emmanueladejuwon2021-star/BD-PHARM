@@ -23,15 +23,11 @@ const DEFAULT_SETTINGS = {
     },
     pans_exec: {
       announcements: true,
-      vaultVerify: true,
-      verifications: false,
-      reports: false
+      vaultVerify: true
     },
     level_rep: {
       announcements: true,
-      vaultVerify: true,
-      verifications: false,
-      reports: false
+      vaultVerify: true
     }
   }
 };

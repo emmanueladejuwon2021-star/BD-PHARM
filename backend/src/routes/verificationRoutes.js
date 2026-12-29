@@ -5,7 +5,7 @@ const {
   listVerificationRequests,
   reviewVerificationRequest
 } = require('../controllers/verificationController');
-const { requireAuth, requireRole, requireVerified } = require('../middleware/authMiddleware');
+const { requireAuth, requireRole, requireRolePermission, requireVerified } = require('../middleware/authMiddleware');
 const { USER_ROLES } = require('@pharmalink/shared');
 
 const router = express.Router();
@@ -27,6 +27,7 @@ router.get(
   '/requests',
   requireAuth,
   requireRole(USER_ROLES.ADMIN, USER_ROLES.MODERATOR),
+  requireRolePermission('verifications'),
   listVerificationRequests
 );
 
@@ -34,6 +35,7 @@ router.patch(
   '/requests/:id/review',
   requireAuth,
   requireRole(USER_ROLES.ADMIN, USER_ROLES.MODERATOR),
+  requireRolePermission('verifications'),
   reviewVerificationRequest
 );
 

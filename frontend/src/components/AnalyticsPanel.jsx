@@ -24,8 +24,10 @@ export default function AnalyticsPanel({ token, embedded = false }) {
   const [days, setDays] = useState(30);
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [seriesLoading, setSeriesLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
+  const seriesReqIdRef = React.useRef(0);
 
   async function loadSummary() {
     if (!token) return;
@@ -43,15 +45,22 @@ export default function AnalyticsPanel({ token, embedded = false }) {
 
   async function loadSeries(selectedMetric = metric, selectedDays = days) {
     if (!token) return;
+    const reqId = ++seriesReqIdRef.current;
+    setSeriesLoading(true);
     try {
       const data = await fetchAnalyticsTimeSeries({
         metric: selectedMetric,
         days: selectedDays,
         token
       });
+      if (reqId !== seriesReqIdRef.current) return;
       setPoints(data.points || []);
     } catch (err) {
+      if (reqId !== seriesReqIdRef.current) return;
+      setPoints([]);
       setError(err.message || 'Failed to load time series.');
+    } finally {
+      if (reqId === seriesReqIdRef.current) setSeriesLoading(false);
     }
   }
 
@@ -86,6 +95,7 @@ export default function AnalyticsPanel({ token, embedded = false }) {
   }
 
   const maxCount = Math.max(1, ...points.map((p) => p.count));
+  const totalInRange = points.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
 
   return (
     <div className={embedded ? '' : 'admin-workspace'} data-testid="analytics-panel">
@@ -104,7 +114,7 @@ export default function AnalyticsPanel({ token, embedded = false }) {
               loadSummary();
               loadSeries();
             }}
-            disabled={loading || !token}
+            disabled={loading || seriesLoading || !token}
           >
             <RefreshCw size={13} /> Refresh
           </button>
@@ -128,7 +138,7 @@ export default function AnalyticsPanel({ token, embedded = false }) {
       </div>
 
       {error && (
-        <div className="alert-box error" style={{ marginBottom: '12px' }}>
+        <div className="alert-box error" role="alert" style={{ marginBottom: '12px' }}>
           {error}
         </div>
       )}
@@ -176,7 +186,14 @@ export default function AnalyticsPanel({ token, embedded = false }) {
 
       <div className="admin-chart-panel">
         <div className="admin-chart-head">
-          <h4 className="admin-chart-title">Activity Time Series</h4>
+          <h4 className="admin-chart-title">
+            Activity Time Series{' '}
+            {!seriesLoading && points.length > 0 && (
+              <span style={{ fontWeight: 400, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                ({totalInRange} total · peak {maxCount}/day)
+              </span>
+            )}
+          </h4>
           <div className="admin-section-actions">
             <select
               value={metric}
@@ -202,31 +219,43 @@ export default function AnalyticsPanel({ token, embedded = false }) {
           </div>
         </div>
 
-        {points.length === 0 ? (
+        {seriesLoading ? (
+          <div className="admin-loading">
+            <Loader2 size={16} className="admin-spin" />
+            <span>Loading chart...</span>
+          </div>
+        ) : points.length === 0 ? (
           <p className="admin-row-meta" style={{ margin: 0 }}>
             No time-series data available yet.
           </p>
         ) : (
-          <div className="admin-chart-bars">
-            {points.map((p) => {
-              const heightPct = Math.round((p.count / maxCount) * 100);
-              return (
-                <div
-                  key={p.date}
-                  title={`${p.date}: ${p.count}`}
-                  className="admin-chart-col"
-                >
+          <>
+            <div className="admin-chart-bars" role="img" aria-label={`${metric} over the last ${days} days, total ${totalInRange}, peak ${maxCount} per day`}>
+              {points.map((p) => {
+                const heightPct = Math.round((p.count / maxCount) * 100);
+                return (
                   <div
-                    className="admin-chart-bar"
-                    style={{
-                      height: `${Math.max(heightPct, p.count > 0 ? 8 : 2)}%`,
-                      opacity: p.count > 0 ? 1 : 0.25
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
+                    key={p.date}
+                    title={`${p.date}: ${p.count}`}
+                    aria-label={`${p.date}: ${p.count}`}
+                    className="admin-chart-col"
+                  >
+                    <div
+                      className="admin-chart-bar"
+                      style={{
+                        height: `${Math.max(heightPct, p.count > 0 ? 8 : 2)}%`,
+                        opacity: p.count > 0 ? 1 : 0.25
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
+              <span>{points[0]?.date}</span>
+              <span>{points[points.length - 1]?.date}</span>
+            </div>
+          </>
         )}
       </div>
     </div>

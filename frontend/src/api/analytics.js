@@ -11,7 +11,7 @@ export async function fetchAnalyticsSummary({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Failed to fetch analytics summary');
   return data;
 }
@@ -25,7 +25,7 @@ export async function fetchAnalyticsTimeSeries({ metric = 'users', days = 30, to
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Failed to fetch analytics time series');
   return data;
 }

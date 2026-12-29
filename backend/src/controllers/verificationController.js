@@ -241,25 +241,55 @@ async function reviewVerificationRequest(req, res, next) {
       });
     }
 
+    const { getTursoClient } = require('../config/turso');
     const { recordAudit } = require('../services/auditService');
+    const { awardPoints } = require('../services/pointsService');
     const { sendNotification } = require('./notificationController');
+    const db = getTursoClient();
+    const nowIso = new Date().toISOString();
 
     if (action === 'approve') {
+      const cleanNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
+      const claim = await db.execute({
+        sql: `UPDATE verification_requests
+              SET data = json_set(data, '$.status', ?, '$.rejectionReason', NULL, '$.adminNotes', ?, '$.reviewedBy', ?, '$.reviewedAt', ?),
+                  updated_at = ?
+              WHERE id = ? AND json_extract(data, '$.status') = ?`,
+        args: [
+          VERIFICATION_STATUS.VERIFIED,
+          cleanNotes,
+          String(req.user._id),
+          nowIso,
+          nowIso,
+          String(verificationRequest._id),
+          VERIFICATION_STATUS.PENDING
+        ]
+      });
+      if ((claim.rowsAffected || 0) !== 1) {
+        return res.status(409).json({
+          success: false,
+          message: 'This verification request has already been reviewed.'
+        });
+      }
+
       verificationRequest.status = VERIFICATION_STATUS.VERIFIED;
       verificationRequest.rejectionReason = null;
-      verificationRequest.adminNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
+      verificationRequest.adminNotes = cleanNotes;
       verificationRequest.reviewedBy = req.user._id;
-      verificationRequest.reviewedAt = new Date();
-      await verificationRequest.save();
+      verificationRequest.reviewedAt = new Date(nowIso);
 
-      student.verificationStatus = VERIFICATION_STATUS.VERIFIED;
-      if (!student.department && verificationRequest.department) student.department = verificationRequest.department;
-      if (!student.avatar && verificationRequest.studentPhotoUrl) student.avatar = verificationRequest.studentPhotoUrl;
-      student.stats = {
-        ...(student.stats || {}),
-        reputationPoints: (Number(student.stats?.reputationPoints) || 0) + 10
-      };
-      await student.save();
+      const userSets = { verificationStatus: VERIFICATION_STATUS.VERIFIED };
+      if (!student.department && verificationRequest.department) userSets.department = verificationRequest.department;
+      if (!student.avatar && verificationRequest.studentPhotoUrl) userSets.avatar = verificationRequest.studentPhotoUrl;
+      await User.findByIdAndUpdate(student._id, {
+        $set: userSets,
+        $inc: { 'stats.reputationPoints': 10 }
+      });
+      await awardPoints(student._id, 'verification_bonus', {
+        points: 10,
+        dedupeKey: String(verificationRequest._id),
+        reason: 'Student verification bonus'
+      });
 
       await sendNotification({
         recipient: student._id,
@@ -282,15 +312,39 @@ async function reviewVerificationRequest(req, res, next) {
       });
     } else {
       const cleanReason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+      const cleanNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
+      const claim = await db.execute({
+        sql: `UPDATE verification_requests
+              SET data = json_set(data, '$.status', ?, '$.rejectionReason', ?, '$.adminNotes', ?, '$.reviewedBy', ?, '$.reviewedAt', ?),
+                  updated_at = ?
+              WHERE id = ? AND json_extract(data, '$.status') = ?`,
+        args: [
+          VERIFICATION_STATUS.REJECTED,
+          cleanReason,
+          cleanNotes,
+          String(req.user._id),
+          nowIso,
+          nowIso,
+          String(verificationRequest._id),
+          VERIFICATION_STATUS.PENDING
+        ]
+      });
+      if ((claim.rowsAffected || 0) !== 1) {
+        return res.status(409).json({
+          success: false,
+          message: 'This verification request has already been reviewed.'
+        });
+      }
+
       verificationRequest.status = VERIFICATION_STATUS.REJECTED;
       verificationRequest.rejectionReason = cleanReason;
-      verificationRequest.adminNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
+      verificationRequest.adminNotes = cleanNotes;
       verificationRequest.reviewedBy = req.user._id;
-      verificationRequest.reviewedAt = new Date();
-      await verificationRequest.save();
+      verificationRequest.reviewedAt = new Date(nowIso);
 
-      student.verificationStatus = VERIFICATION_STATUS.REJECTED;
-      await student.save();
+      await User.findByIdAndUpdate(student._id, {
+        $set: { verificationStatus: VERIFICATION_STATUS.REJECTED }
+      });
 
       await sendNotification({
         recipient: student._id,

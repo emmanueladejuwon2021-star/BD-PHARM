@@ -43,10 +43,10 @@ async function buildSummary() {
     comments, likes, relinks, bookmarks,
     reportsByStatus, reportsByReason
   ] = await Promise.all([
-    User.countDocuments({}),
-    groupCount(User, 'role'),
-    groupCount(User, 'verificationStatus'),
-    User.countDocuments({ isSuspended: true }),
+    User.countDocuments({ isDeleted: { $ne: true } }),
+    groupCount(User, 'role', { isDeleted: { $ne: true } }),
+    groupCount(User, 'verificationStatus', { isDeleted: { $ne: true } }),
+    User.countDocuments({ isSuspended: true, isDeleted: { $ne: true } }),
     groupCount(VerificationRequest, 'status'),
     Post.countDocuments(live),
     groupCount(Post, 'category', live),
