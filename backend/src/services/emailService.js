@@ -6,6 +6,15 @@ function isEmailConfigured() {
   return Boolean((process.env.RESEND_API_KEY || '').trim());
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function sendEmail({ to, subject, html, text }) {
   const apiKey = (process.env.RESEND_API_KEY || '').trim();
   const from = (process.env.EMAIL_FROM || 'BD-Pharm <onboarding@resend.dev>').trim();
@@ -26,7 +35,8 @@ async function sendEmail({ to, subject, html, text }) {
         subject: subject || 'BD-Pharm Notification',
         html: html || undefined,
         text: text || undefined
-      })
+      }),
+      signal: AbortSignal.timeout(8000)
     });
     if (!res.ok) {
       const errBody = await res.text().catch(() => '');
@@ -42,6 +52,8 @@ async function sendEmail({ to, subject, html, text }) {
 
 async function sendPasswordResetEmail({ to, fullName, resetUrl }) {
   const name = fullName || 'Student';
+  const safeName = escapeHtml(name);
+  const safeResetUrl = escapeHtml(resetUrl);
   const subject = 'Reset your BD-Pharm password';
   const text =
     `Hi ${name},\n\n` +
@@ -51,10 +63,10 @@ async function sendPasswordResetEmail({ to, fullName, resetUrl }) {
   const html = `
     <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
       <h2 style="margin:0 0 12px;color:#047857;">BD-Pharm Password Reset</h2>
-      <p style="color:#334155;line-height:1.5;">Hi ${name},</p>
+      <p style="color:#334155;line-height:1.5;">Hi ${safeName},</p>
       <p style="color:#334155;line-height:1.5;">Tap the button below to set a new password. This link can only be used <strong>once</strong> and expires in <strong>1 hour</strong>.</p>
       <p style="margin:22px 0;">
-        <a href="${resetUrl}" style="display:inline-block;background:#047857;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Reset My Password</a>
+        <a href="${safeResetUrl}" style="display:inline-block;background:#047857;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Reset My Password</a>
       </p>
       <p style="color:#64748b;font-size:13px;">If you did not request this, you can safely ignore this email.</p>
     </div>

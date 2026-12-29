@@ -52,7 +52,7 @@ export default function AdminPasswordResetsPanel({ token }) {
     <div className="admin-card" style={{ marginTop: '14px' }} data-testid="admin-password-resets-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
         <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.94rem' }}>
-          <KeyRound size={15} color="var(--primary)" /> Recent Password Reset Links
+          <KeyRound size={15} color="var(--primary-text)" /> Recent Password Reset Links
         </h4>
         <button type="button" className="btn-secondary btn-sm" onClick={loadResets} disabled={loading}>
           <RefreshCw size={12} /> Refresh

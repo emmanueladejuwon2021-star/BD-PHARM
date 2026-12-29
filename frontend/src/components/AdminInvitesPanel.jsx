@@ -91,11 +91,13 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
   async function handleRevoke(id) {
     if (isPreview || !token) return;
     setError('');
+    setSuccessMsg('');
     try {
       const data = await revokeAdminInvite(id, { token });
       setInvites((prev) => prev.map((inv) => (inv._id === id ? data.invite : inv)));
       setSuccessMsg('Invite link revoked.');
     } catch (err) {
+      setSuccessMsg('');
       setError(err.message || 'Failed to revoke invite link.');
     }
   }
@@ -212,7 +214,7 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600 }}>
-            <Link2 size={15} color="var(--primary)" />
+            <Link2 size={15} color="var(--primary-text)" />
             <span>Share this link now - for security, it will not be shown again:</span>
           </div>
           <input

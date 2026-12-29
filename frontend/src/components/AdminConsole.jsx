@@ -107,16 +107,23 @@ const REJECT_PRESETS = [
 function isSafePreviewUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/uploads/')) return true;
+  if (trimmed.startsWith('/uploads/') && !trimmed.includes('..')) return true;
   if (/^data:(image\/(jpeg|jpg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
     return true;
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'https:';
   } catch {
     return false;
   }
+}
+
+function isInlinePdfUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return true;
+  return trimmed.startsWith('/uploads/') && !trimmed.includes('..') && /\.pdf(\?.*)?$/i.test(trimmed);
 }
 
 function isImagePreviewUrl(url) {
@@ -803,7 +810,7 @@ export default function AdminConsole({
         <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Admin navigation">
           <div className="admin-sidebar-brand">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: 700, fontSize: '13.5px' }}>
-              <ShieldAlert size={16} color="var(--primary)" />
+              <ShieldAlert size={16} color="var(--primary-text)" />
               {currentUser?.isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin Console' : 'Mod Console'}
             </span>
             <button type="button" className="btn-icon-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" style={{ display: sidebarOpen ? 'flex' : 'none' }}>
@@ -920,7 +927,7 @@ export default function AdminConsole({
             <div className="admin-header">
               <div className="admin-header-info">
                 <h2 className="admin-title">
-                  <ShieldAlert size={19} color="var(--primary)" />
+                  <ShieldAlert size={19} color="var(--primary-text)" />
                   Administration Console
                 </h2>
                 <p className="admin-subtitle">
@@ -2232,7 +2239,7 @@ export default function AdminConsole({
             <div className="modal-container admin-review-modal">
               <div className="modal-header">
                 <div className="modal-title" id="review-modal-title">
-                  <CheckCircle size={16} color="var(--primary)" />
+                  <CheckCircle size={16} color="var(--primary-text)" />
                   <span>{displayName}</span>
                   {reviewItem.isResubmission && <span className="admin-pill warn">Resubmitted</span>}
                 </div>
@@ -2350,12 +2357,22 @@ export default function AdminConsole({
                               })
                             }
                           />
-                        ) : (
+                        ) : isInlinePdfUrl(reviewItem.documentUrl) ? (
                           <iframe
                             src={reviewItem.documentUrl}
                             title={reviewItem.fileName || reviewItem.documentType}
                             className="admin-review-frame"
+                            referrerPolicy="no-referrer"
                           />
+                        ) : (
+                          <a
+                            href={reviewItem.documentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="admin-inline-link"
+                          >
+                            <ExternalLink size={13} /> Open proof document in new tab
+                          </a>
                         )
                       ) : (
                         <span className="admin-review-empty">No valid proof document uploaded</span>
@@ -2412,7 +2429,7 @@ export default function AdminConsole({
           <div className="modal-container admin-modal-wide">
             <div className="modal-header">
               <div className="modal-title" id="doc-preview-title">
-                <FileText size={16} color="var(--primary)" />
+                <FileText size={16} color="var(--primary-text)" />
                 <span>{previewDoc.name}</span>
               </div>
               <button type="button" onClick={() => setPreviewDoc(null)} className="btn-icon-close" aria-label="Close document preview">
@@ -2423,11 +2440,25 @@ export default function AdminConsole({
               {isSafePreviewUrl(previewDoc.url) ? (
                 isImagePreviewUrl(previewDoc.url) ? (
                   <img src={previewDoc.url} alt={previewDoc.name} className="admin-preview-img" />
+                ) : isInlinePdfUrl(previewDoc.url) ? (
+                  <iframe
+                    src={previewDoc.url}
+                    title={previewDoc.name}
+                    className="admin-preview-frame"
+                    referrerPolicy="no-referrer"
+                  />
                 ) : (
-                  <iframe src={previewDoc.url} title={previewDoc.name} className="admin-preview-frame" />
+                  <a
+                    href={previewDoc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="admin-inline-link"
+                  >
+                    <ExternalLink size={14} /> Open document in new tab
+                  </a>
                 )
               ) : (
-                <p className="admin-row-meta" style={{ color: 'var(--danger)' }}>
+                <p className="admin-row-meta" style={{ color: 'var(--error-text)' }}>
                   Document URL is invalid or unsafe to preview.
                 </p>
               )}

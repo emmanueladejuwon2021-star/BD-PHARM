@@ -2,16 +2,53 @@ const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const Follow = require('../models/Follow');
+const { getTursoClient } = require('../config/turso');
 
 const MAX_ATTACHMENT_CHARS = 3_800_000; // ~2.8MB binary safely under serverless limit
 const ALLOWED_WALLPAPER_THEMES = ['default', 'emerald', 'midnight', 'ocean', 'sunset', 'lavender', 'paper'];
+
+function isStaffUser(user) {
+  return Boolean(user && (user.isSuperAdmin || ['admin', 'moderator'].includes(user.role)));
+}
+
+function isMutuallyBlocked(userA, userB) {
+  const aId = String(userA?._id || userA?.id || '');
+  const bId = String(userB?._id || userB?.id || '');
+  const aBlocked = Array.isArray(userA?.blockedUsers) ? userA.blockedUsers.map(String) : [];
+  const bBlocked = Array.isArray(userB?.blockedUsers) ? userB.blockedUsers.map(String) : [];
+  return aBlocked.includes(bId) || bBlocked.includes(aId);
+}
+
+async function checkAllowDMs(sender, recipient) {
+  if (isStaffUser(sender)) return { allowed: true };
+  const allowDMs = recipient?.privacy?.allowDMs || 'everyone';
+  if (allowDMs === 'nobody') {
+    return {
+      allowed: false,
+      message: `${recipient.fullName} has turned off direct messages in their privacy settings.`
+    };
+  }
+  if (allowDMs === 'followers') {
+    const peerFollowsMe = await Follow.exists({
+      follower: String(recipient._id),
+      following: String(sender._id)
+    });
+    if (!peerFollowsMe) {
+      return {
+        allowed: false,
+        message: `${recipient.fullName} only accepts messages from people they follow.`
+      };
+    }
+  }
+  return { allowed: true };
+}
 
 function sanitizeAttachment(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const url = typeof raw.url === 'string' ? raw.url.trim() : '';
   if (!url || url.length > MAX_ATTACHMENT_CHARS) return null;
 
-  const isHttps = /^https:\/\//i.test(url);
+  const isHttps = /^https:\/\//i.test(url) && !/["'()\\\s]/.test(url);
   const isImageData = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(url);
   const isVideoData = /^data:video\/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+$/i.test(url);
   const isFileData = /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/vnd\.ms-[a-z]+|text\/plain);base64,[A-Za-z0-9+/=]+$/i.test(url);
@@ -19,15 +56,15 @@ function sanitizeAttachment(raw) {
   if (!isHttps && !isImageData && !isVideoData && !isFileData) return null;
 
   let kind = 'file';
-  if (raw.kind === 'image' || isImageData) kind = 'image';
-  else if (raw.kind === 'video' || isVideoData) kind = 'video';
+  if (isImageData || (!isVideoData && !isFileData && raw.kind === 'image')) kind = 'image';
+  else if (isVideoData || (!isImageData && !isFileData && raw.kind === 'video')) kind = 'video';
 
   return {
     kind,
     url,
     name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 120) : kind,
     mimeType: typeof raw.mimeType === 'string' ? raw.mimeType.trim().slice(0, 80) : '',
-    size: typeof raw.size === 'number' && Number.isFinite(raw.size) ? raw.size : null
+    size: typeof raw.size === 'number' && Number.isFinite(raw.size) && raw.size >= 0 ? raw.size : null
   };
 }
 
@@ -53,8 +90,8 @@ function formatMessageForViewer(msg, viewer, peer) {
     text: isUnsent ? '' : obj.text || '',
     attachment: isUnsent ? null : obj.attachment || null,
     isDeletedForEveryone: isUnsent,
-    isEdited: Boolean(obj.isEdited),
-    editedAt: obj.editedAt || null,
+    isEdited: isUnsent ? false : Boolean(obj.isEdited),
+    editedAt: isUnsent ? null : obj.editedAt || null,
     createdAt: obj.createdAt,
     deliveredAt: obj.deliveredAt || obj.createdAt || null,
     readAt: allowReceipts ? obj.readAt || null : null
@@ -146,15 +183,14 @@ async function getUnreadMessagesCount(req, res, next) {
       if (m.readAt) continue;
 
       const conv = convById.get(String(m.conversation));
-      if (conv) {
-        const hidden = Array.isArray(conv.hiddenFor) ? conv.hiddenFor.map(String) : [];
-        if (hidden.includes(meId)) continue;
-        const clearedAtStr = conv.clearedAt?.[meId] || null;
-        if (clearedAtStr) {
-          const clearedAtMs = new Date(clearedAtStr).getTime();
-          const msgMs = new Date(m.createdAt).getTime();
-          if (clearedAtMs && msgMs <= clearedAtMs) continue;
-        }
+      if (!conv) continue;
+      const hidden = Array.isArray(conv.hiddenFor) ? conv.hiddenFor.map(String) : [];
+      if (hidden.includes(meId)) continue;
+      const clearedAtStr = conv.clearedAt?.[meId] || null;
+      if (clearedAtStr) {
+        const clearedAtMs = new Date(clearedAtStr).getTime();
+        const msgMs = new Date(m.createdAt).getTime();
+        if (clearedAtMs && msgMs <= clearedAtMs) continue;
       }
       count += 1;
     }
@@ -182,16 +218,21 @@ async function getOrCreateConversation(req, res, next) {
     }
 
     const peer = await User.findById(recipientId);
-    if (!peer || peer.isSuspended) {
+    if (!peer || peer.isSuspended || peer.isDeleted) {
       return res.status(404).json({
         success: false,
         message: 'That student account is unavailable for messaging.'
       });
     }
 
-    const meBlocked = Array.isArray(me.blockedUsers) ? me.blockedUsers.map(String) : [];
-    const peerBlocked = Array.isArray(peer.blockedUsers) ? peer.blockedUsers.map(String) : [];
-    if (meBlocked.includes(String(peer._id)) || peerBlocked.includes(meId)) {
+    if (!isStaffUser(peer) && peer.verificationStatus !== 'verified') {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only message verified UNILAG Pharmacy students.'
+      });
+    }
+
+    if (isMutuallyBlocked(me, peer)) {
       return res.status(403).json({
         success: false,
         message: 'Direct messaging is unavailable between these accounts.'
@@ -202,39 +243,43 @@ async function getOrCreateConversation(req, res, next) {
     let conv = await Conversation.findOne({ dmKey });
 
     if (!conv) {
-      // Enforce recipient DM privacy settings (staff can always reach students for support)
-      const isStaff = Boolean(me.isSuperAdmin || ['admin', 'moderator'].includes(me.role));
-      const allowDMs = peer.privacy?.allowDMs || 'everyone';
-      if (!isStaff && allowDMs === 'nobody') {
-        return res.status(403).json({
-          success: false,
-          message: `${peer.fullName} has turned off direct messages in their privacy settings.`
-        });
-      }
-      if (!isStaff && allowDMs === 'followers') {
-        const peerFollowsMe = await Follow.exists({ follower: recipientId, following: meId });
-        if (!peerFollowsMe) {
-          return res.status(403).json({
-            success: false,
-            message: `${peer.fullName} only accepts messages from people they follow.`
-          });
-        }
+      const dmCheck = await checkAllowDMs(me, peer);
+      if (!dmCheck.allowed) {
+        return res.status(403).json({ success: false, message: dmCheck.message });
       }
 
-      conv = await Conversation.create({
-        dmKey,
-        participants: [meId, recipientId],
-        hiddenFor: [],
-        clearedAt: {},
-        wallpapers: {},
-        lastMessageText: '',
-        lastMessageKind: 'text',
-        lastMessageSender: null,
-        lastMessageAt: new Date()
-      });
+      try {
+        conv = await Conversation.create({
+          dmKey,
+          participants: [meId, recipientId],
+          hiddenFor: [],
+          clearedAt: {},
+          wallpapers: {},
+          lastMessageText: '',
+          lastMessageKind: 'text',
+          lastMessageSender: null,
+          lastMessageAt: new Date()
+        });
+      } catch (createErr) {
+        const errMsg = String(createErr?.message || '');
+        const errCode = String(createErr?.code || '').toUpperCase();
+        if (/UNIQUE constraint failed/i.test(errMsg) || errCode.includes('SQLITE_CONSTRAINT')) {
+          conv = await Conversation.findOne({ dmKey });
+        }
+        if (!conv) throw createErr;
+      }
     } else if (Array.isArray(conv.hiddenFor) && conv.hiddenFor.map(String).includes(meId)) {
-      conv.hiddenFor = conv.hiddenFor.map(String).filter((id) => id !== meId);
-      await conv.save();
+      const dmCheck = await checkAllowDMs(me, peer);
+      if (!dmCheck.allowed) {
+        return res.status(403).json({ success: false, message: dmCheck.message });
+      }
+      const nextHidden = conv.hiddenFor.map(String).filter((id) => id !== meId);
+      const nowIso = new Date().toISOString();
+      await getTursoClient().execute({
+        sql: `UPDATE conversations SET data = json_set(data, '$.hiddenFor', json(?)), updated_at = ? WHERE id = ?`,
+        args: [JSON.stringify(nextHidden), nowIso, String(conv._id)]
+      });
+      conv.hiddenFor = nextHidden;
     }
 
     return res.status(200).json({
@@ -254,13 +299,15 @@ async function getOrCreateConversation(req, res, next) {
 
 /**
  * Fetch messages in a conversation & mark incoming as delivered + read
- * GET /api/messages/conversations/:id/messages
+ * GET /api/messages/conversations/:id/messages?limit=50&before=<ISO>
  */
 async function getMessages(req, res, next) {
   try {
     const me = req.user;
     const meId = String(me._id);
     const { id } = req.params;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
+    const beforeMs = req.query.before ? new Date(String(req.query.before)).getTime() : NaN;
 
     const conv = await Conversation.findById(id);
     if (!conv || !(conv.participants || []).map(String).includes(meId)) {
@@ -277,16 +324,24 @@ async function getMessages(req, res, next) {
     const clearedAtMs = clearedAtStr ? new Date(clearedAtStr).getTime() : 0;
 
     const allMsgs = await Message.find({ conversation: id }).sort({ createdAt: 1 });
-    const now = new Date();
-    const toMarkRead = [];
-    const visible = [];
-
+    const filtered = [];
     for (const msg of allMsgs) {
       const deletedFor = Array.isArray(msg.deletedFor) ? msg.deletedFor.map(String) : [];
       if (deletedFor.includes(meId)) continue;
       const msgMs = new Date(msg.createdAt).getTime();
       if (clearedAtMs && msgMs <= clearedAtMs) continue;
+      if (Number.isFinite(beforeMs) && msgMs >= beforeMs) continue;
+      filtered.push(msg);
+    }
 
+    const hasMore = filtered.length > limit;
+    const pageMsgs = hasMore ? filtered.slice(filtered.length - limit) : filtered;
+    const nextCursor = hasMore && pageMsgs[0]?.createdAt ? new Date(pageMsgs[0].createdAt).toISOString() : null;
+
+    const now = new Date();
+    const toMarkRead = [];
+    const visible = [];
+    for (const msg of pageMsgs) {
       if (String(msg.recipient) === meId && !msg.readAt) {
         toMarkRead.push(msg._id);
         msg.deliveredAt = msg.deliveredAt || now;
@@ -310,7 +365,9 @@ async function getMessages(req, res, next) {
       peer: peer.toPublicProfile(),
       peerTyping,
       wallpaper: conv.wallpapers?.[meId] || { type: 'theme', value: 'default' },
-      messages: visible
+      messages: visible,
+      hasMore,
+      nextCursor
     });
   } catch (error) {
     next(error);
@@ -343,20 +400,24 @@ async function sendMessage(req, res, next) {
 
     const peerId = conv.participants.map(String).find((pid) => pid !== meId);
     const peer = await User.findById(peerId);
-    if (!peer || peer.isSuspended) {
+    if (!peer || peer.isSuspended || peer.isDeleted) {
       return res.status(404).json({ success: false, message: 'Recipient is unavailable.' });
     }
 
-    const meBlocked = Array.isArray(me.blockedUsers) ? me.blockedUsers.map(String) : [];
-    const peerBlocked = Array.isArray(peer.blockedUsers) ? peer.blockedUsers.map(String) : [];
-    if (meBlocked.includes(String(peer._id)) || peerBlocked.includes(meId)) {
+    if (isMutuallyBlocked(me, peer)) {
       return res.status(403).json({
         success: false,
         message: 'You cannot send messages because one of you has blocked the other.'
       });
     }
 
+    const dmCheck = await checkAllowDMs(me, peer);
+    if (!dmCheck.allowed) {
+      return res.status(403).json({ success: false, message: dmCheck.message });
+    }
+
     const now = new Date();
+    const nowIso = now.toISOString();
     const message = await Message.create({
       conversation: conv._id,
       sender: meId,
@@ -369,20 +430,24 @@ async function sendMessage(req, res, next) {
       isDeletedForEveryone: false
     });
 
-    // Unhide conversation for both participants on new message
-    conv.hiddenFor = [];
-    conv.lastMessageText = text || (attachment ? `Sent ${attachment.kind === 'image' ? 'a photo' : attachment.kind === 'video' ? 'a video' : attachment.name || 'a file'}` : '');
-    conv.lastMessageKind = attachment ? attachment.kind : 'text';
-    conv.lastMessageSender = meId;
-    conv.lastMessageAt = now;
-    await conv.save();
+    const lastMessageText = text || (attachment ? `Sent ${attachment.kind === 'image' ? 'a photo' : attachment.kind === 'video' ? 'a video' : attachment.name || 'a file'}` : '');
+    const lastMessageKind = attachment ? attachment.kind : 'text';
+
+    // Targeted SQL update so concurrent wallpaper/typing/clearedAt writes are never overwritten
+    await getTursoClient().execute({
+      sql: `UPDATE conversations
+            SET data = json_set(data, '$.hiddenFor', json('[]'), '$.lastMessageText', ?, '$.lastMessageKind', ?, '$.lastMessageSender', ?, '$.lastMessageAt', ?),
+                updated_at = ?
+            WHERE id = ?`,
+      args: [lastMessageText, lastMessageKind, meId, nowIso, nowIso, String(conv._id)]
+    });
 
     // Send outside-app Web Push notification to recipient
     try {
       const { sendPushToUser } = require('../services/pushService');
-      const preview = conv.lastMessageText.length > 110
-        ? `${conv.lastMessageText.slice(0, 107)}...`
-        : conv.lastMessageText;
+      const preview = lastMessageText.length > 110
+        ? `${lastMessageText.slice(0, 107)}...`
+        : lastMessageText;
       sendPushToUser(peerId, {
         title: `New message from ${me.fullName || 'a student'}`,
         body: preview || 'Open BD-Pharm to view this message.',
@@ -436,14 +501,23 @@ async function updateWallpaper(req, res, next) {
       return res.status(404).json({ success: false, message: 'Conversation not found.' });
     }
 
-    const wallpapers = { ...(conv.wallpapers || {}) };
-    wallpapers[meId] = { type, value: rawValue };
-    conv.wallpapers = wallpapers;
-    await conv.save();
+    const wallpaper = { type, value: rawValue };
+    const nowIso = new Date().toISOString();
+    const safeKey = `$.wallpapers."${meId.replace(/"/g, '')}"`;
+    await getTursoClient().execute({
+      sql: `UPDATE conversations
+            SET data = CASE
+              WHEN json_type(data, '$.wallpapers') = 'object' THEN json_set(data, ?, json(?))
+              ELSE json_set(data, '$.wallpapers', json_object(?, json(?)))
+            END,
+            updated_at = ?
+            WHERE id = ?`,
+      args: [safeKey, JSON.stringify(wallpaper), meId, JSON.stringify(wallpaper), nowIso, String(conv._id)]
+    });
 
     return res.status(200).json({
       success: true,
-      wallpaper: wallpapers[meId]
+      wallpaper
     });
   } catch (error) {
     next(error);
@@ -473,15 +547,19 @@ async function deleteMessage(req, res, next) {
       msg.isDeletedForEveryone = true;
       msg.text = '';
       msg.attachment = null;
+      msg.isEdited = false;
+      msg.editedAt = null;
       await msg.save();
 
       const conv = await Conversation.findById(msg.conversation);
       if (conv) {
         const latest = await Message.find({ conversation: conv._id }).sort({ createdAt: -1 }).limit(1);
         if (latest[0] && String(latest[0]._id) === String(msg._id)) {
-          conv.lastMessageText = 'Message unsent';
-          conv.lastMessageKind = 'text';
-          await conv.save();
+          const nowIso = new Date().toISOString();
+          await getTursoClient().execute({
+            sql: `UPDATE conversations SET data = json_set(data, '$.lastMessageText', ?, '$.lastMessageKind', ?), updated_at = ? WHERE id = ?`,
+            args: ['Message unsent', 'text', nowIso, String(conv._id)]
+          });
         }
       }
     } else {
@@ -513,12 +591,18 @@ async function deleteConversation(req, res, next) {
 
     const hidden = new Set((conv.hiddenFor || []).map(String));
     hidden.add(meId);
-    conv.hiddenFor = Array.from(hidden);
-
-    const clearedAt = { ...(conv.clearedAt || {}) };
-    clearedAt[meId] = new Date().toISOString();
-    conv.clearedAt = clearedAt;
-    await conv.save();
+    const nowIso = new Date().toISOString();
+    const safeClearedKey = `$.clearedAt."${meId.replace(/"/g, '')}"`;
+    await getTursoClient().execute({
+      sql: `UPDATE conversations
+            SET data = CASE
+              WHEN json_type(data, '$.clearedAt') = 'object' THEN json_set(data, '$.hiddenFor', json(?), ?, ?)
+              ELSE json_set(data, '$.hiddenFor', json(?), '$.clearedAt', json_object(?, ?))
+            END,
+            updated_at = ?
+            WHERE id = ?`,
+      args: [JSON.stringify(Array.from(hidden)), safeClearedKey, nowIso, JSON.stringify(Array.from(hidden)), meId, nowIso, nowIso, String(conv._id)]
+    });
 
     return res.status(200).json({
       success: true,
@@ -558,6 +642,14 @@ async function editMessage(req, res, next) {
       return res.status(400).json({ success: false, message: 'Cannot edit a deleted message.' });
     }
 
+    const peer = await User.findById(msg.recipient);
+    if (peer && isMutuallyBlocked(me, peer)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You cannot edit messages in a blocked conversation.'
+      });
+    }
+
     msg.text = text;
     msg.isEdited = true;
     msg.editedAt = new Date();
@@ -567,12 +659,14 @@ async function editMessage(req, res, next) {
     if (conv) {
       const latest = await Message.find({ conversation: conv._id }).sort({ createdAt: -1 }).limit(1);
       if (latest[0] && String(latest[0]._id) === String(msg._id)) {
-        conv.lastMessageText = text.slice(0, 120);
-        await conv.save();
+        const nowIso = new Date().toISOString();
+        await getTursoClient().execute({
+          sql: `UPDATE conversations SET data = json_set(data, '$.lastMessageText', ?), updated_at = ? WHERE id = ?`,
+          args: [text.slice(0, 120), nowIso, String(conv._id)]
+        });
       }
     }
 
-    const peer = await User.findById(msg.recipient);
     return res.status(200).json({
       success: true,
       message: formatMessageForViewer(msg, me, peer)
@@ -588,16 +682,32 @@ async function editMessage(req, res, next) {
  */
 async function setTyping(req, res, next) {
   try {
-    const meId = String(req.user._id);
+    const me = req.user;
+    const meId = String(me._id);
     const { id } = req.params;
     const conv = await Conversation.findById(id);
     if (!conv || !(conv.participants || []).map(String).includes(meId)) {
       return res.status(404).json({ success: false, message: 'Conversation not found.' });
     }
-    const typing = { ...(conv.typing || {}) };
-    typing[meId] = req.body?.isTyping === false ? null : new Date().toISOString();
-    conv.typing = typing;
-    await conv.save();
+    const peerId = conv.participants.map(String).find((pid) => pid !== meId);
+    const peer = peerId ? await User.findById(peerId) : null;
+    if (peer && isMutuallyBlocked(me, peer)) {
+      return res.status(200).json({ success: true });
+    }
+
+    const nowIso = new Date().toISOString();
+    const typingValue = req.body?.isTyping === false ? null : nowIso;
+    const safeTypingKey = `$.typing."${meId.replace(/"/g, '')}"`;
+    await getTursoClient().execute({
+      sql: `UPDATE conversations
+            SET data = CASE
+              WHEN json_type(data, '$.typing') = 'object' THEN json_set(data, ?, ?)
+              ELSE json_set(data, '$.typing', json_object(?, ?))
+            END,
+            updated_at = ?
+            WHERE id = ?`,
+      args: [safeTypingKey, typingValue, meId, typingValue, nowIso, String(conv._id)]
+    });
     return res.status(200).json({ success: true });
   } catch (error) {
     next(error);

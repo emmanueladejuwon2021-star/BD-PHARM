@@ -323,7 +323,7 @@ export default function HelpSupportModal({ isOpen, onClose, token, currentUser }
       <div className="modal-content support-modal">
         <div className="support-modal-head">
           <div className="support-modal-title-wrap">
-            <HelpCircle size={19} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+            <HelpCircle size={19} style={{ color: 'var(--primary-text)', flexShrink: 0 }} />
             <h3 className="support-modal-title">Help &amp; Support</h3>
           </div>
           <button type="button" className="btn-icon-close" onClick={onClose} aria-label="Close">
@@ -789,9 +789,14 @@ export default function HelpSupportModal({ isOpen, onClose, token, currentUser }
                               <div className="support-card-meta">
                                 <span className="support-pill info">{formatLabel(fb.type)}</span>
                                 {fb.rating ? (
-                                  <span className="support-rating-inline" aria-label={`${fb.rating} out of 5 stars`}>
-                                    {'★'.repeat(fb.rating)}{'☆'.repeat(5 - fb.rating)}
-                                  </span>
+                                  (() => {
+                                    const stars = Math.min(5, Math.max(0, Math.round(Number(fb.rating) || 0)));
+                                    return (
+                                      <span className="support-rating-inline" aria-label={`${stars} out of 5 stars`}>
+                                        {'★'.repeat(stars)}{'☆'.repeat(5 - stars)}
+                                      </span>
+                                    );
+                                  })()
                                 ) : null}
                                 {fb.user?.fullName && <span>{fb.user.fullName}</span>}
                                 <span>{formatShortDate(fb.createdAt)}</span>

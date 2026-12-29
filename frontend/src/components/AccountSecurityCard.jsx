@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, Trash2, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { parseJsonResponse } from '../api/http';
 
-export default function AccountSecurityCard({ token, user }) {
+export default function AccountSecurityCard({ token, user, onTokenUpdated }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -39,6 +39,12 @@ export default function AccountSecurityCard({ token, user }) {
         body: JSON.stringify({ currentPassword, newPassword })
       });
       const data = await parseJsonResponse(res, 'Could not change password.');
+      if (data.token) {
+        try {
+          localStorage.setItem('pharmalink_token', data.token);
+        } catch (_) {}
+        onTokenUpdated?.(data.token);
+      }
       setPwMsg(data.message || 'Password updated successfully.');
       setCurrentPassword('');
       setNewPassword('');
@@ -84,7 +90,7 @@ export default function AccountSecurityCard({ token, user }) {
   return (
     <section className="card" data-testid="account-security-card" style={{ marginTop: '12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-        <KeyRound size={16} color="var(--primary)" />
+        <KeyRound size={16} color="var(--primary-text)" />
         <h3 className="card-title" style={{ margin: 0, fontSize: '0.98rem' }}>Account Security</h3>
       </div>
       <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -168,7 +174,7 @@ export default function AccountSecurityCard({ token, user }) {
         <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div>
-              <strong style={{ fontSize: '0.86rem', color: '#dc2626', display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <strong style={{ fontSize: '0.86rem', color: 'var(--error-text)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <Trash2 size={14} /> Delete Account
               </strong>
               <small style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
@@ -179,7 +185,7 @@ export default function AccountSecurityCard({ token, user }) {
               <button
                 type="button"
                 className="btn-secondary btn-sm"
-                style={{ color: '#dc2626', borderColor: 'rgba(220,38,38,0.35)' }}
+                style={{ color: 'var(--error-text)', borderColor: 'rgba(220,38,38,0.35)' }}
                 onClick={() => setShowDeleteConfirm(true)}
                 data-testid="open-delete-account-btn"
               >

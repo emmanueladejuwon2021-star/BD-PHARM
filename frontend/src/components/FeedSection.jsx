@@ -914,7 +914,7 @@ export default function FeedSection({
               background: 'none',
               border: 'none',
               padding: 0,
-              color: 'var(--primary)',
+              color: 'var(--primary-text)',
               fontWeight: 600,
               font: 'inherit',
               cursor: 'pointer'
@@ -990,7 +990,7 @@ export default function FeedSection({
           ) : (
             <>
               <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
-                <MessageSquare size={18} color="var(--primary)" />
+                <MessageSquare size={18} color="var(--primary-text)" />
                 Home
               </h2>
               <p className="card-subtitle" style={{ marginBottom: 0, fontSize: '12.5px' }}>
@@ -1136,7 +1136,7 @@ export default function FeedSection({
                   onClick={() => mediaInputRef.current?.click()}
                   disabled={uploadingMedia || postMedia.length >= 4}
                   data-testid="attach-post-media-btn"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', color: 'var(--primary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: '4px 2px', whiteSpace: 'nowrap' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', color: 'var(--primary-text)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: '4px 2px', whiteSpace: 'nowrap' }}
                 >
                   <ImageIcon size={14} /> <Film size={14} /> {uploadingMedia ? 'Adding...' : 'Photo / Video'}
                 </button>
@@ -1225,7 +1225,7 @@ export default function FeedSection({
               <button
                 type="button"
                 onClick={onGoToVerification}
-                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}
+                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}
                 data-testid="go-to-verification-link"
               >
                 Student Verification
@@ -1251,7 +1251,7 @@ export default function FeedSection({
           data-testid="post-creator-box"
         >
           <h3 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
-            <Send size={15} color="var(--primary)" /> Publish to BD-Pharm Network
+            <Send size={15} color="var(--primary-text)" /> Publish to BD-Pharm Network
           </h3>
 
           <form onSubmit={handleCreatePost}>
@@ -1920,7 +1920,7 @@ export default function FeedSection({
                       style={{
                         background: 'var(--surface-subtle)',
                         border: '1px solid var(--border)',
-                        color: 'var(--primary)',
+                        color: 'var(--primary-text)',
                         fontSize: '11px',
                         padding: '1px 6px',
                         borderRadius: '4px',
@@ -2299,7 +2299,7 @@ export default function FeedSection({
                     <form onSubmit={(e) => handleAddComment(post._id, e)} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {replyingToByPost[post._id] && (
                         <div
-                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--primary)', background: 'var(--indigo-bg)', padding: '4px 8px', borderRadius: '6px' }}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--primary-text)', background: 'var(--indigo-bg)', padding: '4px 8px', borderRadius: '6px' }}
                           data-testid={`replying-to-banner-${post._id}`}
                         >
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>

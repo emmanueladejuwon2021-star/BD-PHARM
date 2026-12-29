@@ -23,13 +23,16 @@ function isStaff(user) {
 function isSafeImageUrl(url) {
   const raw = String(url || '').trim();
   if (!raw) return false;
-  if (raw.startsWith('/uploads/')) return true;
-  if (raw.startsWith('data:image/jpeg;base64,') || raw.startsWith('data:image/png;base64,') || raw.startsWith('data:image/webp;base64,')) {
+  if (raw.startsWith('/uploads/')) {
+    return /^\/uploads\/[A-Za-z0-9._/-]+$/.test(raw) && !raw.includes('..');
+  }
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
     return raw.length <= 2 * 1024 * 1024;
   }
+  if (/["'()\\\s]/.test(raw)) return false;
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'https:';
   } catch {
     return false;
   }
@@ -326,10 +329,27 @@ async function answerQuestion(req, res, next) {
       authorId: String(req.user._id || req.user.id),
       createdAt: new Date().toISOString()
     };
-    const nextAnswers = [...(Array.isArray(q.answers) ? q.answers : []), answer];
-    await QAQuestion.findByIdAndUpdate(q._id, { answers: nextAnswers });
 
-    await awardPoints(req.user._id, 'hub_qa_answered', { targetId: `qa_ans:${answer.id}`, points: 3 });
+    const { getTursoClient } = require('../config/turso');
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const upd = await db.execute({
+      sql: `UPDATE qa_questions
+            SET data = CASE
+              WHEN json_type(data, '$.answers') = 'array' THEN json_insert(data, '$.answers[#]', json(?))
+              ELSE json_set(data, '$.answers', json_array(json(?)))
+            END,
+            updated_at = ?
+            WHERE id = ?`,
+      args: [JSON.stringify(answer), JSON.stringify(answer), nowIso, String(q._id)]
+    });
+    if (!upd || Number(upd.rowsAffected || 0) !== 1) {
+      return res.status(404).json({ success: false, message: 'Question not found.' });
+    }
+
+    if (String(q.authorId) !== String(req.user._id || req.user.id)) {
+      await awardPoints(req.user._id, 'hub_qa_answered', { targetId: `qa_ans:${answer.id}`, points: 3 });
+    }
     appCache.del('engagement:classBattle');
 
     return res.status(201).json({
@@ -373,10 +393,10 @@ async function getClassBattle(req, res, next) {
 
     const [txs, users] = await Promise.all([
       PointTransaction.find({}).select('user points createdAt'),
-      User.find({}).select('fullName level avatar role verificationStatus')
+      User.find({}).select('fullName level avatar role verificationStatus isSuspended isDeleted hideFromLeaderboard')
     ]);
 
-    const userMap = new Map(users.map((u) => [String(u._id || u.id), u]));
+    const userMap = new Map();
     const classAllTime = {};
     const classMonth = {};
     const userMonthPoints = new Map();
@@ -389,6 +409,9 @@ async function getClassBattle(req, res, next) {
     }
 
     for (const u of users) {
+      if (u.isSuspended || u.isDeleted) continue;
+      if (u.verificationStatus !== 'verified' && !isStaff(u)) continue;
+      userMap.set(String(u._id || u.id), u);
       if (CLASS_LEVELS.includes(u.level)) {
         membersByLevel[u.level] += 1;
       }
@@ -408,7 +431,9 @@ async function getClassBattle(req, res, next) {
         if (CLASS_LEVELS.includes(u.level)) {
           classMonth[u.level] += pts;
         }
-        userMonthPoints.set(uid, (userMonthPoints.get(uid) || 0) + pts);
+        if (!u.hideFromLeaderboard) {
+          userMonthPoints.set(uid, (userMonthPoints.get(uid) || 0) + pts);
+        }
       }
     }
 
@@ -491,12 +516,25 @@ async function createReview(req, res, next) {
       return res.status(400).json({ success: false, message: 'Please share a short honest tip.' });
     }
 
+    const authorId = String(req.user._id || req.user.id);
+    const normalizedPlace = placeName.toLowerCase();
+    const myReviews = await CommunityReview.find({ authorId, category });
+    const duplicate = (myReviews || []).some(
+      (r) => String(r.placeName || '').trim().toLowerCase() === normalizedPlace
+    );
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already reviewed this place in this category.'
+      });
+    }
+
     const review = await CommunityReview.create({
       placeName,
       category,
       rating,
       tip,
-      authorId: String(req.user._id || req.user.id)
+      authorId
     });
 
     await awardPoints(req.user._id, 'hub_review_created', { targetId: `review:${review._id}`, points: 4 });

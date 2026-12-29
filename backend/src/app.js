@@ -104,7 +104,7 @@ app.use('/api', apiLimiter);
 
 // Routes
 app.use('/api', healthRoutes);
-app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api/verification', verificationRoutes);
 app.use('/api/academic', academicRoutes);
 app.use('/api/profile', profileRoutes);

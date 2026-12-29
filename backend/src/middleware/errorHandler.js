@@ -1,6 +1,9 @@
 const multer = require('multer');
 
-function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
+function errorHandler(err, req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
   if (err instanceof multer.MulterError) {
     const message =
       err.code === 'LIMIT_FILE_SIZE'
@@ -40,12 +43,15 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
       ? 'Your session has expired. Please sign in again.'
       : 'Invalid authentication token. Please sign in again.';
   } else if (
-    errCode.includes('SQLITE_CONSTRAINT') ||
     /UNIQUE constraint failed/i.test(errMsg) ||
-    err.code === 11000
+    err.code === 11000 ||
+    (errCode.includes('SQLITE_CONSTRAINT') && !/FOREIGN KEY|NOT NULL|CHECK/i.test(errMsg))
   ) {
     statusCode = 409;
     message = 'A record with these unique details already exists. Please check your input or sign in instead.';
+  } else if (errCode.includes('SQLITE_CONSTRAINT')) {
+    statusCode = 400;
+    message = 'Request violated a database data rule. Please check your input.';
   } else if (
     errCode.includes('SQLITE_BUSY') ||
     errCode.includes('SQLITE_LOCKED') ||
@@ -66,7 +72,7 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
   const response = {
     success: false,
     message,
-    errors: err.errors || null
+    errors: isProd && statusCode >= 500 ? null : err.errors || null
   };
 
   if (!isProd && err.stack) {

@@ -39,7 +39,7 @@ const DEPARTMENTS = [
 
 const ELIGIBLE_LEVELS = ['200L', '300L', '400L', '500L', '600L'];
 
-export default function ProfileSection({ user, token, onProfileUpdated, onSelectPeer = null }) {
+export default function ProfileSection({ user, token, onProfileUpdated, onTokenUpdated = null, onSelectPeer = null }) {
   const [activeTab, setActiveTab] = useState('me'); // 'me' | 'directory'
   const [profile, setProfile] = useState(user);
   const [loading, setLoading] = useState(false);
@@ -490,7 +490,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
             {/* Unified Stats Strip */}
             <div className="profile-stats-bar">
               <div className="profile-stat-cell">
-                <div className="profile-stat-val" style={{ color: 'var(--primary)' }}>
+                <div className="profile-stat-val" style={{ color: 'var(--primary-text)' }}>
                   {profile?.stats?.postsCount || 0}
                 </div>
                 <div className="profile-stat-label">Posts</div>
@@ -515,7 +515,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
                 title="View followers"
                 data-testid="profile-stat-followers"
               >
-                <div className="profile-stat-val" style={{ color: 'var(--primary)' }}>
+                <div className="profile-stat-val" style={{ color: 'var(--primary-text)' }}>
                   {profile?.stats?.followersCount !== undefined ? profile.stats.followersCount : (profile?.followersCount || 0)}
                 </div>
                 <div className="profile-stat-label">Followers</div>
@@ -543,7 +543,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
               className="auth-form profile-edit-card"
               data-testid="edit-profile-form"
             >
-              <h4 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary)', marginBottom: '4px' }}>
+              <h4 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary-text)', marginBottom: '4px' }}>
                 Edit Your BD-Pharm Identity
               </h4>
 
@@ -832,7 +832,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
                         <strong style={{ color: 'var(--text-main)' }}>{following}</strong> Following
                       </span>
                       {student.department ? (
-                        <span style={{ color: 'var(--primary)', fontWeight: 600, marginLeft: 'auto' }}>
+                        <span style={{ color: 'var(--primary-text)', fontWeight: 600, marginLeft: 'auto' }}>
                           {student.department}
                         </span>
                       ) : null}
@@ -873,7 +873,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
           <div className="modal-container" style={{ maxWidth: '420px' }} data-testid="connections-modal">
             <div className="modal-header">
               <div className="modal-title" style={{ textTransform: 'capitalize' }}>
-                <Users size={16} color="var(--primary)" />
+                <Users size={16} color="var(--primary-text)" />
                 <span>{connectionsModal}</span>
               </div>
               <button
@@ -948,7 +948,7 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
               if (onProfileUpdated) onProfileUpdated(updatedUser);
             }}
           />
-          <AccountSecurityCard token={token} user={user || profile} />
+          <AccountSecurityCard token={token} user={user || profile} onTokenUpdated={onTokenUpdated} />
         </div>
       )}
     </div>

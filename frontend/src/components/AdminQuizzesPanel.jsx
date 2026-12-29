@@ -3,7 +3,8 @@ import { Plus, Trash2, CheckCircle2, AlertCircle, Loader2, HelpCircle, Award } f
 import { parseJsonResponse } from '../api/http';
 
 const LEVELS = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
-const emptyQuestion = () => ({ prompt: '', options: ['', '', '', ''], correctIndex: 0 });
+const getLagosDateKey = () => new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 10);
+const emptyQuestion = () => ({ text: '', options: ['', '', '', ''], correctIndex: 0 });
 
 export default function AdminQuizzesPanel({ token }) {
   const [subTab, setSubTab] = useState('quizzes'); // 'quizzes' | 'quests'
@@ -17,7 +18,7 @@ export default function AdminQuizzesPanel({ token }) {
   // Quiz form
   const [quizTitle, setQuizTitle] = useState('');
   const [quizTopic, setQuizTopic] = useState('');
-  const [quizDateKey, setQuizDateKey] = useState(() => new Date().toISOString().slice(0, 10));
+  const [quizDateKey, setQuizDateKey] = useState(getLagosDateKey);
   const [quizLevel, setQuizLevel] = useState('All Levels');
   const [quizStatus, setQuizStatus] = useState('published');
   const [questions, setQuestions] = useState([emptyQuestion()]);
@@ -71,19 +72,38 @@ export default function AdminQuizzesPanel({ token }) {
     e.preventDefault();
     setError('');
     setMsg('');
-    const cleanedQuestions = questions.map((q) => ({
-      prompt: q.prompt.trim(),
-      options: q.options.map((o) => o.trim()).filter(Boolean),
-      correctIndex: Number(q.correctIndex) || 0
-    }));
 
     if (!quizTitle.trim()) {
       setError('Title is required.');
       return;
     }
-    if (cleanedQuestions.some((q) => !q.prompt || q.options.length < 2)) {
-      setError('Each question needs a prompt and at least 2 answer options.');
-      return;
+
+    const cleanedQuestions = [];
+    for (let i = 0; i < questions.length; i += 1) {
+      const q = questions[i];
+      const text = String(q.text || '').trim();
+      const nonEmptyPairs = q.options
+        .map((o, origIdx) => ({ opt: String(o || '').trim(), origIdx }))
+        .filter((item) => item.opt.length > 0);
+      if (!text || nonEmptyPairs.length < 2) {
+        setError(`Question ${i + 1} needs question text and at least 2 answer options.`);
+        return;
+      }
+      const uniqueLower = new Set(nonEmptyPairs.map((item) => item.opt.toLowerCase()));
+      if (uniqueLower.size !== nonEmptyPairs.length) {
+        setError(`Question ${i + 1} options must be unique.`);
+        return;
+      }
+      const remappedIndex = nonEmptyPairs.findIndex((item) => item.origIdx === (Number(q.correctIndex) || 0));
+      if (remappedIndex === -1) {
+        setError(`Question ${i + 1}: select a non-empty option as the correct answer.`);
+        return;
+      }
+      cleanedQuestions.push({
+        text,
+        options: nonEmptyPairs.map((item) => item.opt),
+        correctIndex: remappedIndex
+      });
     }
 
     setSaving(true);
@@ -106,6 +126,10 @@ export default function AdminQuizzesPanel({ token }) {
       } else {
         const startsAt = new Date();
         const endsAt = new Date(Date.now() + Math.max(1, Number(questDays) || 7) * 86400000);
+        const parsedReward = questReward === '' ? 50 : Number(questReward);
+        const rewardPoints = Number.isFinite(parsedReward) && parsedReward >= 0 ? parsedReward : 50;
+        const parsedPassMark = Number(questPassMark);
+        const passMark = Number.isFinite(parsedPassMark) && parsedPassMark > 0 ? Math.min(100, parsedPassMark) : 60;
         const res = await fetch('/api/quests/admin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -113,8 +137,8 @@ export default function AdminQuizzesPanel({ token }) {
             title: quizTitle.trim(),
             description: questDesc.trim(),
             difficulty: questDifficulty,
-            passMark: Number(questPassMark) || 60,
-            rewardPoints: Number(questReward) || 50,
+            passMark,
+            rewardPoints,
             startsAt: startsAt.toISOString(),
             endsAt: endsAt.toISOString(),
             targetLevels: [quizLevel],
@@ -293,14 +317,14 @@ export default function AdminQuizzesPanel({ token }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                   <input
                     type="text"
-                    placeholder={`Question ${qIdx + 1} prompt`}
-                    value={q.prompt}
-                    onChange={(e) => updateQuestion(qIdx, 'prompt', e.target.value)}
+                    placeholder={`Question ${qIdx + 1} text`}
+                    value={q.text}
+                    onChange={(e) => updateQuestion(qIdx, 'text', e.target.value)}
                     style={{ flex: 1 }}
                     required
                   />
                   {questions.length > 1 && (
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIdx))}>
+                    <button type="button" className="btn-secondary btn-sm" aria-label={`Remove question ${qIdx + 1}`} onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIdx))}>
                       <Trash2 size={12} />
                     </button>
                   )}
@@ -391,7 +415,8 @@ export default function AdminQuizzesPanel({ token }) {
                   <button
                     type="button"
                     className="btn-secondary btn-sm"
-                    style={{ color: '#dc2626' }}
+                    aria-label={`Delete ${item.title}`}
+                    style={{ color: 'var(--error-text)' }}
                     onClick={() => handleDelete(subTab === 'quizzes' ? 'quiz' : 'quest', item._id)}
                   >
                     <Trash2 size={12} />

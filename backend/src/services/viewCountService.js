@@ -56,9 +56,19 @@ async function recordUniqueView({ entityType = 'post', entityId, viewerId, model
   const uniqueCount = new Set(rows.map((r) => String(r.viewer))).size;
 
   if (model && entityId) {
-    await model
-      .findByIdAndUpdate(entityId, { $set: { viewsCount: uniqueCount } })
-      .catch(() => {});
+    const TABLE_MAP = { post: 'posts', material: 'materials', announcement: 'announcements' };
+    const tableName = TABLE_MAP[entityType];
+    if (tableName) {
+      const { getTursoClient } = require('../config/turso');
+      await getTursoClient().execute({
+        sql: `UPDATE ${tableName} SET data = json_set(data, '$.viewsCount', ?), updated_at = ? WHERE id = ?`,
+        args: [uniqueCount, new Date().toISOString(), String(entityId)]
+      }).catch(() => {});
+    } else {
+      await model
+        .findByIdAndUpdate(entityId, { $set: { viewsCount: uniqueCount } })
+        .catch(() => {});
+    }
   }
 
   return { viewsCount: uniqueCount, counted };

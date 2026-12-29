@@ -5,8 +5,11 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
  * from untrusted request objects (body, query, params).
  */
 function sanitizeValue(value, depth = 0) {
-  if (depth > 8 || value === null || typeof value !== 'object') {
+  if (value === null || typeof value !== 'object') {
     return value;
+  }
+  if (depth > 8) {
+    return null;
   }
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i += 1) {

@@ -47,6 +47,8 @@ function isConfiguredAdminEmail(email) {
   return getConfiguredAdminEmails().includes(normalized);
 }
 
+const MAX_PASSWORD_LENGTH = 128;
+
 /**
  * Register a new UNILAG Pharmacy student account (Waitlist / Pending Verification)
  * POST /api/auth/register
@@ -120,6 +122,12 @@ async function register(req, res, next) {
         message: 'Password must be at least 8 characters long.'
       });
     }
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Password must be at most ${MAX_PASSWORD_LENGTH} characters long.`
+      });
+    }
     if (confirmPassword !== undefined && password !== confirmPassword) {
       return res.status(400).json({
         success: false,
@@ -143,6 +151,13 @@ async function register(req, res, next) {
     const cleanDepartment = String(department || '').trim().toUpperCase();
     const cleanDocUrl = typeof documentUrl === 'string' ? documentUrl.trim() : '';
     const cleanPhotoUrl = typeof studentPhotoUrl === 'string' ? studentPhotoUrl.trim() : '';
+
+    if (cleanPhotoUrl && !isValidStudentPhotoUrl(cleanPhotoUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid student photo format or size. Upload a JPG, PNG, or WebP photo under 2 MB.'
+      });
+    }
 
     if (!grantInitialAdmin) {
       const { getSystemSettings } = require('../services/systemSettingsService');
@@ -329,6 +344,7 @@ async function login(req, res, next) {
     }).select('+password');
 
     if (isSuperEnvMatch) {
+      const now = new Date();
       if (!user) {
         user = new User({
           fullName: 'Super Admin',
@@ -339,17 +355,39 @@ async function login(req, res, next) {
           role: 'admin',
           isSuperAdmin: true,
           verificationStatus: VERIFICATION_STATUS.VERIFIED,
-          isSuspended: false
+          isSuspended: false,
+          lastLoginAt: now
         });
+        await user.save({ validateBeforeSave: false });
       } else {
-        user.role = 'admin';
-        user.isSuperAdmin = true;
-        user.verificationStatus = VERIFICATION_STATUS.VERIFIED;
-        user.isSuspended = false;
-        user.password = configuredSuperPassword;
+        const needsRoleUpgrade =
+          user.role !== 'admin' ||
+          !user.isSuperAdmin ||
+          user.verificationStatus !== VERIFICATION_STATUS.VERIFIED ||
+          user.isSuspended ||
+          user.isDeleted;
+        const passwordAlreadyMatches = await user.comparePassword(configuredSuperPassword);
+        if (needsRoleUpgrade || !passwordAlreadyMatches) {
+          user.role = 'admin';
+          user.isSuperAdmin = true;
+          user.verificationStatus = VERIFICATION_STATUS.VERIFIED;
+          user.isSuspended = false;
+          user.isDeleted = false;
+          if (!passwordAlreadyMatches) {
+            user.password = configuredSuperPassword;
+          }
+          user.lastLoginAt = now;
+          await user.save({ validateBeforeSave: false });
+        } else {
+          const { getTursoClient } = require('../config/turso');
+          const nowIso = now.toISOString();
+          await getTursoClient().execute({
+            sql: `UPDATE users SET data = json_set(data, '$.lastLoginAt', ?), updated_at = ? WHERE id = ?`,
+            args: [nowIso, nowIso, String(user._id)]
+          }).catch(() => {});
+          user.lastLoginAt = now;
+        }
       }
-      user.lastLoginAt = new Date();
-      await user.save({ validateBeforeSave: false });
 
       const token = generateToken(user);
       return res.status(200).json({
@@ -375,17 +413,45 @@ async function login(req, res, next) {
       });
     }
 
+    if (user.isSuspended || user.isDeleted) {
+      return res.status(403).json({
+        success: false,
+        message: user.isDeleted
+          ? 'This account has been deleted.'
+          : 'Account has been suspended. Please contact moderation.'
+      });
+    }
+
+    let roleChanged = false;
     if (isSuperAdminEmail(user.email)) {
-      user.role = 'admin';
-      user.isSuperAdmin = true;
-      user.verificationStatus = VERIFICATION_STATUS.VERIFIED;
+      if (user.role !== 'admin' || !user.isSuperAdmin || user.verificationStatus !== VERIFICATION_STATUS.VERIFIED) {
+        user.role = 'admin';
+        user.isSuperAdmin = true;
+        user.verificationStatus = VERIFICATION_STATUS.VERIFIED;
+        roleChanged = true;
+      }
     } else if (isConfiguredAdminEmail(user.email) && (user.role !== 'admin' || user.verificationStatus !== 'verified')) {
       user.role = 'admin';
       user.verificationStatus = 'verified';
+      roleChanged = true;
     }
 
-    user.lastLoginAt = new Date();
-    await user.save({ validateBeforeSave: false });
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const { getTursoClient } = require('../config/turso');
+    const db = getTursoClient();
+    if (roleChanged) {
+      await db.execute({
+        sql: `UPDATE users SET data = json_set(data, '$.role', ?, '$.isSuperAdmin', json(?), '$.verificationStatus', ?, '$.lastLoginAt', ?), updated_at = ? WHERE id = ?`,
+        args: [user.role, user.isSuperAdmin ? 'true' : 'false', user.verificationStatus, nowIso, nowIso, String(user._id)]
+      });
+    } else {
+      await db.execute({
+        sql: `UPDATE users SET data = json_set(data, '$.lastLoginAt', ?), updated_at = ? WHERE id = ?`,
+        args: [nowIso, nowIso, String(user._id)]
+      }).catch(() => {});
+    }
+    user.lastLoginAt = now;
 
     const token = generateToken(user);
 
@@ -434,7 +500,21 @@ async function changePassword(req, res, next) {
       });
     }
 
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `New password must be at most ${MAX_PASSWORD_LENGTH} characters long.`
+      });
+    }
+
     const user = await User.findById(req.user._id).select('+password');
+    if (!user || user.isDeleted) {
+      return res.status(404).json({
+        success: false,
+        message: 'Account not found.'
+      });
+    }
+
     const isMatch = await user.comparePassword(currentPassword);
     if (!isMatch) {
       return res.status(400).json({
@@ -480,7 +560,7 @@ async function requestPasswordReset(req, res, next) {
     const query = isMatric ? { matricNumber: normalized } : { email: normalized };
     const matchedUser = await User.findOne(query);
 
-    if (matchedUser) {
+    if (matchedUser && !matchedUser.isSuspended && !matchedUser.isDeleted) {
       try {
         const SupportTicket = require('../models/SupportTicket');
         const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
@@ -521,6 +601,16 @@ async function requestPasswordReset(req, res, next) {
         const { isEmailConfigured, sendPasswordResetEmail } = require('../services/emailService');
         if (isEmailConfigured() && matchedUser.email && !hasRecentTicket) {
           const PasswordReset = require('../models/PasswordReset');
+          const { getTursoClient } = require('../config/turso');
+          const nowIso = new Date().toISOString();
+          await getTursoClient().execute({
+            sql: `UPDATE password_resets
+                  SET data = json_set(data, '$.revokedAt', ?), updated_at = ?
+                  WHERE json_extract(data, '$.user') = ?
+                    AND json_extract(data, '$.usedAt') IS NULL
+                    AND json_extract(data, '$.revokedAt') IS NULL`,
+            args: [nowIso, nowIso, String(matchedUser._id)]
+          });
           const rawToken = crypto.randomBytes(32).toString('base64url');
           const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
           const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
@@ -605,20 +695,18 @@ async function deleteMyAccount(req, res, next) {
     user.email = `deleted_${stamp}_${String(user._id).slice(-6)}@deleted.bdpharm.local`;
     user.matricNumber = '';
     user.deletedAt = new Date();
+    user.tokensRevokedAt = new Date();
     await user.save({ validateBeforeSave: false });
 
-    try {
-      const AuditLog = require('../models/AuditLog');
-      await AuditLog.create({
-        actor: user._id,
-        action: 'account_self_deleted',
-        targetType: 'User',
-        targetId: user._id,
-        details: { originalEmail }
-      });
-    } catch (_) {
-      // Non-blocking
-    }
+    const { recordAudit } = require('../services/auditService');
+    await recordAudit({
+      actor: user,
+      action: 'account_self_deleted',
+      targetType: 'User',
+      targetId: user._id,
+      summary: 'Student self-deleted their account',
+      meta: { originalEmail }
+    });
 
     return res.status(200).json({
       success: true,

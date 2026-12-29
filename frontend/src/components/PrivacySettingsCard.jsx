@@ -90,6 +90,16 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
     };
   }, []);
 
+  const toastTimerRef = React.useRef(null);
+  const flashMsg = (text) => {
+    setMsg(text);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setMsg(''), 2500);
+  };
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
+
   const savePrivacy = async (next) => {
     const prev = privacy;
     setPrivacy(next);
@@ -99,8 +109,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
     try {
       const res = await updateMyProfile(token, { privacy: next });
       if (res?.user && onUpdated) onUpdated(res.user);
-      setMsg('Privacy settings saved.');
-      setTimeout(() => setMsg(''), 2500);
+      flashMsg('Privacy settings saved.');
     } catch (e) {
       setPrivacy(prev);
       setErr(e.message || 'Could not update privacy settings.');
@@ -118,8 +127,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
     try {
       const res = await updateMyProfile(token, { notificationPreferences: next });
       if (res?.user && onUpdated) onUpdated(res.user);
-      setMsg('Notification preferences saved.');
-      setTimeout(() => setMsg(''), 2500);
+      flashMsg('Notification preferences saved.');
     } catch (e) {
       setNotifPrefs(prev);
       setErr(e.message || 'Could not update notification preferences.');
@@ -185,7 +193,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
   return (
     <section className="card" data-testid="privacy-settings-card" style={{ marginTop: '12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-        <Lock size={16} color="var(--primary)" />
+        <Lock size={16} color="var(--primary-text)" />
         <h3 className="card-title" style={{ margin: 0, fontSize: '0.98rem' }}>Privacy &amp; Alerts</h3>
       </div>
       <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>

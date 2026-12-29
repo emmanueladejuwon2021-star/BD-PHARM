@@ -259,7 +259,12 @@ async function ensureHandbookCourses({ force = false } = {}) {
     );
     const wrongDept = HANDBOOK_COURSES.filter((item) => {
       const row = byCode.get(item.code.trim().toUpperCase());
-      return row && String(row.department || '').trim().toUpperCase() !== item.department;
+      if (!row) return false;
+      return (
+        String(row.department || '').trim().toUpperCase() !== item.department ||
+        row.status !== item.status ||
+        row.passMark !== item.passMark
+      );
     });
 
     if (duplicateIds.length === 0 && missing.length === 0 && wrongDept.length === 0) return;

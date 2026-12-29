@@ -77,19 +77,19 @@ async function saveToCloudinary(file, folder = 'materials') {
   const cld = await getCloudinaryClient();
   const safeFolder = `bdpharm/${String(folder || 'materials').replace(/[^a-zA-Z0-9/_-]/g, '')}`;
   const storedName = sanitizeFilename(file.originalname);
-  const basePublicId = path.basename(storedName, path.extname(storedName));
   const mime = String(file.mimetype || '');
   const resourceType = mime.startsWith('image/')
     ? 'image'
     : mime.startsWith('video/')
     ? 'video'
     : 'raw';
+  const publicId = resourceType === 'raw' ? storedName : path.basename(storedName, path.extname(storedName));
 
   const result = await new Promise((resolve, reject) => {
     const stream = cld.uploader.upload_stream(
       {
         folder: safeFolder,
-        public_id: basePublicId,
+        public_id: publicId,
         resource_type: resourceType,
         use_filename: false,
         overwrite: false
@@ -143,17 +143,26 @@ async function deleteFile(fileUrl) {
   if (!fileUrl || typeof fileUrl !== 'string') return false;
 
   // Delete from Cloudinary if it's a Cloudinary URL and credentials are configured
-  if (fileUrl.includes('res.cloudinary.com') && isCloudinaryConfigured()) {
+  let parsedUrl = null;
+  try {
+    parsedUrl = new URL(fileUrl);
+  } catch {
+    parsedUrl = null;
+  }
+
+  if (parsedUrl && parsedUrl.hostname.toLowerCase() === 'res.cloudinary.com' && isCloudinaryConfigured()) {
     try {
       const cld = await getCloudinaryClient();
-      const match = fileUrl.match(/\/(?:image|video|raw)\/upload\/(?:v\d+\/)?(.+?)(?:\.[^/.?#]+)?$/i);
+      const resourceType = parsedUrl.pathname.includes('/video/upload/')
+        ? 'video'
+        : parsedUrl.pathname.includes('/raw/upload/')
+        ? 'raw'
+        : 'image';
+      const match = parsedUrl.pathname.match(/\/(?:image|video|raw)\/upload\/(?:v\d+\/)?(.+)$/i);
       if (match && match[1]) {
-        const resourceType = fileUrl.includes('/video/upload/')
-          ? 'video'
-          : fileUrl.includes('/raw/upload/')
-          ? 'raw'
-          : 'image';
-        await cld.uploader.destroy(match[1], { resource_type: resourceType });
+        const rawKey = decodeURIComponent(match[1]);
+        const destroyKey = resourceType === 'raw' ? rawKey : rawKey.replace(/\.[^/.]+$/, '');
+        await cld.uploader.destroy(destroyKey, { resource_type: resourceType });
         return true;
       }
     } catch (err) {
@@ -164,11 +173,12 @@ async function deleteFile(fileUrl) {
 
   if (config.storage.provider !== 'local') return false;
 
+  const cleanUrl = fileUrl.split(/[?#]/)[0];
   const marker = '/uploads/';
-  const idx = fileUrl.indexOf(marker);
+  const idx = cleanUrl.indexOf(marker);
   if (idx === -1) return false;
 
-  const relative = fileUrl.slice(idx + marker.length);
+  const relative = cleanUrl.slice(idx + marker.length);
   const baseDir = path.resolve(config.storage.localDir);
   const resolved = path.resolve(baseDir, relative);
   if (!resolved.startsWith(baseDir + path.sep)) {

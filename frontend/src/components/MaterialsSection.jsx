@@ -1085,7 +1085,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
       >
         <div style={{ minWidth: 0 }}>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <BookOpen size={19} color="var(--primary)" />
+            <BookOpen size={19} color="var(--primary-text)" />
             Materials Vault & Academic Repository
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
@@ -1223,7 +1223,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
           onClick={(e) => e.stopPropagation()}
         >
           <div className="vault-modal-header">
-            <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary)', margin: 0 }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary-text)', margin: 0 }}>
               Upload Material
             </h3>
             <button
@@ -1804,7 +1804,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
           <div className="modal-container" style={{ maxWidth: '540px' }}>
             <div className="modal-header">
               <div className="modal-title">
-                <FileText size={16} color="var(--primary)" />
+                <FileText size={16} color="var(--primary-text)" />
                 <span>Material Details</span>
               </div>
               <button
@@ -1844,7 +1844,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
               </h3>
 
               {viewingMaterial.sourceAttribution && (
-                <div style={{ fontSize: '12.5px', color: 'var(--primary)', fontWeight: 600 }}>
+                <div style={{ fontSize: '12.5px', color: 'var(--primary-text)', fontWeight: 600 }}>
                   {getEffectiveSourceType(viewingMaterial) === 'official' ? 'Source: ' : 'Recommended by: '}
                   {viewingMaterial.sourceAttribution}
                 </div>
@@ -2032,7 +2032,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
           <div className="modal-container" style={{ maxWidth: '580px' }}>
             <div className="modal-header">
               <div className="modal-title">
-                <Edit2 size={15} color="var(--primary)" />
+                <Edit2 size={15} color="var(--primary-text)" />
                 <span>Edit Material</span>
               </div>
               <button
@@ -2066,7 +2066,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                       onClick={() => setEditForm({ ...editForm, sourceType: 'official' })}
                       data-testid="edit-source-official"
                     >
-                      <ShieldCheck size={15} color="var(--primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <ShieldCheck size={15} color="var(--primary-text)" style={{ flexShrink: 0, marginTop: '2px' }} />
                       <div>
                         <strong>Official</strong>
                         <span>From lecturer or instructor</span>
@@ -2225,7 +2225,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                     )}
                   </div>
                   {editFile && (
-                    <span style={{ fontSize: '11px', color: 'var(--primary)' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--primary-text)' }}>
                       Ready to replace with: {editFile.name}
                     </span>
                   )}

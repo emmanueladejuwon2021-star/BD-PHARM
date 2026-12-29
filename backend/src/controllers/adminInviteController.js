@@ -3,6 +3,7 @@ const AdminInvite = require('../models/AdminInvite');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
 const { recordAudit } = require('../services/auditService');
+const { getTursoClient } = require('../config/turso');
 const config = require('../config');
 const {
   VERIFICATION_STATUS,
@@ -16,6 +17,7 @@ const {
 const ALLOWED_INVITE_ROLES = ['moderator', 'admin'];
 const ALLOWED_EXPIRY_HOURS = [1, 12, 24, 48, 168];
 const MAX_ACTIVE_INVITES = 25;
+const MAX_PASSWORD_LENGTH = 128;
 const TOKEN_REGEX = /^[A-Za-z0-9_-]{24,128}$/;
 
 // In-process mutex per token hash to guard against simultaneous double-redemption
@@ -23,6 +25,11 @@ const redeemingHashes = new Set();
 
 function hashToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken)).digest('hex');
+}
+
+function isInviteExpired(expiresAt) {
+  const expiresAtMs = new Date(expiresAt).getTime();
+  return !Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs;
 }
 
 function sanitizeLabel(label) {
@@ -44,10 +51,8 @@ function buildPublicBaseUrl(req) {
 function safeInviteView(invite) {
   if (!invite) return null;
   const obj = typeof invite.toObject === 'function' ? invite.toObject() : { ...invite };
-  const now = Date.now();
-  const expiresAtMs = new Date(obj.expiresAt).getTime();
   let effectiveStatus = obj.status || 'active';
-  if (effectiveStatus === 'active' && Number.isFinite(expiresAtMs) && now > expiresAtMs) {
+  if (effectiveStatus === 'active' && isInviteExpired(obj.expiresAt)) {
     effectiveStatus = 'expired';
   }
   return {
@@ -72,7 +77,6 @@ function safeInviteView(invite) {
 async function createInvite(req, res, next) {
   try {
     const role = String(req.body?.role || 'moderator').trim().toLowerCase();
-    const rawExpiry = Number(req.body?.expiresInHours ?? 24);
     const label = sanitizeLabel(req.body?.label);
 
     // Guard 12: Role allowlist (only moderator or admin)
@@ -92,12 +96,20 @@ async function createInvite(req, res, next) {
     }
 
     // Guard 15: Allowed expiry durations
-    const expiresInHours = ALLOWED_EXPIRY_HOURS.includes(rawExpiry) ? rawExpiry : 24;
+    const hasCustomExpiry = req.body?.expiresInHours !== undefined && req.body?.expiresInHours !== null && req.body?.expiresInHours !== '';
+    const rawExpiry = hasCustomExpiry ? Number(req.body.expiresInHours) : 24;
+    if (!Number.isFinite(rawExpiry) || !ALLOWED_EXPIRY_HOURS.includes(rawExpiry)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid expiry duration. Allowed values (hours): ${ALLOWED_EXPIRY_HOURS.join(', ')}.`
+      });
+    }
+    const expiresInHours = rawExpiry;
 
     // Guard 14: Cap active unused invites
     const allActive = await AdminInvite.find({ status: 'active' });
     const now = Date.now();
-    const liveActiveCount = allActive.filter((inv) => new Date(inv.expiresAt).getTime() > now).length;
+    const liveActiveCount = allActive.filter((inv) => !isInviteExpired(inv.expiresAt)).length;
     if (liveActiveCount >= MAX_ACTIVE_INVITES) {
       return res.status(429).json({
         success: false,
@@ -174,7 +186,7 @@ async function revokeInvite(req, res, next) {
     if (!invite) {
       return res.status(404).json({ success: false, message: 'Invite link not found.' });
     }
-    if (invite.status === 'used') {
+    if (invite.status === 'used' || invite.usedAt) {
       return res.status(409).json({
         success: false,
         message: 'This invite link has already been used and cannot be revoked.'
@@ -184,10 +196,26 @@ async function revokeInvite(req, res, next) {
       return res.status(400).json({ success: false, message: 'This invite link is already revoked.' });
     }
 
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const upd = await db.execute({
+      sql: `UPDATE admin_invites
+            SET data = json_set(data, '$.status', 'revoked', '$.revokedAt', ?, '$.revokedBy', ?), updated_at = ?
+            WHERE id = ?
+              AND json_extract(data, '$.status') = 'active'
+              AND json_extract(data, '$.usedAt') IS NULL`,
+      args: [nowIso, String(req.user._id), nowIso, String(invite._id)]
+    });
+    if (!upd || Number(upd.rowsAffected || 0) !== 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'This invite link has already been used or revoked.'
+      });
+    }
+
     invite.status = 'revoked';
-    invite.revokedAt = new Date();
+    invite.revokedAt = new Date(nowIso);
     invite.revokedBy = req.user._id;
-    await invite.save();
 
     await recordAudit({
       actor: req.user,
@@ -241,7 +269,7 @@ async function validateInvite(req, res, next) {
         message: 'This invite link was revoked by an administrator.'
       });
     }
-    if (Date.now() > new Date(invite.expiresAt).getTime()) {
+    if (isInviteExpired(invite.expiresAt)) {
       return res.status(410).json({
         success: false,
         message: 'This invite link has expired. Please request a new one.'
@@ -290,6 +318,8 @@ async function redeemInvite(req, res, next) {
 
   redeemingHashes.add(tokenHash);
   let createdUserId = null;
+  let claimedInviteId = null;
+  let claimIso = null;
 
   try {
     const invite = await AdminInvite.findOne({ tokenHash });
@@ -313,12 +343,32 @@ async function redeemInvite(req, res, next) {
         message: 'This invite link was revoked by an administrator.'
       });
     }
-    if (Date.now() > new Date(invite.expiresAt).getTime()) {
+    if (isInviteExpired(invite.expiresAt)) {
       return res.status(410).json({
         success: false,
         message: 'This invite link has expired. Please request a new one.'
       });
     }
+
+    const db = getTursoClient();
+    const claimInviteAtomic = async () => {
+      const ts = new Date().toISOString();
+      const claimRes = await db.execute({
+        sql: `UPDATE admin_invites
+              SET data = json_set(data, '$.status', 'used', '$.usedAt', ?), updated_at = ?
+              WHERE id = ?
+                AND json_extract(data, '$.status') = 'active'
+                AND json_extract(data, '$.usedAt') IS NULL
+                AND json_extract(data, '$.revokedAt') IS NULL`,
+        args: [ts, ts, String(invite._id)]
+      });
+      if (!claimRes || Number(claimRes.rowsAffected || 0) !== 1) {
+        return false;
+      }
+      claimedInviteId = String(invite._id);
+      claimIso = ts;
+      return true;
+    };
 
     let targetUser = null;
 
@@ -340,7 +390,7 @@ async function redeemInvite(req, res, next) {
         ]
       }).select('+password');
 
-      if (!existingUser) {
+      if (!existingUser || existingUser.isDeleted) {
         return res.status(401).json({
           success: false,
           message: 'Account not found or invalid password.'
@@ -372,9 +422,21 @@ async function redeemInvite(req, res, next) {
         });
       }
 
+      const claimed = await claimInviteAtomic();
+      if (!claimed) {
+        return res.status(410).json({
+          success: false,
+          message: 'This invite link has already been used or revoked.'
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      await db.execute({
+        sql: `UPDATE users SET data = json_set(data, '$.role', ?, '$.verificationStatus', ?), updated_at = ? WHERE id = ?`,
+        args: [invite.role, VERIFICATION_STATUS.VERIFIED, nowIso, String(existingUser._id)]
+      });
       existingUser.role = invite.role;
       existingUser.verificationStatus = VERIFICATION_STATUS.VERIFIED;
-      await existingUser.save({ validateBeforeSave: false });
       targetUser = existingUser;
     } else if (mode === 'register') {
       const { fullName, email, matricNumber, level, password, confirmPassword } = req.body || {};
@@ -417,6 +479,12 @@ async function redeemInvite(req, res, next) {
           message: 'Password must be at least 8 characters long.'
         });
       }
+      if (password.length > MAX_PASSWORD_LENGTH) {
+        return res.status(400).json({
+          success: false,
+          message: `Password must be at most ${MAX_PASSWORD_LENGTH} characters long.`
+        });
+      }
       if (confirmPassword !== undefined && password !== confirmPassword) {
         return res.status(400).json({
           success: false,
@@ -442,6 +510,14 @@ async function redeemInvite(req, res, next) {
         });
       }
 
+      const claimed = await claimInviteAtomic();
+      if (!claimed) {
+        return res.status(410).json({
+          success: false,
+          message: 'This invite link has already been used or revoked.'
+        });
+      }
+
       // Guard 27: Auto-verify invited admin so they bypass the waiting list
       const newUser = new User({
         fullName: cleanFullName,
@@ -463,13 +539,14 @@ async function redeemInvite(req, res, next) {
       });
     }
 
-    // Consume the invite single-use atomically
-    invite.status = 'used';
-    invite.usedAt = new Date();
-    invite.usedBy = targetUser._id;
-    invite.usedByName = targetUser.fullName;
-    invite.usedByEmail = targetUser.email;
-    await invite.save();
+    // Finalize redeemer metadata on the claimed invite
+    const finalizeIso = new Date().toISOString();
+    await db.execute({
+      sql: `UPDATE admin_invites
+            SET data = json_set(data, '$.usedBy', ?, '$.usedByName', ?, '$.usedByEmail', ?), updated_at = ?
+            WHERE id = ? AND json_extract(data, '$.usedAt') = ?`,
+      args: [String(targetUser._id), targetUser.fullName, targetUser.email, finalizeIso, claimedInviteId, claimIso]
+    }).catch(() => {});
 
     await recordAudit({
       actor: targetUser,
@@ -488,11 +565,30 @@ async function redeemInvite(req, res, next) {
       user: targetUser.toSafeObject()
     });
   } catch (error) {
-    // Guard 21: Roll back newly created user if invite consumption failed
+    // Guard 21: Roll back newly created user and release invite claim if redemption failed
     if (createdUserId) {
       try {
         await User.findByIdAndDelete(createdUserId);
       } catch (_) {}
+    }
+    if (claimedInviteId && claimIso) {
+      try {
+        const db = getTursoClient();
+        await db.execute({
+          sql: `UPDATE admin_invites
+                SET data = json_set(data, '$.status', 'active', '$.usedAt', NULL, '$.usedBy', NULL, '$.usedByName', NULL, '$.usedByEmail', NULL), updated_at = ?
+                WHERE id = ? AND json_extract(data, '$.usedAt') = ?`,
+          args: [new Date().toISOString(), claimedInviteId, claimIso]
+        });
+      } catch (_) {}
+    }
+    const errMsg = String(error?.message || '');
+    const errCode = String(error?.code || '').toUpperCase();
+    if (/UNIQUE constraint failed/i.test(errMsg) || (errCode.includes('SQLITE_CONSTRAINT') && !/FOREIGN KEY|NOT NULL|CHECK/i.test(errMsg))) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this email or matric number already exists. Switch to "Upgrade Existing Account" to accept this invite.'
+      });
     }
     next(error);
   } finally {

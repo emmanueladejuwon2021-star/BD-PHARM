@@ -35,11 +35,12 @@ export async function processPostMediaFile(file) {
       return { type: 'image', url, name: file.name || 'image.gif', mimeType: file.type, size: file.size };
     }
     const processed = await processStudentPhotoFile(file);
+    const mimeMatch = /^data:([^;,]+);/i.exec(processed.dataUrl || '');
     return {
       type: 'image',
       url: processed.dataUrl,
       name: processed.fileName,
-      mimeType: 'image/jpeg',
+      mimeType: mimeMatch ? mimeMatch[1].toLowerCase() : file.type || 'image/jpeg',
       size: processed.fileSize
     };
   }

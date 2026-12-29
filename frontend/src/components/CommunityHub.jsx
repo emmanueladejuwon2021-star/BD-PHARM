@@ -297,8 +297,20 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => setMomentForm((prev) => ({ ...prev, imageUrl: String(reader.result || '') }));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      if (result.length > 2 * 1024 * 1024) {
+        setModalError('Image is too large after encoding. Please pick a smaller photo.');
+        return;
+      }
+      setModalError('');
+      setMomentForm((prev) => ({ ...prev, imageUrl: result }));
+    };
+    reader.onerror = () => {
+      setModalError('Could not read the selected photo. Please try another file.');
+    };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const clearMomentPhoto = () => {
@@ -505,12 +517,16 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                           {q.isAnonymous
                             ? q.isOwner
                               ? 'You (Anonymous)'
+                              : q.author?.id
+                              ? `${q.author.fullName}${q.author.level ? ` · ${q.author.level}` : ''}`
                               : 'Anonymous'
-                            : q.author.fullName}
-                          {!q.isAnonymous && q.author.level ? ` · ${q.author.level}` : ''}
+                            : `${q.author?.fullName || 'Pharmacy Student'}${q.author?.level ? ` · ${q.author.level}` : ''}`}
                           {q.createdAt ? ` · ${formatShortTime(q.createdAt)}` : ''}
                         </span>
                         {q.isAnonymous && q.isOwner && <span className="hub-pill subtle">Your question</span>}
+                        {q.isAnonymous && !q.isOwner && q.author?.id && (
+                          <span className="hub-pill subtle">Anonymous (staff view)</span>
+                        )}
                       </span>
                       {q.canDelete && (
                         <button
@@ -650,7 +666,10 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                     <div className="hub-card-head">
                       <span className="hub-meta-line">
                         <span className="hub-pill">{r.category}</span>
-                        <span>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
+                        {(() => {
+                          const stars = Math.min(5, Math.max(0, Math.round(Number(r.rating) || 0)));
+                          return <span aria-label={`${stars} out of 5 stars`}>{'★'.repeat(stars)}{'☆'.repeat(5 - stars)}</span>;
+                        })()}
                       </span>
                       {r.canDelete && (
                         <button
@@ -751,7 +770,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
         >
           <div className="vault-modal-card" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
             <div className="vault-modal-header">
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--primary)' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--primary-text)' }}>
                 {tab === 'polls' && 'Create a Poll'}
                 {tab === 'qa' && 'Ask a Senior'}
                 {tab === 'reviews' && 'Share a Review'}

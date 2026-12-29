@@ -15,6 +15,7 @@ const TYPE_TO_PREF_KEY = {
 };
 
 function resolveNotificationUrl({ post, material, announcement, type }) {
+  if (type === 'support_ticket') return '/#admin';
   if (post) return `/#post/${post}`;
   if (material) return '/#vault';
   if (announcement) return '/#pans';
@@ -158,6 +159,12 @@ async function markNotificationRead(req, res, next) {
       });
     }
 
+    const populated = await Notification.findById(notification._id)
+      .populate('sender', 'fullName level department avatar verificationStatus role')
+      .populate('post', 'content category')
+      .populate('material', 'title courseCode')
+      .populate('announcement', 'title category priority');
+
     const unreadCount = await Notification.countDocuments({
       recipient: req.user._id,
       isRead: false
@@ -167,7 +174,7 @@ async function markNotificationRead(req, res, next) {
       success: true,
       message: 'Notification marked as read.',
       unreadCount,
-      notification: notification.toSafeNotification()
+      notification: (populated || notification).toSafeNotification()
     });
   } catch (error) {
     next(error);
@@ -227,8 +234,7 @@ async function deleteNotification(req, res, next) {
  */
 async function clearAllNotifications(req, res, next) {
   try {
-    const items = await Notification.find({ recipient: req.user._id });
-    await Promise.all((items || []).map((n) => Notification.findByIdAndDelete(n._id)));
+    await Notification.deleteMany({ recipient: req.user._id });
     return res.status(200).json({
       success: true,
       message: 'All notifications cleared.',

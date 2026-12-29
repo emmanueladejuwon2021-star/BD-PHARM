@@ -35,7 +35,12 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          return req.mode === 'navigate' ? caches.match('/') : Response.error();
+        })
+      )
   );
 });
 
@@ -74,7 +79,16 @@ self.addEventListener('push', (event) => {
 // Clicking a notification focuses an open BD-Pharm tab/window and navigates to the target URL
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/#feed';
+  const rawUrl = event.notification.data?.url || '/#feed';
+  let targetUrl = '/#feed';
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      targetUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    targetUrl = '/#feed';
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

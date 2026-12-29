@@ -119,11 +119,11 @@ export function AdminSettingsPanel({ token, onFeedback }) {
 
       <section className="card" style={{ margin: 0 }}>
         <h3 className="card-title" style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Shield size={16} color="var(--primary)" /> Role Permissions Matrix
+          <Shield size={16} color="var(--primary-text)" /> Role Permissions Matrix
         </h3>
         {['moderator', 'pans_exec', 'level_rep'].map((role) => (
           <div key={role} style={{ marginBottom: '10px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
-            <strong style={{ fontSize: '12.5px', textTransform: 'uppercase', color: 'var(--primary)' }}>{role.replace('_', ' ')}</strong>
+            <strong style={{ fontSize: '12.5px', textTransform: 'uppercase', color: 'var(--primary-text)' }}>{role.replace('_', ' ')}</strong>
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '6px' }}>
               {Object.keys(settings.rolePermissions?.[role] || {}).map((perm) => (
                 <label key={perm} style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>

@@ -129,10 +129,24 @@ async function initializeTursoSchema(db) {
     }
   }
 
+  // Safely upgrade legacy non-unique users indexes before creating unique variants
+  try {
+    const idxList = await db.execute(`PRAGMA index_list('users')`);
+    for (const row of idxList?.rows || []) {
+      const name = String(row.name ?? row[1] ?? '');
+      const isUnique = Number(row.unique ?? row[2] ?? 0) === 1;
+      if ((name === 'idx_users_email' || name === 'idx_users_matric') && !isUnique) {
+        await db.execute(`DROP INDEX IF EXISTS ${name}`);
+      }
+    }
+  } catch (_) {
+    // Non-fatal: continue if PRAGMA index_list is unavailable
+  }
+
   // Expression indexes on hottest JSON fields for O(log n) lookups as data scales
   const expressionIndexes = [
-    `CREATE INDEX IF NOT EXISTS idx_users_email ON users (json_extract(data, '$.email'))`,
-    `CREATE INDEX IF NOT EXISTS idx_users_matric ON users (json_extract(data, '$.matricNumber'))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (lower(json_extract(data, '$.email')))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_matric ON users (json_extract(data, '$.matricNumber')) WHERE json_extract(data, '$.matricNumber') IS NOT NULL AND json_extract(data, '$.matricNumber') != ''`,
     `CREATE INDEX IF NOT EXISTS idx_users_role ON users (json_extract(data, '$.role'))`,
     `CREATE INDEX IF NOT EXISTS idx_users_status ON users (json_extract(data, '$.verificationStatus'))`,
     `CREATE INDEX IF NOT EXISTS idx_users_level ON users (json_extract(data, '$.level'))`,
@@ -145,6 +159,7 @@ async function initializeTursoSchema(db) {
     `CREATE INDEX IF NOT EXISTS idx_materials_level_dept ON materials (json_extract(data, '$.level'), json_extract(data, '$.department'))`,
     `CREATE INDEX IF NOT EXISTS idx_messages_convo ON messages (json_extract(data, '$.conversation'))`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_points_user_dedupe ON point_transactions (json_extract(data, '$.user'), json_extract(data, '$.dedupeKey'))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_user_badges_pair ON user_badges (json_extract(data, '$.user'), json_extract(data, '$.badge'))`,
     `CREATE INDEX IF NOT EXISTS idx_post_views_target ON post_views (json_extract(data, '$.post'), json_extract(data, '$.user'))`,
     `CREATE INDEX IF NOT EXISTS idx_courses_code ON courses (json_extract(data, '$.code'))`,
     `CREATE INDEX IF NOT EXISTS idx_courses_dept_level ON courses (json_extract(data, '$.department'), json_extract(data, '$.level'))`,
@@ -160,7 +175,7 @@ async function initializeTursoSchema(db) {
     try {
       await db.execute(idxSql);
     } catch (_) {
-      // Non-fatal: continue if engine/version does not support a specific expression index
+      // Non-fatal: continue if engine/version does not support a specific expression index or existing dupes exist
     }
   }
 }

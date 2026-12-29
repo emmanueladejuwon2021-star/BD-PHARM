@@ -39,6 +39,8 @@ function compressImageDataUrl(dataUrl, maxDimension = 1280, quality = 0.8) {
         resolve(dataUrl);
         return;
       }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
       try {
         resolve(canvas.toDataURL('image/jpeg', quality));

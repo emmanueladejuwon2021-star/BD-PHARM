@@ -224,7 +224,7 @@ export function AdminVaultPanel({ token, onFeedback }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <strong>{m.title}</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 700 }}>{m.courseCode}</span>
+                  <span style={{ fontSize: '11px', color: 'var(--primary-text)', fontWeight: 700 }}>{m.courseCode}</span>
                   {m.isVerifiedOfficial && <span style={{ fontSize: '10.5px', color: 'var(--success-text)', fontWeight: 700 }}>Verified Official</span>}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>

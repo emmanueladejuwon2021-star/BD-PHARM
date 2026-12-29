@@ -32,9 +32,35 @@ const ALLOWED_EXTENSIONS = new Set([
   '.webp'
 ]);
 
+const MIME_TO_EXTENSIONS = {
+  'application/pdf': new Set(['.pdf']),
+  'application/msword': new Set(['.doc']),
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': new Set(['.docx']),
+  'application/vnd.ms-powerpoint': new Set(['.ppt']),
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': new Set(['.pptx']),
+  'application/vnd.ms-excel': new Set(['.xls']),
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': new Set(['.xlsx']),
+  'text/plain': new Set(['.txt']),
+  'image/jpeg': new Set(['.jpg', '.jpeg']),
+  'image/png': new Set(['.png']),
+  'image/webp': new Set(['.webp'])
+};
+
+const OLE2_MIME_TYPES = new Set([
+  'application/msword',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.ms-excel'
+]);
+
+const OOXML_MIME_TYPES = new Set([
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+]);
+
 /**
  * Validate real file signatures (magic bytes) for binary formats so attackers
- * cannot rename scripts/HTML to .png/.pdf and spoof the Content-Type header.
+ * cannot rename scripts/HTML to .png/.pdf/.docx and spoof the Content-Type header.
  */
 function hasValidFileSignature(buffer, mimetype) {
   if (!buffer || buffer.length < 4) return false;
@@ -59,6 +85,22 @@ function hasValidFileSignature(buffer, mimetype) {
   if (mimetype === 'application/pdf') {
     return buffer.toString('ascii', 0, 4) === '%PDF';
   }
+  if (OLE2_MIME_TYPES.has(mimetype)) {
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0xd0 &&
+      buffer[1] === 0xcf &&
+      buffer[2] === 0x11 &&
+      buffer[3] === 0xe0 &&
+      buffer[4] === 0xa1 &&
+      buffer[5] === 0xb1 &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0xe1
+    );
+  }
+  if (OOXML_MIME_TYPES.has(mimetype)) {
+    return buffer[0] === 0x50 && buffer[1] === 0x4b && (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
+  }
   return true;
 }
 
@@ -80,9 +122,10 @@ const upload = multer({
       error.statusCode = 400;
       return cb(error, false);
     }
-    if (!ALLOWED_MIME_TYPES.has(file.mimetype) || (ext && !ALLOWED_EXTENSIONS.has(ext))) {
+    const allowedExtsForMime = MIME_TO_EXTENSIONS[file.mimetype];
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype) || !ext || !ALLOWED_EXTENSIONS.has(ext) || !allowedExtsForMime?.has(ext)) {
       const error = new Error(
-        `Unsupported file type: ${file.mimetype}. Allowed types: PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, JPEG, PNG, WEBP.`
+        `Unsupported or mismatched file type: ${file.mimetype} (${ext || 'no extension'}). Allowed types: PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, JPEG, PNG, WEBP.`
       );
       error.statusCode = 400;
       return cb(error, false);

@@ -45,7 +45,10 @@ export default function WaitingListScreen({
 
   const checkStatus = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
-    if (!silent) setChecking(true);
+    if (!silent) {
+      setChecking(true);
+      setError(null);
+    }
     try {
       const [statusRes, meRes] = await Promise.all([
         fetch('/api/verification/status', { headers: { Authorization: `Bearer ${token}` } }),
@@ -55,12 +58,16 @@ export default function WaitingListScreen({
       if (statusRes.ok) {
         const sData = await parseJsonResponse(statusRes);
         setStatusData(sData);
+      } else if (!silent) {
+        setError(`Could not refresh verification status (HTTP ${statusRes.status}). Please try again.`);
       }
       if (meRes.ok) {
         const mData = await parseJsonResponse(meRes);
         if (mData?.user && onUserUpdatedRef.current) {
           onUserUpdatedRef.current(mData.user);
         }
+      } else if (!silent && statusRes.ok) {
+        setError(`Could not refresh account status (HTTP ${meRes.status}). Please try again.`);
       }
     } catch (_) {
       if (!silent) {
@@ -72,6 +79,7 @@ export default function WaitingListScreen({
   }, [token]);
 
   useEffect(() => {
+    if (user?.isSuspended) return undefined;
     checkStatus({ silent: true });
     // Guard 25: Auto-check every 30s while tab is visible so students unlock seamlessly when approved
     const interval = setInterval(() => {
@@ -79,7 +87,7 @@ export default function WaitingListScreen({
       checkStatus({ silent: true });
     }, 30000);
     return () => clearInterval(interval);
-  }, [checkStatus]);
+  }, [checkStatus, user?.isSuspended]);
 
   const effectiveStatus = statusData?.verificationStatus || user?.verificationStatus || 'pending';
   const currentRequest = statusData?.currentRequest || null;
@@ -162,7 +170,7 @@ export default function WaitingListScreen({
         verificationStatus: 'pending',
         currentRequest: data.verificationRequest
       });
-      onUserUpdated({ ...user, verificationStatus: 'pending', avatar: studentPhoto.dataUrl });
+      onUserUpdatedRef.current?.({ ...user, verificationStatus: 'pending', avatar: studentPhoto.dataUrl });
     } catch (err) {
       setError(err.message || 'Failed to resubmit verification details.');
     } finally {
@@ -174,7 +182,7 @@ export default function WaitingListScreen({
   if (user?.isSuspended) {
     return (
       <div className="card" data-testid="waiting-list-screen" style={{ maxWidth: '580px', margin: '18px auto', textAlign: 'center' }}>
-        <ShieldAlert size={36} style={{ color: 'var(--danger, #ef4444)', marginBottom: '10px' }} />
+        <ShieldAlert size={36} style={{ color: 'var(--error-text)', marginBottom: '10px' }} />
         <h2 className="card-title">Account Suspended</h2>
         <p className="card-subtitle" style={{ marginBottom: '16px' }}>
           Your account has been suspended by moderation. Please contact support if you believe this is a mistake.

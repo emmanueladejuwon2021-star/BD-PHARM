@@ -120,7 +120,7 @@ export default function AdminInviteScreen({ inviteToken, currentUser, onAuthSucc
     <div className="auth-card" data-testid="admin-invite-screen" style={{ maxWidth: '480px', margin: '12px auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldCheck size={20} style={{ color: 'var(--primary)' }} />
+          <ShieldCheck size={20} style={{ color: 'var(--primary-text)' }} />
           <h3 className="auth-title" style={{ margin: 0 }}>One-Time Admin Invite</h3>
         </div>
         <button type="button" onClick={onClose} className="btn-icon-close" aria-label="Close invite">

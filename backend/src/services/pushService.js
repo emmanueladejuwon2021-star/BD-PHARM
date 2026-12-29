@@ -50,6 +50,21 @@ function getPublicVapidKey() {
   return getVapidConfig().publicKey || null;
 }
 
+function isSafePushEndpoint(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || ''));
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false;
+  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
+  if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return false;
+  return true;
+}
+
 /**
  * Send a Web Push notification to all registered devices for a user.
  * Gracefully no-ops if VAPID env vars are not configured.
@@ -75,6 +90,7 @@ async function sendPushToUser(userId, payload = {}) {
     await Promise.all(
       subs.map(async (sub) => {
         if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) return;
+        if (!isSafePushEndpoint(sub.endpoint)) return;
         try {
           await webpush.sendNotification(
             {
@@ -89,6 +105,8 @@ async function sendPushToUser(userId, payload = {}) {
           const status = err?.statusCode;
           if (status === 404 || status === 410) {
             await PushSubscription.findByIdAndDelete(sub._id).catch(() => {});
+          } else {
+            console.error('[WebPush] Delivery error:', status || 'unknown', err?.message || err);
           }
         }
       })
@@ -116,6 +134,7 @@ async function sendPushToUsers(userIds, payload = {}) {
 
 module.exports = {
   isPushConfigured,
+  isSafePushEndpoint,
   getPublicVapidKey,
   sendPushToUser,
   sendPushToUsers

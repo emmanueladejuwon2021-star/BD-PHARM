@@ -2,13 +2,20 @@ const crypto = require('crypto');
 const PasswordReset = require('../models/PasswordReset');
 const User = require('../models/User');
 const SupportTicket = require('../models/SupportTicket');
-const AuditLog = require('../models/AuditLog');
+const { recordAudit } = require('../services/auditService');
+const { getTursoClient } = require('../config/turso');
 const config = require('../config');
 
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
+const MAX_PASSWORD_LENGTH = 128;
 
 function hashToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken || '')).digest('hex');
+}
+
+function isExpired(expiresAt) {
+  const expMs = new Date(expiresAt).getTime();
+  return !Number.isFinite(expMs) || expMs < Date.now();
 }
 
 function getBaseOrigin(req) {
@@ -37,21 +44,21 @@ async function createPasswordResetLink(req, res, next) {
     }
 
     const targetUser = await User.findById(userId);
-    if (!targetUser) {
+    if (!targetUser || targetUser.isDeleted) {
       return res.status(404).json({ success: false, message: 'Student account not found.' });
     }
 
-    // Revoke any previous unused reset links for this user so only the latest link works
-    const existing = await PasswordReset.find({ user: String(targetUser._id) });
-    const now = new Date();
-    await Promise.all(
-      (existing || [])
-        .filter((r) => !r.usedAt && !r.revokedAt)
-        .map((r) => {
-          r.revokedAt = now;
-          return r.save();
-        })
-    );
+    // Atomically revoke any previous unused reset links for this user so only the latest link works
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    await db.execute({
+      sql: `UPDATE password_resets
+            SET data = json_set(data, '$.revokedAt', ?), updated_at = ?
+            WHERE json_extract(data, '$.user') = ?
+              AND json_extract(data, '$.usedAt') IS NULL
+              AND json_extract(data, '$.revokedAt') IS NULL`,
+      args: [nowIso, nowIso, String(targetUser._id)]
+    });
 
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = hashToken(rawToken);
@@ -74,17 +81,18 @@ async function createPasswordResetLink(req, res, next) {
       `It expires in 1 hour and can only be used once:\n${resetUrl}\n\n` +
       `If you did not request this, please ignore this message.`;
 
-    await AuditLog.create({
-      actor: req.user._id,
+    await recordAudit({
+      actor: req.user,
       action: 'password_reset_link_created',
       targetType: 'User',
       targetId: targetUser._id,
-      details: {
+      summary: `Created password reset link for ${targetUser.fullName || targetUser.email}`,
+      meta: {
         ticketId: ticketId || null,
         expiresAt: expiresAt.toISOString(),
         targetEmail: targetUser.email
       }
-    }).catch(() => {});
+    });
 
     return res.status(201).json({
       success: true,
@@ -124,13 +132,16 @@ async function validatePasswordResetToken(req, res, next) {
     if (record.revokedAt) {
       return res.status(410).json({ valid: false, message: 'This password reset link was replaced by a newer one.' });
     }
-    if (new Date(record.expiresAt).getTime() < Date.now()) {
+    if (isExpired(record.expiresAt)) {
       return res.status(410).json({ valid: false, message: 'This password reset link has expired. Request a new one from the login screen.' });
     }
 
     const user = await User.findById(record.user);
-    if (!user) {
+    if (!user || user.isDeleted) {
       return res.status(404).json({ valid: false, message: 'Account no longer exists.' });
+    }
+    if (user.isSuspended) {
+      return res.status(403).json({ valid: false, message: 'This account is suspended. Please contact moderation.' });
     }
 
     return res.status(200).json({
@@ -160,6 +171,9 @@ async function consumePasswordResetToken(req, res, next) {
     if (password.length < 8) {
       return res.status(400).json({ success: false, message: 'New password must be at least 8 characters long.' });
     }
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ success: false, message: `New password must be at most ${MAX_PASSWORD_LENGTH} characters long.` });
+    }
     if (password !== confirmPassword) {
       return res.status(400).json({ success: false, message: 'Passwords do not match.' });
     }
@@ -174,28 +188,56 @@ async function consumePasswordResetToken(req, res, next) {
     if (record.revokedAt) {
       return res.status(410).json({ success: false, message: 'This password reset link was replaced by a newer one.' });
     }
-    if (new Date(record.expiresAt).getTime() < Date.now()) {
+    if (isExpired(record.expiresAt)) {
       return res.status(410).json({ success: false, message: 'This password reset link has expired. Please request a new one.' });
     }
 
     const user = await User.findById(record.user).select('+password');
-    if (!user) {
+    if (!user || user.isDeleted) {
       return res.status(404).json({ success: false, message: 'Account not found.' });
     }
+    if (user.isSuspended) {
+      return res.status(403).json({ success: false, message: 'This account is suspended. Please contact moderation.' });
+    }
 
-    // Mark reset token used first to reduce replay race window, then update password and revoke old sessions
-    record.usedAt = new Date();
-    await record.save();
+    // Atomically claim the one-time reset token before changing the password
+    const claimIso = new Date().toISOString();
+    const db = getTursoClient();
+    const claimRes = await db.execute({
+      sql: `UPDATE password_resets
+            SET data = json_set(data, '$.usedAt', ?), updated_at = ?
+            WHERE id = ?
+              AND json_extract(data, '$.usedAt') IS NULL
+              AND json_extract(data, '$.revokedAt') IS NULL`,
+      args: [claimIso, claimIso, String(record._id)]
+    });
+    if (!claimRes || Number(claimRes.rowsAffected || 0) !== 1) {
+      return res.status(410).json({ success: false, message: 'This password reset link has already been used or revoked.' });
+    }
 
     try {
       user.password = password;
       user.tokensRevokedAt = new Date();
       await user.save();
     } catch (saveErr) {
-      record.usedAt = null;
-      await record.save().catch(() => {});
+      await db.execute({
+        sql: `UPDATE password_resets
+              SET data = json_set(data, '$.usedAt', NULL), updated_at = ?
+              WHERE id = ?
+                AND json_extract(data, '$.usedAt') = ?`,
+        args: [new Date().toISOString(), String(record._id), claimIso]
+      }).catch(() => {});
       throw saveErr;
     }
+
+    await recordAudit({
+      actor: user,
+      action: 'password_reset_link_consumed',
+      targetType: 'User',
+      targetId: user._id,
+      summary: `Password reset completed via one-time link for ${user.fullName || user.email}`,
+      meta: { resetId: record._id, ticketId: record.ticketId || null }
+    });
 
     // Auto-resolve the linked support ticket if one exists
     if (record.ticketId) {
@@ -223,14 +265,13 @@ async function consumePasswordResetToken(req, res, next) {
 async function listPasswordResetLinks(req, res, next) {
   try {
     const records = await PasswordReset.find().sort({ createdAt: -1 }).limit(30);
-    const now = Date.now();
     const items = await Promise.all(
       (records || []).map(async (r) => {
         const u = await User.findById(r.user).catch(() => null);
         let status = 'active';
         if (r.usedAt) status = 'used';
         else if (r.revokedAt) status = 'revoked';
-        else if (new Date(r.expiresAt).getTime() < now) status = 'expired';
+        else if (isExpired(r.expiresAt)) status = 'expired';
         return {
           _id: r._id,
           userId: r.user,
@@ -264,16 +305,32 @@ async function revokePasswordResetLink(req, res, next) {
     if (record.usedAt) {
       return res.status(409).json({ success: false, message: 'This link has already been used.' });
     }
-    record.revokedAt = new Date();
-    await record.save();
+    if (record.revokedAt) {
+      return res.status(400).json({ success: false, message: 'This link is already revoked.' });
+    }
 
-    await AuditLog.create({
-      actor: req.user._id,
+    const nowIso = new Date().toISOString();
+    const db = getTursoClient();
+    const upd = await db.execute({
+      sql: `UPDATE password_resets
+            SET data = json_set(data, '$.revokedAt', ?), updated_at = ?
+            WHERE id = ?
+              AND json_extract(data, '$.usedAt') IS NULL
+              AND json_extract(data, '$.revokedAt') IS NULL`,
+      args: [nowIso, nowIso, String(record._id)]
+    });
+    if (!upd || Number(upd.rowsAffected || 0) !== 1) {
+      return res.status(409).json({ success: false, message: 'This link has already been used or revoked.' });
+    }
+
+    await recordAudit({
+      actor: req.user,
       action: 'password_reset_link_revoked',
       targetType: 'User',
       targetId: record.user,
-      details: { resetId: record._id }
-    }).catch(() => {});
+      summary: `Revoked password reset link ${record._id}`,
+      meta: { resetId: record._id }
+    });
 
     return res.status(200).json({ success: true, message: 'Password reset link revoked.' });
   } catch (error) {

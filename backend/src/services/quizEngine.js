@@ -13,7 +13,10 @@ function previousDateKey(key) {
 }
 
 function isValidDateKey(key) {
-  return typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(Date.parse(key));
+  if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+  const ts = Date.parse(`${key}T00:00:00.000Z`);
+  if (!Number.isFinite(ts)) return false;
+  return new Date(ts).toISOString().slice(0, 10) === key;
 }
 
 /** Validate admin-authored questions. Returns { error } or { questions }. */

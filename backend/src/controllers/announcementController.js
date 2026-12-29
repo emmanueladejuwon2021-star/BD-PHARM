@@ -325,7 +325,7 @@ async function updateAnnouncement(req, res, next) {
       });
     }
 
-    const { title, content, category, priority } = req.body || {};
+    const { title, content, category, priority, targetLevels } = req.body || {};
     if (typeof title === 'string') {
       const trimmedTitle = title.trim();
       if (trimmedTitle.length < 3 || trimmedTitle.length > 150) {
@@ -352,6 +352,11 @@ async function updateAnnouncement(req, res, next) {
         return res.status(400).json({ success: false, message: 'Invalid announcement priority.' });
       }
       announcement.priority = priority;
+    }
+    if (Array.isArray(targetLevels)) {
+      const validLevels = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
+      const cleaned = [...new Set(targetLevels.map((l) => String(l || '').trim()).filter((l) => validLevels.includes(l)))];
+      announcement.targetLevels = cleaned.length > 0 ? cleaned : ['All Levels'];
     }
 
     await announcement.save();

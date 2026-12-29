@@ -1,6 +1,6 @@
 const express = require('express');
 const { requireAuth, requireRole } = require('../middleware/authMiddleware');
-const { verifyToken } = require('../utils/token');
+const { verifyToken, isTokenRevoked } = require('../utils/token');
 const User = require('../models/User');
 const c = require('../controllers/supportController');
 
@@ -15,8 +15,8 @@ async function optionalAuth(req, res, next) {
       const decoded = verifyToken(token);
       if (decoded?.id) {
         const user = await User.findById(decoded.id);
-        const revoked = user?.tokensRevokedAt && decoded.iat && decoded.iat * 1000 < new Date(user.tokensRevokedAt).getTime();
-        if (user && !user.isSuspended && !revoked) req.user = user;
+        const revoked = isTokenRevoked(decoded, user);
+        if (user && !user.isSuspended && !user.isDeleted && !revoked) req.user = user;
       }
     }
   } catch (_) {

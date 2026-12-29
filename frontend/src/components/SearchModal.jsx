@@ -235,7 +235,7 @@ export default function SearchModal({
                 setLevelFilter('');
                 setDeptFilter('');
               }}
-              style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}
+              style={{ fontSize: '11px', color: 'var(--primary-text)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}
             >
               Clear filters
             </button>
@@ -302,7 +302,7 @@ export default function SearchModal({
                       <span
                         style={{
                           background: 'var(--primary-light)',
-                          color: 'var(--primary)',
+                          color: 'var(--primary-text)',
                           padding: '1px 6px',
                           borderRadius: '4px',
                           fontSize: '10px',
@@ -379,7 +379,7 @@ export default function SearchModal({
                         {mat.department} &bull; {mat.level} &bull; {mat.materialType}
                       </p>
                     </div>
-                    <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 700, flexShrink: 0 }}>
+                    <span style={{ fontSize: '11px', color: 'var(--primary-text)', fontWeight: 700, flexShrink: 0 }}>
                       {mat.downloadsCount || 0} downloads
                     </span>
                   </button>
@@ -409,7 +409,7 @@ export default function SearchModal({
                   >
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--primary)' }}>
+                        <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--primary-text)' }}>
                           {course.code}
                         </span>
                         <span style={{ fontWeight: 600, fontSize: '12px', color: 'var(--text-main)' }}>

@@ -23,7 +23,9 @@ export function isPushSupported() {
 export async function getCurrentPushSubscription() {
   if (!isPushSupported()) return null;
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const existingReg = await navigator.serviceWorker.getRegistration();
+    if (!existingReg) return null;
+    const reg = existingReg.active ? existingReg : await navigator.serviceWorker.ready;
     return await reg.pushManager.getSubscription();
   } catch {
     return null;
@@ -51,7 +53,11 @@ export async function subscribeToPush(token) {
     throw new Error('Push notifications are not configured on the server yet (VAPID keys missing).');
   }
 
-  const reg = await navigator.serviceWorker.ready;
+  const existingReg = await navigator.serviceWorker.getRegistration();
+  if (!existingReg) {
+    throw new Error('Service worker is not registered yet. Reload the page and try again.');
+  }
+  const reg = existingReg.active ? existingReg : await navigator.serviceWorker.ready;
   let subscription = await reg.pushManager.getSubscription();
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({

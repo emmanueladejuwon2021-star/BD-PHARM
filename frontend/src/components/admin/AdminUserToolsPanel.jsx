@@ -64,7 +64,7 @@ export function AdminUserActionsModal({ user, token, isAdmin, onClose, onUpdated
       <div className="modal-container" style={{ maxWidth: '520px' }} data-testid="admin-user-actions-modal">
         <div className="modal-header">
           <div className="modal-title">
-            <ShieldAlert size={16} color="var(--primary)" />
+            <ShieldAlert size={16} color="var(--primary-text)" />
             <span>Manage {user.fullName}</span>
           </div>
           <button type="button" className="btn-icon-close" onClick={onClose} aria-label="Close">
@@ -290,7 +290,7 @@ export function AdminBulkPromoteCard({ token, onFeedback, onPromoted }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div>
           <strong style={{ fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <ArrowUpCircle size={14} color="var(--primary)" /> Bulk Annual Level Promotion
+            <ArrowUpCircle size={14} color="var(--primary-text)" /> Bulk Annual Level Promotion
           </strong>
           <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
             Promote verified cohorts up one level for a new academic session.

@@ -1,5 +1,6 @@
-const { verifyToken } = require('../utils/token');
+const { verifyToken, isTokenRevoked } = require('../utils/token');
 const User = require('../models/User');
+const { getTursoClient } = require('../config/turso');
 
 async function requireAuth(req, res, next) {
   try {
@@ -30,32 +31,32 @@ async function requireAuth(req, res, next) {
       });
     }
 
-    if (user.isSuspended) {
+    if (user.isSuspended || user.isDeleted) {
       return res.status(403).json({
         success: false,
         message: 'Account has been suspended. Please contact moderation.'
       });
     }
 
-    if (user.tokensRevokedAt && decoded.iat) {
-      const revokedSec = Math.floor(new Date(user.tokensRevokedAt).getTime() / 1000);
-      if (decoded.iat <= revokedSec) {
-        return res.status(401).json({
-          success: false,
-          message: 'Your session was revoked by an administrator. Please sign in again.'
-        });
-      }
+    if (isTokenRevoked(decoded, user)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Your session was revoked by an administrator. Please sign in again.'
+      });
     }
 
     // Throttled presence heartbeat (max once per 60s per user).
-    // Awaited BEFORE next() so the full-row INSERT OR REPLACE can never race
-    // with a controller's user.save() and silently wipe profile/verification updates.
+    // Uses targeted SQL json_set so it can never clobber concurrent profile/verification updates.
     const lastMs = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
     if (Date.now() - lastMs > 60 * 1000) {
-      const nowIso = new Date();
+      const nowIso = new Date().toISOString();
       try {
-        await User.findByIdAndUpdate(user._id, { $set: { lastActiveAt: nowIso } });
-        user.lastActiveAt = nowIso;
+        const db = getTursoClient();
+        await db.execute({
+          sql: `UPDATE users SET data = json_set(data, '$.lastActiveAt', ?), updated_at = ? WHERE id = ?`,
+          args: [nowIso, nowIso, String(user._id)]
+        });
+        user.lastActiveAt = new Date(nowIso);
       } catch (_) {
         // Non-fatal heartbeat failure
       }

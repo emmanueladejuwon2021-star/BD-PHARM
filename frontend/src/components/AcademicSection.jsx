@@ -228,7 +228,7 @@ export default function AcademicSection({ user, token }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
         <div>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <GraduationCap size={20} color="var(--primary)" />
+            <GraduationCap size={20} color="var(--primary-text)" />
             Courses & Academic Sessions
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
@@ -290,7 +290,7 @@ export default function AcademicSection({ user, token }) {
       {showAddCourse && isAdmin ? (
         <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h4 style={{ fontSize: '14px', fontWeight: 600, margin: 0, color: 'var(--primary)' }}>
+            <h4 style={{ fontSize: '14px', fontWeight: 600, margin: 0, color: 'var(--primary-text)' }}>
               {editingCourseId ? 'Edit Course Details' : 'Register Course into BD-Pharm Curriculum'}
             </h4>
             {editingCourseId && (
@@ -407,7 +407,7 @@ export default function AcademicSection({ user, token }) {
       {/* Admin New Session Form & Existing Sessions Switcher */}
       {showSessionModal && isAdmin ? (
         <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
-          <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px', color: 'var(--primary)' }}>
+          <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px', color: 'var(--primary-text)' }}>
             Configure Active Academic Session
           </h4>
           <form onSubmit={handleCreateSession} className="auth-form" data-testid="create-session-form">
@@ -464,7 +464,7 @@ export default function AcademicSection({ user, token }) {
                       <strong>{sess.name}</strong> &bull; {sess.currentSemester}
                     </span>
                     {sess.isCurrent ? (
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary)' }}>Active</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary-text)' }}>Active</span>
                     ) : (
                       <button
                         type="button"
@@ -523,7 +523,7 @@ export default function AcademicSection({ user, token }) {
               data-testid={`dept-card-${dept.code}`}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
-                <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--primary)' }}>{dept.code}</span>
+                <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--primary-text)' }}>{dept.code}</span>
                 <span style={{ fontSize: '10.5px', background: 'var(--surface-subtle)', color: 'var(--text-secondary)', padding: '2px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
                   {dept.courseCount}
                 </span>
@@ -616,7 +616,7 @@ export default function AcademicSection({ user, token }) {
               return (
                 <div key={course._id} className="feature-box" data-testid={`course-card-${course.code}`}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
-                    <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--primary)' }}>
+                    <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--primary-text)' }}>
                       {course.code}
                     </span>
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -700,7 +700,7 @@ export default function AcademicSection({ user, token }) {
                           type="button"
                           onClick={() => handleStartEditCourse(course)}
                           style={{
-                            color: 'var(--primary)',
+                            color: 'var(--primary-text)',
                             fontSize: '11px',
                             display: 'flex',
                             alignItems: 'center',

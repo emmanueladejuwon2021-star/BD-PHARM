@@ -36,8 +36,10 @@ export default function QuizQuestsSection({ user, token }) {
   const [questResults, setQuestResults] = useState({});
   const [submittingQuest, setSubmittingQuest] = useState(false);
 
+  const isVerified = user?.verificationStatus === 'verified';
+
   const loadData = useCallback(async ({ silent = false } = {}) => {
-    if (!token || !user || user.verificationStatus !== 'verified') return;
+    if (!token || !isVerified) return;
     if (!silent) setLoading(true);
     if (!silent) setError('');
     try {
@@ -56,7 +58,7 @@ export default function QuizQuestsSection({ user, token }) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [token, user]);
+  }, [token, isVerified]);
 
   useEffect(() => {
     loadData();
@@ -75,6 +77,7 @@ export default function QuizQuestsSection({ user, token }) {
     try {
       const res = await submitQuizAttempt(quiz._id, answers, { token });
       setQuizResult({ quizId: quiz._id, ...res });
+      setQuizData((prev) => (prev ? { ...prev, attempted: true, attempt: res.attempt || prev.attempt } : prev));
       await loadData({ silent: true });
     } catch (err) {
       setError(err.message || 'Failed to submit quiz.');
@@ -96,6 +99,7 @@ export default function QuizQuestsSection({ user, token }) {
     try {
       const res = await submitQuestAttempt(quest._id, answers, { token });
       setQuestResults((prev) => ({ ...prev, [quest._id]: res }));
+      setQuests((prev) => prev.map((q) => (q._id === quest._id ? { ...q, attempted: true, attempt: res.attempt || q.attempt } : q)));
       setActiveQuestId(null);
       await loadData({ silent: true });
     } catch (err) {
@@ -306,7 +310,7 @@ export default function QuizQuestsSection({ user, token }) {
                 data-testid="toggle-quiz-history-btn"
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                  <History size={15} color="var(--primary)" />
+                  <History size={15} color="var(--primary-text)" />
                   Recent Attempts ({history.length})
                 </span>
                 {historyOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -467,7 +471,7 @@ export default function QuizQuestsSection({ user, token }) {
                 data-testid="toggle-completed-quests-btn"
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                  <History size={15} color="var(--primary)" />
+                  <History size={15} color="var(--primary-text)" />
                   Completed Quests ({completedQuests.length})
                 </span>
                 {completedOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}

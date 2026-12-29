@@ -1,5 +1,5 @@
 const PushSubscription = require('../models/PushSubscription');
-const { getPublicVapidKey, isPushConfigured, sendPushToUser } = require('../services/pushService');
+const { getPublicVapidKey, isPushConfigured, isSafePushEndpoint, sendPushToUser } = require('../services/pushService');
 
 /**
  * GET /api/push/vapid-public-key
@@ -29,14 +29,11 @@ async function subscribe(req, res, next) {
       });
     }
 
-    let parsedEndpoint;
-    try {
-      parsedEndpoint = new URL(endpoint);
-    } catch (_) {
-      return res.status(400).json({ success: false, message: 'Invalid push subscription endpoint URL.' });
-    }
-    if (parsedEndpoint.protocol !== 'https:') {
-      return res.status(400).json({ success: false, message: 'Push subscription endpoint must use HTTPS.' });
+    if (!isSafePushEndpoint(endpoint)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Push subscription endpoint must be a valid public HTTPS URL.'
+      });
     }
 
     const existing = await PushSubscription.findOne({ endpoint });

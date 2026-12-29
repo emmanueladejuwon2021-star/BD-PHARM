@@ -72,6 +72,7 @@ export default function AnnouncementsSection({ user, token }) {
   const isVerified = user?.verificationStatus === 'verified';
   const isAuthorizedPublisher =
     user?.role === 'pans_exec' || user?.role === 'level_rep' || user?.role === 'admin';
+  const canPin = user?.role === 'pans_exec' || user?.role === 'admin';
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 250);
@@ -310,25 +311,27 @@ export default function AnnouncementsSection({ user, token }) {
                       aria-label="Delete notice"
                       data-testid={`delete-announcement-btn-${item._id}`}
                     >
-                      <Trash2 size={13} color="#dc2626" />
+                      <Trash2 size={13} color="var(--error-text)" />
                     </button>
                   )}
                 </>
               )}
-              <button
-                type="button"
-                onClick={() => handleTogglePin(item._id)}
-                className="btn-icon-close"
-                title={item.isPinned ? 'Unpin notice' : 'Pin notice'}
-                aria-label={item.isPinned ? 'Unpin notice' : 'Pin notice'}
-                data-testid={`pin-announcement-btn-${item._id}`}
-              >
-                <Pin
-                  size={13}
-                  color={item.isPinned ? 'var(--accent)' : 'var(--text-muted)'}
-                  fill={item.isPinned ? 'var(--accent)' : 'none'}
-                />
-              </button>
+              {canPin && (
+                <button
+                  type="button"
+                  onClick={() => handleTogglePin(item._id)}
+                  className="btn-icon-close"
+                  title={item.isPinned ? 'Unpin notice' : 'Pin notice'}
+                  aria-label={item.isPinned ? 'Unpin notice' : 'Pin notice'}
+                  data-testid={`pin-announcement-btn-${item._id}`}
+                >
+                  <Pin
+                    size={13}
+                    color={item.isPinned ? 'var(--accent)' : 'var(--text-muted)'}
+                    fill={item.isPinned ? 'var(--accent)' : 'none'}
+                  />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -361,7 +364,7 @@ export default function AnnouncementsSection({ user, token }) {
       <div className="pans-banner" data-testid="pans-announcements-banner">
         <div style={{ minWidth: 0 }}>
           <h2 className="pans-banner-title">
-            <Megaphone size={17} color="var(--primary)" />
+            <Megaphone size={17} color="var(--primary-text)" />
             <span>Official PANS Announcements</span>
           </h2>
           <p className="pans-banner-sub">
@@ -554,7 +557,7 @@ export default function AnnouncementsSection({ user, token }) {
           <div className="modal-container" data-testid="create-announcement-modal">
             <div className="modal-header">
               <div className="modal-title">
-                <Megaphone size={16} color="var(--primary)" />
+                <Megaphone size={16} color="var(--primary-text)" />
                 <span>{editingId ? 'Edit Official Announcement' : 'Publish Official Announcement'}</span>
               </div>
               <button
@@ -660,8 +663,15 @@ export default function AnnouncementsSection({ user, token }) {
               <div className="modal-footer" style={{ margin: '6px -18px -16px -18px' }}>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => {
                     setShowCreateModal(false);
+                    setEditingId(null);
+                    setTitle('');
+                    setContent('');
+                    setCategory('General');
+                    setPriority('normal');
+                    setTargetLevel('All Levels');
                     setFormError('');
                   }}
                   className="btn-secondary"
@@ -676,7 +686,7 @@ export default function AnnouncementsSection({ user, token }) {
                   data-testid="submit-announcement-btn"
                 >
                   {submitting && <Loader2 size={14} className="animate-spin" />}
-                  Publish Notice
+                  {editingId ? 'Save Changes' : 'Publish Notice'}
                 </button>
               </div>
             </form>

@@ -321,7 +321,7 @@ export default function GamificationSection({ token, user, onSelectStudent = nul
                                   padding: 0,
                                   font: 'inherit',
                                   fontWeight: isMe ? 700 : 600,
-                                  color: 'var(--primary)',
+                                  color: 'var(--primary-text)',
                                   cursor: 'pointer',
                                   textDecoration: 'underline'
                                 }}

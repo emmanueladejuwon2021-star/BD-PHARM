@@ -77,7 +77,7 @@ export default function AnalyticsPanel({ token, embedded = false }) {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
       setError(err.message || 'Failed to export CSV.');
     } finally {
@@ -92,7 +92,7 @@ export default function AnalyticsPanel({ token, embedded = false }) {
       <div className="admin-section-head">
         <div className="admin-section-title-group">
           <h3 className="admin-section-title">
-            <BarChart3 size={17} color="var(--primary)" />
+            <BarChart3 size={17} color="var(--primary-text)" />
             Platform Analytics
           </h3>
         </div>

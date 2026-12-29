@@ -16,6 +16,7 @@ import {
   listVerificationRequests,
   reviewVerificationRequest
 } from '../api/verification';
+import { processProofDocumentFile, processStudentPhotoFile } from '../utils/fileUpload';
 
 const ACCEPTABLE_DOC_TYPES = [
   'Faculty ID Card',
@@ -35,6 +36,8 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
   const [documentType, setDocumentType] = useState(ACCEPTABLE_DOC_TYPES[0]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [fileDataUrl, setFileDataUrl] = useState('');
+  const [studentPhotoFile, setStudentPhotoFile] = useState(null);
+  const [studentPhotoUrl, setStudentPhotoUrl] = useState('');
 
   // Admin Queue states
   const [activeTab, setActiveTab] = useState('status'); // 'status' or 'admin'
@@ -52,7 +55,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
       setError(null);
       const data = await getVerificationStatus(token);
       setStatusData(data);
-      if (onStatusUpdated && data.verificationStatus !== user.verificationStatus) {
+      if (onStatusUpdated && data.verificationStatus !== user?.verificationStatus) {
         onStatusUpdated(data.verificationStatus);
       }
     } catch (err) {
@@ -89,31 +92,42 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
     }
   }, [token]);
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError('File size exceeds the 5MB limit. Please upload a smaller document.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSelectedFile(file);
-      setFileDataUrl(reader.result);
+    try {
+      const processed = await processProofDocumentFile(file);
+      setSelectedFile({ name: processed.fileName, size: processed.fileSize });
+      setFileDataUrl(processed.dataUrl);
       setError(null);
-    };
-    reader.onerror = () => {
-      setError('Failed to read file. Please select a valid image or PDF.');
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setError(err.message || 'Failed to read file. Please select a valid image or PDF under 3 MB.');
+    }
+  };
+
+  const handleStudentPhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const processed = await processStudentPhotoFile(file);
+      setStudentPhotoFile({ name: processed.fileName, size: processed.fileSize });
+      setStudentPhotoUrl(processed.dataUrl);
+      setError(null);
+    } catch (err) {
+      setError(err.message || 'Failed to read photo. Please select a JPG, PNG, or WebP under 2 MB.');
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!fileDataUrl) {
-      setError('Please upload an image or scan of your verification document.');
+      setError('Please upload an image or PDF scan of your verification document.');
+      return;
+    }
+    if (!studentPhotoUrl) {
+      setError('Please upload a clear photo of yourself so admins can verify your identity.');
       return;
     }
 
@@ -126,12 +140,16 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
         documentType,
         documentUrl: fileDataUrl,
         fileName: selectedFile ? selectedFile.name : 'document',
-        fileSize: selectedFile ? selectedFile.size : 0
+        fileSize: selectedFile ? selectedFile.size : 0,
+        studentPhotoUrl,
+        studentPhotoName: studentPhotoFile ? studentPhotoFile.name : 'student_photo'
       });
 
       setSuccessMsg(res.message);
       setSelectedFile(null);
       setFileDataUrl('');
+      setStudentPhotoFile(null);
+      setStudentPhotoUrl('');
       await loadStatus();
       if (isAdminOrMod) {
         await loadAdminRequests();
@@ -165,7 +183,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
     }
   };
 
-  const currentStatus = statusData ? statusData.verificationStatus : user.verificationStatus;
+  const currentStatus = statusData ? statusData.verificationStatus : (user?.verificationStatus || 'unverified');
   const currentReq = statusData ? statusData.currentRequest : null;
 
   return (
@@ -173,7 +191,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
         <div>
           <h3 style={{ fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-main)' }}>
-            <ShieldCheck size={18} color="var(--primary)" />
+            <ShieldCheck size={18} color="var(--primary-text)" />
             Student Verification
           </h3>
           <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -184,6 +202,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
         {isAdminOrMod ? (
           <div className="auth-tabs" style={{ marginBottom: 0 }}>
             <button
+              type="button"
               onClick={() => setActiveTab('status')}
               className={`auth-tab-btn ${activeTab === 'status' ? 'active' : ''}`}
               style={{ whiteSpace: 'nowrap' }}
@@ -191,6 +210,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
               My Verification
             </button>
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('admin');
                 loadAdminRequests();
@@ -228,9 +248,9 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-              {currentStatus === 'verified' && <CheckCircle2 size={20} color="var(--success)" style={{ flexShrink: 0 }} />}
+              {currentStatus === 'verified' && <CheckCircle2 size={20} color="var(--success-text)" style={{ flexShrink: 0 }} />}
               {currentStatus === 'pending' && <Clock size={20} color="var(--secondary)" style={{ flexShrink: 0 }} />}
-              {currentStatus === 'rejected' && <XCircle size={20} color="var(--danger)" style={{ flexShrink: 0 }} />}
+              {currentStatus === 'rejected' && <XCircle size={20} color="var(--error-text)" style={{ flexShrink: 0 }} />}
               {currentStatus === 'unverified' && <AlertCircle size={20} color="var(--accent)" style={{ flexShrink: 0 }} />}
               <div style={{ minWidth: 0 }}>
                 <strong>Status: {currentStatus.toUpperCase()}</strong>
@@ -278,8 +298,9 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
           {(currentStatus === 'unverified' || currentStatus === 'rejected') ? (
             <form onSubmit={handleSubmit} className="auth-form" style={{ marginTop: '16px' }} data-testid="verification-form">
               <div className="form-group">
-                <label>Verification Document Type</label>
+                <label htmlFor="verification-doc-type">Verification Document Type</label>
                 <select
+                  id="verification-doc-type"
                   value={documentType}
                   onChange={(e) => setDocumentType(e.target.value)}
                   disabled={submitting}
@@ -294,28 +315,29 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
               </div>
 
               <div className="form-group">
-                <label>Upload Document (ID Card, Signed Course Form, or Docket)</label>
-                <div
+                <label htmlFor="verification-file-input">Upload Document (ID Card, Signed Course Form, or Docket)</label>
+                <label
+                  htmlFor="verification-file-input"
                   className="verification-upload-area"
-                  onClick={() => document.getElementById('verification-file-input').click()}
+                  style={{ display: 'block', cursor: 'pointer' }}
                 >
-                  <UploadCloud size={24} color="var(--primary)" style={{ margin: '0 auto 6px' }} />
+                  <UploadCloud size={24} color="var(--primary-text)" style={{ margin: '0 auto 6px' }} />
                   <p style={{ fontSize: '12px', fontWeight: 600 }}>Click to browse or upload file</p>
-                  <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>JPEG, PNG, or PDF up to 5MB</p>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>JPG, PNG, WebP, or PDF up to 3MB</p>
                   <input
                     id="verification-file-input"
                     type="file"
-                    accept="image/png, image/jpeg, application/pdf"
+                    accept="image/png, image/jpeg, image/webp, application/pdf"
                     onChange={handleFileChange}
                     style={{ display: 'none' }}
                     data-testid="file-upload-input"
                   />
-                </div>
+                </label>
 
                 {selectedFile ? (
                   <div className="file-preview-card" data-testid="selected-file-preview">
                     <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <FileText size={14} color="var(--primary)" />
+                      <FileText size={14} color="var(--primary-text)" />
                       <strong>{selectedFile.name}</strong> ({(selectedFile.size / 1024).toFixed(1)} KB)
                     </span>
                     <button
@@ -324,7 +346,53 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                         setSelectedFile(null);
                         setFileDataUrl('');
                       }}
-                      style={{ color: 'var(--danger)', fontSize: '11px', fontWeight: 600 }}
+                      style={{ color: 'var(--error-text)', fontSize: '11px', fontWeight: 600 }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="verification-photo-input">Clear Photo of Yourself (Required for ID Match)</label>
+                <label
+                  htmlFor="verification-photo-input"
+                  className="verification-upload-area"
+                  style={{ display: 'block', cursor: 'pointer' }}
+                >
+                  <UploadCloud size={24} color="var(--primary-text)" style={{ margin: '0 auto 6px' }} />
+                  <p style={{ fontSize: '12px', fontWeight: 600 }}>Click to upload a selfie or passport photo</p>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>JPG, PNG, or WebP up to 2MB</p>
+                  <input
+                    id="verification-photo-input"
+                    type="file"
+                    accept="image/png, image/jpeg, image/webp"
+                    onChange={handleStudentPhotoChange}
+                    style={{ display: 'none' }}
+                    data-testid="student-photo-upload-input"
+                  />
+                </label>
+
+                {studentPhotoFile ? (
+                  <div className="file-preview-card" data-testid="selected-photo-preview">
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {studentPhotoUrl && (
+                        <img
+                          src={studentPhotoUrl}
+                          alt="Selected student selfie preview"
+                          style={{ width: '28px', height: '28px', borderRadius: '6px', objectFit: 'cover' }}
+                        />
+                      )}
+                      <strong>{studentPhotoFile.name}</strong> ({(studentPhotoFile.size / 1024).toFixed(1)} KB)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStudentPhotoFile(null);
+                        setStudentPhotoUrl('');
+                      }}
+                      style={{ color: 'var(--error-text)', fontSize: '11px', fontWeight: 600 }}
                     >
                       Remove
                     </button>
@@ -335,7 +403,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
               <button
                 type="submit"
                 className="submit-button"
-                disabled={submitting || !fileDataUrl}
+                disabled={submitting || !fileDataUrl || !studentPhotoUrl}
                 data-testid="submit-verification-btn"
               >
                 {submitting ? 'Submitting Verification...' : 'Submit Verification Document'}
@@ -350,7 +418,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
             <span style={{ fontSize: '13px', fontWeight: 600 }}>
               Pending Student Verifications ({adminRequests.length})
             </span>
-            <button onClick={loadAdminRequests} disabled={adminLoading} className="auth-tab-btn" style={{ padding: '3px 8px' }}>
+            <button type="button" onClick={loadAdminRequests} disabled={adminLoading} className="auth-tab-btn" style={{ padding: '3px 8px' }}>
               <RefreshCw size={12} className={adminLoading ? 'spin' : ''} /> Refresh
             </button>
           </div>
@@ -383,6 +451,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                       <td>
                         <div style={{ display: 'flex', gap: '6px' }}>
                           <button
+                            type="button"
                             className="btn-approve"
                             onClick={() => handleReview(req._id, 'approve')}
                             data-testid={`approve-btn-${req._id}`}
@@ -390,8 +459,12 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                             Approve
                           </button>
                           <button
+                            type="button"
                             className="btn-reject"
-                            onClick={() => setRejectingId(rejectingId === req._id ? null : req._id)}
+                            onClick={() => {
+                              setRejectingId((prev) => (prev === req._id ? null : req._id));
+                              setRejectionReason('');
+                            }}
                             data-testid={`reject-btn-${req._id}`}
                           >
                             Reject
@@ -405,10 +478,12 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                               placeholder="Rejection reason..."
                               value={rejectionReason}
                               onChange={(e) => setRejectionReason(e.target.value)}
+                              aria-label="Rejection reason"
                               style={{ fontSize: '11px', padding: '4px 6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', borderRadius: '4px', flex: 1 }}
                               data-testid="rejection-reason-input"
                             />
                             <button
+                              type="button"
                               onClick={() => handleReview(req._id, 'reject')}
                               style={{ background: 'var(--danger)', color: '#fff', fontSize: '10px', padding: '4px 8px', borderRadius: '4px' }}
                               data-testid="confirm-reject-btn"
