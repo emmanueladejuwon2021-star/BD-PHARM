@@ -63,7 +63,7 @@ BD-Pharm fixes this by giving verified UNILAG Pharmacy students one organized ho
 ### 1. Join as a Verified Student
 
 - Create an account with your name, UNILAG student email or matric number, level, a clear photo of yourself, and a proof document. The proof can be your student ID card, a signed course form, or an exam docket.
-- New accounts wait on a simple waiting list while the team checks the details. This keeps the community private and real.
+- New accounts wait on a simple waiting list while the team checks the details. Approval usually takes about 24 to 48 hours. This keeps the community private and real.
 - If a document is not clear, you can see the reason and submit fresh details.
 - Suspended accounts can see their status and contact support.
 
