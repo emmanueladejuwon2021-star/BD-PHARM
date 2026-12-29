@@ -685,7 +685,7 @@ export default function AuthModal({ onAuthSuccess }) {
                     setResetSuccess(null);
                   }}
                   data-testid="forgot-password-link"
-                  style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--primary-text)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
                 >
                   Forgot password?
                 </button>
@@ -771,7 +771,7 @@ export default function AuthModal({ onAuthSuccess }) {
               setError(null);
               setResetSuccess(null);
             }}
-            style={{ width: '100%', marginTop: '8px', background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer', padding: '6px' }}
+            style={{ width: '100%', marginTop: '8px', background: 'none', border: 'none', color: 'var(--primary-text)', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer', padding: '6px' }}
           >
             Back to Sign In
           </button>

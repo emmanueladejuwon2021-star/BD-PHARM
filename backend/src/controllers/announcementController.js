@@ -62,7 +62,23 @@ async function createAnnouncement(req, res, next) {
       });
     }
 
-    const roleName = officialRole || (user.role === 'pans_exec' ? 'PANS Executive' : user.role === 'level_rep' ? `${user.level} Representative` : 'Platform Administrator');
+    const defaultRoleLabel = user.role === 'pans_exec'
+      ? 'PANS Executive'
+      : user.role === 'level_rep'
+        ? `${user.level} Representative`
+        : 'Platform Administrator';
+    const roleName = user.role === 'admin' && typeof officialRole === 'string' && officialRole.trim()
+      ? officialRole.trim().slice(0, 80)
+      : defaultRoleLabel;
+
+    const safeAttachments = Array.isArray(attachments)
+      ? attachments
+          .filter((a) => {
+            const url = typeof a === 'string' ? a : a?.url;
+            return typeof url === 'string' && (/^https?:\/\//i.test(url) || url.startsWith('/uploads/'));
+          })
+          .slice(0, 10)
+      : [];
 
     const announcement = new Announcement({
       title: title.trim(),
@@ -73,7 +89,7 @@ async function createAnnouncement(req, res, next) {
       targetLevels: Array.isArray(targetLevels) ? targetLevels : [targetLevels],
       author: user._id,
       officialRole: roleName,
-      attachments: Array.isArray(attachments) ? attachments : []
+      attachments: safeAttachments
     });
 
     const saved = await announcement.save();

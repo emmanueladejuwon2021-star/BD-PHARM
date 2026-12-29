@@ -318,9 +318,10 @@ describe('EPIC-010: Following and Social Connections API', () => {
       expect(names).toContain('Follower One');
       expect(names).toContain('Follower Two');
 
-      // Verify safe attributes and absence of password
+      // Verify safe attributes and absence of password / private matricNumber by default
       res.body.followers.forEach((f) => {
-        expect(f.matricNumber).toBeDefined();
+        expect(f.fullName).toBeDefined();
+        expect(f.matricNumber).toBeUndefined();
         expect(f.level).toBeDefined();
         expect(f.stats).toBeDefined();
         expect(f.password).toBeUndefined();

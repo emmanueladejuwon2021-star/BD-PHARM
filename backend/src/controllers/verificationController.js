@@ -241,6 +241,9 @@ async function reviewVerificationRequest(req, res, next) {
       });
     }
 
+    const { recordAudit } = require('../services/auditService');
+    const { sendNotification } = require('./notificationController');
+
     if (action === 'approve') {
       verificationRequest.status = VERIFICATION_STATUS.VERIFIED;
       verificationRequest.rejectionReason = null;
@@ -250,7 +253,27 @@ async function reviewVerificationRequest(req, res, next) {
       await verificationRequest.save();
 
       student.verificationStatus = VERIFICATION_STATUS.VERIFIED;
+      if (!student.department && verificationRequest.department) student.department = verificationRequest.department;
+      if (!student.avatar && verificationRequest.studentPhotoUrl) student.avatar = verificationRequest.studentPhotoUrl;
+      student.stats = {
+        ...(student.stats || {}),
+        reputationPoints: (Number(student.stats?.reputationPoints) || 0) + 10
+      };
       await student.save();
+
+      await sendNotification({
+        recipient: student._id,
+        sender: req.user._id,
+        type: 'verification_approved',
+        message: 'Your UNILAG Pharmacy student verification has been approved!'
+      });
+      await recordAudit({
+        actor: req.user,
+        action: 'verification_approved',
+        targetType: 'verification',
+        targetId: verificationRequest._id,
+        summary: `Approved verification for ${student.fullName}`
+      });
 
       return res.status(200).json({
         success: true,
@@ -258,8 +281,9 @@ async function reviewVerificationRequest(req, res, next) {
         verificationRequest
       });
     } else {
+      const cleanReason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
       verificationRequest.status = VERIFICATION_STATUS.REJECTED;
-      verificationRequest.rejectionReason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+      verificationRequest.rejectionReason = cleanReason;
       verificationRequest.adminNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
       verificationRequest.reviewedBy = req.user._id;
       verificationRequest.reviewedAt = new Date();
@@ -268,9 +292,24 @@ async function reviewVerificationRequest(req, res, next) {
       student.verificationStatus = VERIFICATION_STATUS.REJECTED;
       await student.save();
 
+      await sendNotification({
+        recipient: student._id,
+        sender: req.user._id,
+        type: 'verification_rejected',
+        message: `Your verification was not approved: ${cleanReason}`
+      });
+      await recordAudit({
+        actor: req.user,
+        action: 'verification_rejected',
+        targetType: 'verification',
+        targetId: verificationRequest._id,
+        summary: `Rejected verification for ${student.fullName}`,
+        meta: { reason: cleanReason }
+      });
+
       return res.status(200).json({
         success: true,
-        message: `Verification request rejected. Reason: "${rejectionReason.trim()}". Student may re-submit.`,
+        message: `Verification request rejected. Reason: "${cleanReason}". Student may re-submit.`,
         verificationRequest
       });
     }

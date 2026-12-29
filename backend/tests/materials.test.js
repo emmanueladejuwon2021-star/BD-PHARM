@@ -26,9 +26,12 @@ beforeEach(async () => {
 });
 
 describe('EPIC-011 & EPIC-012: Materials Vault & Document Storage API', () => {
+  let studentSeq = 0;
   async function createStudent(overrides = {}) {
-    const matricNum = overrides.matricNumber || '190805' + Math.floor(100 + Math.random() * 900);
-    const emailAddr = overrides.email || `student${Math.floor(100 + Math.random() * 900)}@live.unilag.edu.ng`;
+    studentSeq += 1;
+    const suffix = String(studentSeq).padStart(3, '0');
+    const matricNum = overrides.matricNumber || `190805${suffix}`;
+    const emailAddr = overrides.email || `student_${suffix}_${Date.now()}@live.unilag.edu.ng`;
 
     const defaultData = {
       fullName: 'Babatunde Fashola',

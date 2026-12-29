@@ -17,6 +17,7 @@ const Comment = createTursoModel('comments', {
         if (!isAuthor && a.privacy?.showMatricNumber !== true) {
           delete a.matricNumber;
         }
+        delete a.privacy;
         obj.author = a;
       }
       if (obj.isDeleted) {

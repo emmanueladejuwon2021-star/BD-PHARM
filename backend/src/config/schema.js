@@ -150,7 +150,10 @@ async function initializeTursoSchema(db) {
     `CREATE INDEX IF NOT EXISTS idx_courses_dept_level ON courses (json_extract(data, '$.department'), json_extract(data, '$.level'))`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_poll_votes_pair ON poll_votes (json_extract(data, '$.pollId'), json_extract(data, '$.userId'))`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_moment_likes_pair ON moment_likes (json_extract(data, '$.momentId'), json_extract(data, '$.userId'))`,
-    `CREATE INDEX IF NOT EXISTS idx_reviews_cat ON community_reviews (json_extract(data, '$.category'))`
+    `CREATE INDEX IF NOT EXISTS idx_reviews_cat ON community_reviews (json_extract(data, '$.category'))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_attempts_user_date ON quiz_attempts (json_extract(data, '$.user'), json_extract(data, '$.dateKey'))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_quest_attempts_user_quest ON quest_attempts (json_extract(data, '$.user'), json_extract(data, '$.quest'))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_conversations_dmkey ON conversations (json_extract(data, '$.dmKey')) WHERE json_extract(data, '$.dmKey') IS NOT NULL`
   ];
 
   for (const idxSql of expressionIndexes) {

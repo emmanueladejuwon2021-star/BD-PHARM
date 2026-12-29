@@ -29,7 +29,7 @@ exports.handler = async (event, context) => {
   context.callbackWaitsForEmptyEventLoop = false;
 
   const normalizedEvent = normalizeEventPath(event);
-  const isHealthCheck = normalizedEvent.path === '/api/health';
+  const isHealthCheck = String(normalizedEvent.path || '').split('?')[0] === '/api/health';
 
   try {
     await ensureDatabaseConnected();

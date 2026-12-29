@@ -27,7 +27,7 @@ async function getAdminMetrics(req, res, next) {
       pendingReports
     ] = await Promise.all([
       User.countDocuments({ isSuspended: { $ne: true } }),
-      User.countDocuments({ verificationStatus: VERIFICATION_STATUS.VERIFIED }),
+      User.countDocuments({ verificationStatus: VERIFICATION_STATUS.VERIFIED, isSuspended: { $ne: true } }),
       VerificationRequest.countDocuments({ status: VERIFICATION_STATUS.PENDING }),
       Post.countDocuments({ isDeleted: { $ne: true } }),
       Comment.countDocuments({ isDeleted: { $ne: true } }),
@@ -456,6 +456,13 @@ async function bulkVerifications(req, res, next) {
         continue;
       }
 
+      const studentId = verification.user && typeof verification.user === 'object' ? verification.user._id : verification.user;
+      const student = studentId ? await User.findById(studentId) : null;
+      if (!student) {
+        skipped += 1;
+        continue;
+      }
+
       verification.status = action === 'approve' ? VERIFICATION_STATUS.VERIFIED : VERIFICATION_STATUS.REJECTED;
       verification.reviewedBy = req.user._id;
       verification.reviewedAt = new Date();
@@ -464,20 +471,28 @@ async function bulkVerifications(req, res, next) {
       }
       await verification.save();
 
-      const studentId = verification.user && typeof verification.user === 'object' ? verification.user._id : verification.user;
-      if (studentId) {
-        await User.findByIdAndUpdate(studentId, {
-          $set: { verificationStatus: verification.status }
+      if (action === 'approve') {
+        const updateSet = { verificationStatus: VERIFICATION_STATUS.VERIFIED };
+        if (!student.department && verification.department) updateSet.department = verification.department;
+        if (!student.avatar && verification.studentPhotoUrl) updateSet.avatar = verification.studentPhotoUrl;
+        await User.findByIdAndUpdate(student._id, {
+          $set: updateSet,
+          $inc: { 'stats.reputationPoints': 10 }
         });
-        await sendNotification({
-          recipient: studentId,
-          sender: req.user._id,
-          type: action === 'approve' ? 'verification_approved' : 'verification_rejected',
-          message: action === 'approve'
-            ? 'Your UNILAG Pharmacy student verification has been approved!'
-            : `Your verification was not approved: ${verification.rejectionReason}`
+      } else {
+        await User.findByIdAndUpdate(student._id, {
+          $set: { verificationStatus: VERIFICATION_STATUS.REJECTED }
         });
       }
+
+      await sendNotification({
+        recipient: student._id,
+        sender: req.user._id,
+        type: action === 'approve' ? 'verification_approved' : 'verification_rejected',
+        message: action === 'approve'
+          ? 'Your UNILAG Pharmacy student verification has been approved!'
+          : `Your verification was not approved: ${verification.rejectionReason}`
+      });
       processed += 1;
     }
 

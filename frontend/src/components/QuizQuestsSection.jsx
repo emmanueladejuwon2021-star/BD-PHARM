@@ -37,7 +37,7 @@ export default function QuizQuestsSection({ user, token }) {
   const [submittingQuest, setSubmittingQuest] = useState(false);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
-    if (!token) return;
+    if (!token || !user || user.verificationStatus !== 'verified') return;
     if (!silent) setLoading(true);
     if (!silent) setError('');
     try {
@@ -56,7 +56,7 @@ export default function QuizQuestsSection({ user, token }) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [token]);
+  }, [token, user]);
 
   useEffect(() => {
     loadData();

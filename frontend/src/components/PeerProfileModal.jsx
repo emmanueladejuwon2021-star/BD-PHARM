@@ -53,6 +53,7 @@ function formatLastSeen(val, isOnline) {
 }
 
 export default function PeerProfileModal({
+  isOpen = true,
   peer,
   currentUser,
   token,
@@ -61,6 +62,7 @@ export default function PeerProfileModal({
   onOpenPost
 }) {
   const peerId = peer?._id || peer?.id;
+  const modalActive = Boolean(isOpen && peer);
   const [profile, setProfile] = useState(peer || null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [activeTab, setActiveTab] = useState('posts'); // 'posts' | 'media' | 'likes'
@@ -75,7 +77,7 @@ export default function PeerProfileModal({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!peerId) return;
+    if (!modalActive || !peerId) return;
     setProfile(peer);
     setActiveTab('posts');
     setError('');
@@ -96,10 +98,10 @@ export default function PeerProfileModal({
         })
         .catch(() => {});
     }
-  }, [peerId, token]);
+  }, [modalActive, peerId, token]);
 
   useEffect(() => {
-    if (!peerId || !token) return;
+    if (!modalActive || !peerId || !token) return;
     setLoadingPosts(true);
     fetchUserPosts(token, peerId, { tab: activeTab, limit: 25 })
       .then((data) => {
@@ -109,17 +111,19 @@ export default function PeerProfileModal({
         setError(err.message || 'Could not load posts.');
       })
       .finally(() => setLoadingPosts(false));
-  }, [peerId, activeTab, token]);
+  }, [modalActive, peerId, activeTab, token]);
 
   useEffect(() => {
+    if (!modalActive) return undefined;
     const onKey = (e) => {
+      if (reportOpen) return;
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [modalActive, onClose, reportOpen]);
 
-  if (!peer) return null;
+  if (!modalActive) return null;
 
   const isMe = currentUser?._id && String(currentUser._id) === String(peerId);
   const displayName = profile?.fullName || 'Pharmacy Student';
@@ -134,11 +138,20 @@ export default function PeerProfileModal({
     setFollowBusy(true);
     try {
       const data = await toggleFollowUser(token, peerId);
-      setProfile((prev) => ({
-        ...prev,
-        isFollowing: Boolean(data.following ?? data.isFollowing ?? !prev?.isFollowing),
-        followersCount: data.followersCount ?? prev?.followersCount ?? 0
-      }));
+      setProfile((prev) => {
+        const wasFollowing = Boolean(prev?.isFollowing);
+        const nextFollowing = Boolean(data.following ?? data.isFollowing ?? !wasFollowing);
+        const prevCount = Number(prev?.followersCount ?? prev?.stats?.followersCount ?? 0);
+        const nextCount = typeof data.followersCount === 'number'
+          ? data.followersCount
+          : Math.max(0, prevCount + (nextFollowing === wasFollowing ? 0 : nextFollowing ? 1 : -1));
+        return {
+          ...prev,
+          isFollowing: nextFollowing,
+          followersCount: nextCount,
+          stats: prev?.stats ? { ...prev.stats, followersCount: nextCount } : prev?.stats
+        };
+      });
     } catch (err) {
       setError(err.message || 'Could not update follow status.');
     } finally {
@@ -235,7 +248,16 @@ export default function PeerProfileModal({
       const data = await toggleBlockUser(token, peerId);
       setIsBlocked(Boolean(data.blocked));
       if (data.blocked) {
-        setProfile((prev) => ({ ...prev, isFollowing: false }));
+        setProfile((prev) => {
+          const prevCount = Number(prev?.followersCount ?? prev?.stats?.followersCount ?? 0);
+          const nextCount = prev?.isFollowing ? Math.max(0, prevCount - 1) : prevCount;
+          return {
+            ...prev,
+            isFollowing: false,
+            followersCount: nextCount,
+            stats: prev?.stats ? { ...prev.stats, followersCount: nextCount } : prev?.stats
+          };
+        });
       }
     } catch (err) {
       setError(err.message || 'Could not update block status.');
@@ -316,7 +338,7 @@ export default function PeerProfileModal({
                   className={profile?.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
                   onClick={handleFollowToggle}
                   disabled={followBusy || isBlocked}
-                  data-testid="peer-follow-btn"
+                  data-testid={`peer-follow-btn-${peerId}`}
                 >
                   {profile?.isFollowing ? <UserCheck size={14} /> : <UserPlus size={14} />}
                   <span>{profile?.isFollowing ? 'Following' : 'Follow'}</span>
@@ -452,7 +474,7 @@ export default function PeerProfileModal({
           {/* Counts Row */}
           <div className="x-profile-stats">
             <span><strong>{profile?.followingCount ?? profile?.stats?.followingCount ?? 0}</strong> Following</span>
-            <span><strong>{profile?.followersCount ?? profile?.stats?.followersCount ?? 0}</strong> Followers</span>
+            <span><strong data-testid="peer-followers-count">{profile?.followersCount ?? profile?.stats?.followersCount ?? 0}</strong> Followers</span>
             <span><strong>{profile?.stats?.postsCount ?? posts.length}</strong> Posts</span>
           </div>
 

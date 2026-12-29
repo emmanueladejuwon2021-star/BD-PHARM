@@ -2,6 +2,7 @@
   color-scheme: light;
   --primary: #036647; /* Rich Deep Pharmacy Emerald */
   --primary-hover: #024e37;
+  --primary-text: #036647;
   --primary-light: rgba(3, 102, 71, 0.10);
   --primary-border: rgba(3, 102, 71, 0.28);
   --secondary: #007aff; /* iOS System Blue */
@@ -10,6 +11,7 @@
   --surface: #ffffff;
   --surface-muted: #f2f2f7;
   --surface-subtle: #e5e5ea;
+  --surface-soft: var(--input-bg);
   --input-bg: #f2f2f7;
   --header-bg: rgba(249, 249, 249, 0.82);
   --tabs-bg: rgba(118, 118, 128, 0.12);
@@ -82,6 +84,7 @@ html.dark {
   color-scheme: dark;
   --primary: #0f8a5f; /* Deeper Rich Emerald on OLED (less bright/lemony) */
   --primary-hover: #0b6e4b;
+  --primary-text: #34d399;
   --primary-light: rgba(15, 138, 95, 0.18);
   --primary-border: rgba(15, 138, 95, 0.42);
   --secondary: #0a84ff; /* iOS Dark System Blue */
@@ -495,7 +498,7 @@ button.dept-filter-card.active {
 
 .admin-nav-item.active {
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
 }
 
@@ -685,7 +688,7 @@ button.dept-filter-card.active {
 
 .nav-link:hover, .nav-link.active {
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .nav-link.active {
@@ -801,7 +804,7 @@ button.dept-filter-card.active {
   font-size: 13px;
   font-weight: 700;
   margin-bottom: 3px;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .feature-box p {
@@ -1202,7 +1205,7 @@ button.dept-filter-card.active {
 }
 
 .more-menu-item.active {
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -1329,13 +1332,14 @@ button.dept-filter-card.active {
 
 .auth-step-pill.active {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--primary-text);
   background: var(--surface);
 }
 
 .auth-step-pill.done {
-  border-color: var(--success);
-  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 /* Hide secondary labels on tight mobile screens so bars never crowd */
@@ -1496,7 +1500,7 @@ html.dark .segmented-tab-btn.active {
 
 .hub-tab-btn.active {
   background: var(--tabs-active-bg);
-  color: var(--primary);
+  color: var(--primary-text);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 0.5px 1px rgba(0, 0, 0, 0.05);
 }
 
@@ -1576,7 +1580,7 @@ html.dark .hub-tab-btn.active {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.3;
@@ -1614,7 +1618,7 @@ html.dark .hub-tab-btn.active {
   padding: 4px 0;
   border: none;
   background: transparent;
-  color: var(--primary);
+  color: var(--primary-text);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -1687,7 +1691,7 @@ html.dark .hub-poll-opt.selected .hub-poll-fill {
 .hub-poll-pct {
   font-size: 12px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
   flex-shrink: 0;
 }
 

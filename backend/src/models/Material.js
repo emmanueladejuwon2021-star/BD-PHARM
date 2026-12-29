@@ -24,6 +24,7 @@ const Material = createTursoModel('materials', {
         if (!isUploader && u.privacy?.showMatricNumber !== true) {
           delete u.matricNumber;
         }
+        delete u.privacy;
         obj.uploader = u;
       }
       obj.isUploader = isUploader;

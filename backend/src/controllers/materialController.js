@@ -47,12 +47,23 @@ async function uploadMaterial(req, res, next) {
       });
     }
 
-    // Strict boundary: verified UNILAG students only can upload
-    if (user.verificationStatus !== 'verified' && user.role !== 'admin') {
+    // Strict boundary: verified UNILAG students (or staff) only can upload
+    if (user.verificationStatus !== 'verified' && user.role !== 'admin' && user.role !== 'moderator') {
       return res.status(403).json({
         success: false,
         message: 'Student verification required. Please verify your student status to upload materials.'
       });
+    }
+
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const { getSystemSettings } = require('../services/systemSettingsService');
+      const settings = await getSystemSettings();
+      if (settings.uploadsFreeze) {
+        return res.status(503).json({
+          success: false,
+          message: 'Vault uploads are temporarily paused by administration.'
+        });
+      }
     }
 
     const {
@@ -211,7 +222,7 @@ async function uploadMaterial(req, res, next) {
 
     await awardPoints(user._id, 'material_uploaded', { targetId: newMaterial._id });
 
-    await newMaterial.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber');
+    await newMaterial.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber privacy');
 
     return res.status(201).json({
       success: true,
@@ -343,7 +354,7 @@ async function getMaterials(req, res, next) {
         .sort(sortConfig)
         .skip(skip)
         .limit(limitNum)
-        .populate('uploader', 'fullName level department verificationStatus role avatar matricNumber'),
+        .populate('uploader', 'fullName level department verificationStatus role avatar matricNumber privacy'),
       Material.countDocuments(query),
       Material.find(baseQuery).select('sourceType isVerifiedOfficial')
     ]);
@@ -410,7 +421,7 @@ async function getMaterialById(req, res, next) {
 
     const material = await Material.findOne({ _id: id, isDeleted: false }).populate(
       'uploader',
-      'fullName level department verificationStatus role avatar matricNumber'
+      'fullName level department verificationStatus role avatar matricNumber privacy'
     );
 
     if (!material) {
@@ -475,8 +486,8 @@ async function downloadMaterial(req, res, next) {
       { new: true }
     );
 
-    // Award uploader +2 reputation points
-    if (material.uploader) {
+    // Award uploader +2 reputation points (ignore self-downloads)
+    if (material.uploader && String(material.uploader) !== String(req.user._id)) {
       await User.findByIdAndUpdate(material.uploader, {
         $inc: { 'stats.reputationPoints': 2 }
       });
@@ -554,7 +565,7 @@ async function updateMaterial(req, res, next) {
         material.sourceAttribution = typeof sourceAttribution === 'string' ? sourceAttribution.trim().slice(0, 120) : '';
       }
       await material.save();
-      await material.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber');
+      await material.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber privacy');
       const safe = material.toSafeMaterial(user._id);
       safe.sourceType = getEffectiveSourceType(safe);
       safe.isVerifiedOfficial = Boolean(safe.isVerifiedOfficial);
@@ -704,7 +715,7 @@ async function updateMaterial(req, res, next) {
     }
 
     await material.save();
-    await material.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber');
+    await material.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber privacy');
 
     const safe = material.toSafeMaterial(user._id);
     safe.sourceType = getEffectiveSourceType(safe);

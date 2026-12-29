@@ -161,6 +161,7 @@ export default function SearchModal({
         {/* Category Tabs */}
         <div className="search-tabs-row" style={{ flexWrap: 'wrap', gap: '4px' }}>
           <button
+            type="button"
             onClick={() => setActiveTab('all')}
             className={`search-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
             data-testid="search-tab-all"
@@ -168,6 +169,7 @@ export default function SearchModal({
             All ({counts.total})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('posts')}
             className={`search-tab-btn ${activeTab === 'posts' ? 'active' : ''}`}
             data-testid="search-tab-posts"
@@ -175,6 +177,7 @@ export default function SearchModal({
             Discussions ({counts.posts})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('materials')}
             className={`search-tab-btn ${activeTab === 'materials' ? 'active' : ''}`}
             data-testid="search-tab-materials"
@@ -182,6 +185,7 @@ export default function SearchModal({
             Vault ({counts.materials})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('courses')}
             className={`search-tab-btn ${activeTab === 'courses' ? 'active' : ''}`}
             data-testid="search-tab-courses"
@@ -189,6 +193,7 @@ export default function SearchModal({
             Courses ({counts.courses || 0})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('students')}
             className={`search-tab-btn ${activeTab === 'students' ? 'active' : ''}`}
             data-testid="search-tab-students"
@@ -471,7 +476,7 @@ export default function SearchModal({
                       </div>
                     </div>
                     <span style={{ fontSize: '11px', color: 'var(--accent)', fontWeight: 600 }}>
-                      ★ {stu.stats?.reputationPoints || 10} pts
+                      ★ {stu.stats?.reputationPoints ?? 0} pts
                     </span>
                   </button>
                 ))}

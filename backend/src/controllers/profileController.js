@@ -89,11 +89,11 @@ async function updateMyProfile(req, res, next) {
       student.interests = interests
         .filter((item) => typeof item === 'string' && item.trim().length > 0)
         .slice(0, 10)
-        .map((item) => item.trim());
+        .map((item) => item.trim().slice(0, 50));
     }
 
     if (phone !== undefined) {
-      student.phone = typeof phone === 'string' ? phone.trim() : '';
+      student.phone = typeof phone === 'string' ? phone.trim().slice(0, 30) : '';
     }
 
     if (socialLinks && typeof socialLinks === 'object') {

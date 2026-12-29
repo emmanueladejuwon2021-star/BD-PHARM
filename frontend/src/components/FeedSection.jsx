@@ -205,7 +205,10 @@ export default function FeedSection({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [editingPost]);
 
+  const feedReqIdRef = useRef(0);
+
   const loadFeed = async (overrides = {}) => {
+    const reqId = ++feedReqIdRef.current;
     const targetPage = overrides.page ?? 1;
     const append = Boolean(overrides.append && targetPage > 1);
     const activeSearch = overrides.search !== undefined ? overrides.search : searchQuery;
@@ -223,6 +226,7 @@ export default function FeedSection({
 
       if (selectedPostId) {
         const data = await fetchPostById(token, selectedPostId);
+        if (reqId !== feedReqIdRef.current) return;
         if (data?.post) {
           setPosts([data.post]);
           setExpandedComments((prev) => ({ ...prev, [selectedPostId]: true }));
@@ -230,7 +234,9 @@ export default function FeedSection({
             try {
               setLoadingComments((prev) => ({ ...prev, [selectedPostId]: true }));
               const cData = await fetchComments(token, selectedPostId);
-              setCommentsByPost((prev) => ({ ...prev, [selectedPostId]: cData.comments || [] }));
+              if (reqId === feedReqIdRef.current) {
+                setCommentsByPost((prev) => ({ ...prev, [selectedPostId]: cData.comments || [] }));
+              }
             } catch (_) {
               // Post itself still loads even if comments request fails
             } finally {
@@ -247,10 +253,13 @@ export default function FeedSection({
 
       if (activeView === 'bookmarks') {
         const data = await fetchBookmarks(token);
-        let bookmarkedPosts = (data.bookmarks || []).map((b) => ({
-          ...b.post,
-          hasBookmarked: true
-        }));
+        if (reqId !== feedReqIdRef.current) return;
+        let bookmarkedPosts = (data.bookmarks || [])
+          .filter((b) => b && b.post)
+          .map((b) => ({
+            ...b.post,
+            hasBookmarked: true
+          }));
         if (activeLevelVal !== 'All Levels') {
           bookmarkedPosts = bookmarkedPosts.filter((p) => p.level === activeLevelVal || p.level === 'All Levels');
         }
@@ -291,6 +300,7 @@ export default function FeedSection({
           feed: activeView === 'following' ? 'following' : undefined,
           page: targetPage
         });
+        if (reqId !== feedReqIdRef.current) return;
         const incoming = data.posts || [];
         if (append) {
           setPosts((prev) => {
@@ -304,11 +314,14 @@ export default function FeedSection({
         setTotalPages(data.pagination?.totalPages || 1);
       }
     } catch (err) {
+      if (reqId !== feedReqIdRef.current) return;
       if (!append) setPosts([]);
       setError(err.message || 'Unable to load posts right now. Please try again.');
     } finally {
-      if (append) setLoadingMore(false);
-      else setLoading(false);
+      if (reqId === feedReqIdRef.current) {
+        if (append) setLoadingMore(false);
+        else setLoading(false);
+      }
     }
   };
 
@@ -403,7 +416,7 @@ export default function FeedSection({
       setCreatorOpen(false);
 
       // Show newly created post on For You (keep pinned posts at top)
-      if (activeView === 'following') {
+      if (activeView !== 'feed') {
         setActiveView('feed');
       } else {
         setPosts((prev) => sortPostsList([res.post, ...prev]));
@@ -532,9 +545,10 @@ export default function FeedSection({
       const currentPosts = postsRef.current;
       const topId = currentPosts.find((p) => !p.isPinned)?._id || currentPosts[0]?._id;
       if (!topId) return;
-      fetchFeed(token, { page: 1, limit: 1, sort: 'newest' })
+      fetchFeed(token, { page: 1, limit: 5, sort: 'newest' })
         .then((data) => {
-          const newest = (data?.posts || [])[0];
+          const list = data?.posts || [];
+          const newest = list.find((p) => !p.isPinned) || list[0];
           if (newest && String(newest._id) !== String(topId) && !postsRef.current.some((p) => String(p._id) === String(newest._id))) {
             setHasNewPosts(true);
           }
@@ -725,7 +739,7 @@ export default function FeedSection({
   };
 
   const handleToggleCommentLike = async (postId, commentId) => {
-    if (!isVerified) {
+    if (!canEngage) {
       setError('Student verification required to like comments.');
       return;
     }

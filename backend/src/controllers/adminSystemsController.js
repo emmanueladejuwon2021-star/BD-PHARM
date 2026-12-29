@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const Post = require('../models/Post');
 const Comment = require('../models/Comment');
 const Material = require('../models/Material');
@@ -47,13 +48,18 @@ async function deleteAdminPost(req, res, next) {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ success: false, message: 'Post not found.' });
+    const wasDeleted = Boolean(post.isDeleted);
     const reason = String(req.body?.reason || 'Removed by administration for policy violation.').trim();
     post.isDeleted = true;
-    post.deletedAt = new Date();
-    post.deletedBy = req.user._id;
-    post.deletionReason = reason;
+    if (!wasDeleted) {
+      post.deletedAt = new Date();
+      post.deletedBy = req.user._id;
+    }
+    post.deleteReason = reason;
     await post.save();
-    if (post.author) {
+    if (!wasDeleted && post.author) {
+      await User.findByIdAndUpdate(post.author, { $inc: { 'stats.postsCount': -1 } });
+      await User.updateOne({ _id: post.author, 'stats.postsCount': { $lt: 0 } }, { $set: { 'stats.postsCount': 0 } });
       await sendNotification({
         recipient: post.author,
         sender: req.user._id,
@@ -62,7 +68,7 @@ async function deleteAdminPost(req, res, next) {
       });
     }
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'post_deleted_admin',
       targetType: 'post',
       targetId: post._id,
@@ -94,12 +100,19 @@ async function deleteAdminComment(req, res, next) {
   try {
     const comment = await Comment.findById(req.params.id);
     if (!comment) return res.status(404).json({ success: false, message: 'Comment not found.' });
+    const wasDeleted = Boolean(comment.isDeleted);
     comment.isDeleted = true;
-    comment.deletedAt = new Date();
-    comment.deletedBy = req.user._id;
+    if (!wasDeleted) {
+      comment.deletedAt = new Date();
+      comment.deletedBy = req.user._id;
+    }
     await comment.save();
+    if (!wasDeleted && comment.post) {
+      await Post.findByIdAndUpdate(comment.post, { $inc: { repliesCount: -1 } });
+      await Post.updateOne({ _id: comment.post, repliesCount: { $lt: 0 } }, { $set: { repliesCount: 0 } });
+    }
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'comment_deleted_admin',
       targetType: 'comment',
       targetId: comment._id
@@ -143,7 +156,7 @@ async function toggleVerifyAdminMaterial(req, res, next) {
     if (mat.isVerifiedOfficial) mat.sourceType = 'official';
     await mat.save();
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: mat.isVerifiedOfficial ? 'material_verified_admin' : 'material_unverified_admin',
       targetType: 'material',
       targetId: mat._id
@@ -158,12 +171,19 @@ async function deleteAdminMaterial(req, res, next) {
   try {
     const mat = await Material.findById(req.params.id);
     if (!mat) return res.status(404).json({ success: false, message: 'Material not found.' });
+    const wasDeleted = Boolean(mat.isDeleted);
     mat.isDeleted = true;
-    mat.deletedAt = new Date();
-    mat.deletedBy = req.user._id;
+    if (!wasDeleted) {
+      mat.deletedAt = new Date();
+      mat.deletedBy = req.user._id;
+    }
     await mat.save();
+    if (!wasDeleted && mat.uploader) {
+      await User.findByIdAndUpdate(mat.uploader, { $inc: { 'stats.materialsCount': -1 } });
+      await User.updateOne({ _id: mat.uploader, 'stats.materialsCount': { $lt: 0 } }, { $set: { 'stats.materialsCount': 0 } });
+    }
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'material_deleted_admin',
       targetType: 'material',
       targetId: mat._id
@@ -212,7 +232,7 @@ async function warnOrMuteUser(req, res, next) {
         : `Official ${severity}: ${reason}`
     });
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: muteHours > 0 ? 'user_muted' : 'user_warned',
       targetType: 'user',
       targetId: target._id,
@@ -236,7 +256,7 @@ async function unmuteUser(req, res, next) {
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
     target.mutedUntil = null;
     await target.save();
-    await recordAudit({ actor: req.user._id, action: 'user_unmuted', targetType: 'user', targetId: target._id });
+    await recordAudit({ actor: req.user, action: 'user_unmuted', targetType: 'user', targetId: target._id });
     return res.status(200).json({ success: true, message: 'User unmuted successfully.' });
   } catch (err) {
     next(err);
@@ -265,7 +285,7 @@ async function notifyUserDirectly(req, res, next) {
       message: `Admin Notice: ${message}`
     });
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'user_notified_direct',
       targetType: 'user',
       targetId: target._id,
@@ -298,11 +318,21 @@ async function restoreTrashItem(req, res, next) {
     if (!Model) return res.status(400).json({ success: false, message: 'Invalid item type.' });
     const item = await Model.findById(id);
     if (!item) return res.status(404).json({ success: false, message: 'Item not found.' });
+    const wasDeleted = Boolean(item.isDeleted);
     item.isDeleted = false;
     item.deletedAt = null;
     item.deletedBy = null;
     await item.save();
-    await recordAudit({ actor: req.user._id, action: `trash_restored_${type}`, targetType: type, targetId: item._id });
+    if (wasDeleted) {
+      if (type === 'post' && item.author) {
+        await User.findByIdAndUpdate(item.author, { $inc: { 'stats.postsCount': 1 } });
+      } else if (type === 'comment' && item.post) {
+        await Post.findByIdAndUpdate(item.post, { $inc: { repliesCount: 1 } });
+      } else if (type === 'material' && item.uploader) {
+        await User.findByIdAndUpdate(item.uploader, { $inc: { 'stats.materialsCount': 1 } });
+      }
+    }
+    await recordAudit({ actor: req.user, action: `trash_restored_${type}`, targetType: type, targetId: item._id });
     return res.status(200).json({ success: true, message: `${type} restored successfully.` });
   } catch (err) {
     next(err);
@@ -319,7 +349,7 @@ async function revokeUserSessions(req, res, next) {
     }
     target.tokensRevokedAt = new Date();
     await target.save();
-    await recordAudit({ actor: req.user._id, action: 'user_sessions_revoked', targetType: 'user', targetId: target._id });
+    await recordAudit({ actor: req.user, action: 'user_sessions_revoked', targetType: 'user', targetId: target._id });
     return res.status(200).json({ success: true, message: `All active sessions revoked for ${target.fullName}.` });
   } catch (err) {
     next(err);
@@ -331,6 +361,9 @@ async function adminUpdateUserProfile(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (target.isSuperAdmin && !req.user.isSuperAdmin) {
+      return res.status(403).json({ success: false, message: 'Only a Super Admin can modify a Super Admin account.' });
+    }
     const { fullName, matricNumber, level, department, verificationStatus } = req.body || {};
     if (typeof fullName === 'string' && fullName.trim().length >= 2) target.fullName = fullName.trim();
     if (typeof matricNumber === 'string' && matricNumber.trim()) target.matricNumber = matricNumber.trim();
@@ -341,7 +374,7 @@ async function adminUpdateUserProfile(req, res, next) {
     }
     await target.save();
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'user_profile_edited_admin',
       targetType: 'user',
       targetId: target._id,
@@ -392,7 +425,7 @@ async function promoteCohortLevels(req, res, next) {
     await User.updateMany({ ...baseFilter, level: '200L' }, { $set: { level: '300L' } });
 
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'bulk_level_promotion',
       targetType: 'system',
       meta: { c200, c300, c400, c500, graduated: includeGraduates ? c600 : 0 }
@@ -464,7 +497,7 @@ async function updateAdminSettings(req, res, next) {
     await settings.save();
     appCache.del('system:publicStatus');
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'system_settings_updated',
       targetType: 'system',
       meta: {
@@ -485,8 +518,8 @@ async function updateAdminSettings(req, res, next) {
 async function getAdminPointsOverview(req, res, next) {
   try {
     const [txs, users] = await Promise.all([
-      PointTransaction.find({}).sort({ createdAt: -1 }).limit(100),
-      User.find({ isSuspended: { $ne: true } }).select('fullName level department hideFromLeaderboard stats').limit(100)
+      PointTransaction.find({}),
+      User.find({ isSuspended: { $ne: true } }).select('fullName level department hideFromLeaderboard stats').limit(200)
     ]);
     const totals = new Map();
     for (const tx of txs) {
@@ -519,14 +552,18 @@ async function adjustUserPoints(req, res, next) {
     }
     const target = await User.findById(userId);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
+    const dedupeKey = `admin_adjust:${req.user._id}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
     await PointTransaction.create({
       user: target._id,
       action: delta > 0 ? 'admin_bonus' : 'admin_penalty',
       points: delta,
-      reason: String(reason || 'Adjusted by admin').trim()
+      reason: String(reason || 'Adjusted by admin').trim(),
+      dedupeKey
     });
+    const nextRep = Math.max(0, (Number(target.stats?.reputationPoints) || 0) + delta);
+    await User.findByIdAndUpdate(target._id, { $set: { 'stats.reputationPoints': nextRep } });
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'points_adjusted_admin',
       targetType: 'user',
       targetId: target._id,
@@ -542,11 +579,17 @@ async function awardBadgeAdmin(req, res, next) {
   try {
     const { userId, badgeKey } = req.body || {};
     if (!userId || !badgeKey) return res.status(400).json({ success: false, message: 'userId and badgeKey are required.' });
+    const validKeys = new Set(Array.isArray(BADGES) ? BADGES.map((b) => b.key || b.id || b) : Object.keys(BADGES || {}));
+    if (!validKeys.has(badgeKey)) {
+      return res.status(400).json({ success: false, message: 'Invalid badge key.' });
+    }
+    const target = await User.findById(userId);
+    if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
     const exists = await UserBadge.findOne({ user: userId, badge: badgeKey });
     if (!exists) {
       await UserBadge.create({ user: userId, badge: badgeKey });
     }
-    await recordAudit({ actor: req.user._id, action: 'badge_awarded_admin', targetType: 'user', targetId: userId, meta: { badgeKey } });
+    await recordAudit({ actor: req.user, action: 'badge_awarded_admin', targetType: 'user', targetId: userId, meta: { badgeKey } });
     return res.status(200).json({ success: true, message: 'Badge awarded.' });
   } catch (err) {
     next(err);
@@ -560,7 +603,7 @@ async function toggleLeaderboardVisibility(req, res, next) {
     target.hideFromLeaderboard = !target.hideFromLeaderboard;
     await target.save();
     await recordAudit({
-      actor: req.user._id,
+      actor: req.user,
       action: 'leaderboard_visibility_toggled',
       targetType: 'user',
       targetId: target._id,

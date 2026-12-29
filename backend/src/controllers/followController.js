@@ -45,6 +45,16 @@ async function toggleFollowUser(req, res, next) {
       });
     }
 
+    // Prevent following when either student has blocked the other
+    const viewerBlocked = Array.isArray(user.blockedUsers) ? user.blockedUsers.map(String) : [];
+    const targetBlocked = Array.isArray(targetUser.blockedUsers) ? targetUser.blockedUsers.map(String) : [];
+    if (viewerBlocked.includes(String(targetUser._id)) || targetBlocked.includes(String(user._id))) {
+      return res.status(403).json({
+        success: false,
+        message: 'Unable to follow this student.'
+      });
+    }
+
     const existingFollow = await Follow.findOne({
       follower: user._id,
       following: targetUser._id
@@ -54,15 +64,21 @@ async function toggleFollowUser(req, res, next) {
       // Unfollow peer
       await Follow.deleteOne({ _id: existingFollow._id });
 
-      // Atomic decrements on both users
+      // Atomic decrements on both users (roll back the +1 follow reputation point)
       await Promise.all([
-        User.findByIdAndUpdate(user._id, { $inc: { 'stats.followingCount': -1 } }),
+        User.findByIdAndUpdate(user._id, {
+          $inc: {
+            'stats.followingCount': -1,
+            'stats.reputationPoints': -1
+          }
+        }),
         User.findByIdAndUpdate(targetUser._id, { $inc: { 'stats.followersCount': -1 } })
       ]);
 
       // Guard against counters dropping below 0
       await Promise.all([
         User.updateOne({ _id: user._id, 'stats.followingCount': { $lt: 0 } }, { $set: { 'stats.followingCount': 0 } }),
+        User.updateOne({ _id: user._id, 'stats.reputationPoints': { $lt: 0 } }, { $set: { 'stats.reputationPoints': 0 } }),
         User.updateOne({ _id: targetUser._id, 'stats.followersCount': { $lt: 0 } }, { $set: { 'stats.followersCount': 0 } })
       ]);
 
@@ -113,6 +129,18 @@ async function toggleFollowUser(req, res, next) {
  * Retrieve followers of a user
  * GET /api/profile/:id/followers
  */
+function toSafeFollowProfile(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  const profile = raw.toPublicProfile ? raw.toPublicProfile() : { ...raw };
+  if (profile.privacy?.showMatricNumber !== true) {
+    delete profile.matricNumber;
+  }
+  delete profile.privacy;
+  delete profile.password;
+  delete profile.refreshToken;
+  return profile;
+}
+
 async function getUserFollowers(req, res, next) {
   try {
     const { id } = req.params;
@@ -133,13 +161,13 @@ async function getUserFollowers(req, res, next) {
     }
 
     const follows = await Follow.find({ following: id })
-      .populate('follower', 'fullName matricNumber level department bio avatar interests stats role verificationStatus createdAt')
+      .populate('follower', 'fullName matricNumber privacy level department bio avatar interests stats role verificationStatus createdAt')
       .sort({ createdAt: -1 });
 
     const followers = follows
       .filter((f) => f.follower)
       .map((f) => {
-        const profile = f.follower.toPublicProfile ? f.follower.toPublicProfile() : f.follower;
+        const profile = toSafeFollowProfile(f.follower);
         return {
           ...profile,
           follower: profile,
@@ -182,13 +210,13 @@ async function getUserFollowing(req, res, next) {
     }
 
     const follows = await Follow.find({ follower: id })
-      .populate('following', 'fullName matricNumber level department bio avatar interests stats role verificationStatus createdAt')
+      .populate('following', 'fullName matricNumber privacy level department bio avatar interests stats role verificationStatus createdAt')
       .sort({ createdAt: -1 });
 
     const following = follows
       .filter((f) => f.following)
       .map((f) => {
-        const profile = f.following.toPublicProfile ? f.following.toPublicProfile() : f.following;
+        const profile = toSafeFollowProfile(f.following);
         return {
           ...profile,
           following: profile,

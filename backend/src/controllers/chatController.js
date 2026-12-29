@@ -474,6 +474,16 @@ async function deleteMessage(req, res, next) {
       msg.text = '';
       msg.attachment = null;
       await msg.save();
+
+      const conv = await Conversation.findById(msg.conversation);
+      if (conv) {
+        const latest = await Message.find({ conversation: conv._id }).sort({ createdAt: -1 }).limit(1);
+        if (latest[0] && String(latest[0]._id) === String(msg._id)) {
+          conv.lastMessageText = 'Message unsent';
+          conv.lastMessageKind = 'text';
+          await conv.save();
+        }
+      }
     } else {
       const deletedFor = new Set((msg.deletedFor || []).map(String));
       deletedFor.add(meId);
@@ -552,6 +562,15 @@ async function editMessage(req, res, next) {
     msg.isEdited = true;
     msg.editedAt = new Date();
     await msg.save();
+
+    const conv = await Conversation.findById(msg.conversation);
+    if (conv) {
+      const latest = await Message.find({ conversation: conv._id }).sort({ createdAt: -1 }).limit(1);
+      if (latest[0] && String(latest[0]._id) === String(msg._id)) {
+        conv.lastMessageText = text.slice(0, 120);
+        await conv.save();
+      }
+    }
 
     const peer = await User.findById(msg.recipient);
     return res.status(200).json({

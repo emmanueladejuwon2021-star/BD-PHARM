@@ -401,22 +401,29 @@ async function updateCourse(req, res, next) {
       });
     }
 
-    if (title && title.trim().length >= 3) {
+    if (title !== undefined) {
+      if (typeof title !== 'string' || title.trim().length < 3) {
+        return res.status(400).json({ success: false, message: 'Course title must be at least 3 characters long.' });
+      }
       course.title = title.trim();
     }
 
-    if (units) {
+    if (units !== undefined) {
       const unitsNum = parseInt(units, 10);
-      if (!isNaN(unitsNum) && unitsNum >= 1 && unitsNum <= 6) {
-        course.units = unitsNum;
+      if (Number.isNaN(unitsNum) || unitsNum < 1 || unitsNum > 6) {
+        return res.status(400).json({ success: false, message: 'Course units must be between 1 and 6.' });
       }
+      course.units = unitsNum;
     }
 
     if (description !== undefined) {
       course.description = typeof description === 'string' ? description.trim() : '';
     }
 
-    if (semester && isValidSemester(semester)) {
+    if (semester !== undefined) {
+      if (!isValidSemester(semester)) {
+        return res.status(400).json({ success: false, message: 'Invalid academic semester.' });
+      }
       course.semester = semester;
     }
 

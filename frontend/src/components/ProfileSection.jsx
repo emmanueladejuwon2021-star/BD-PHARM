@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PrivacySettingsCard from './PrivacySettingsCard';
 import AccountSecurityCard from './AccountSecurityCard';
 import {
@@ -76,7 +76,9 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
     profile?.verificationStatus === 'verified' ||
     user?.verificationStatus === 'verified' ||
     user?.role === 'admin' ||
-    profile?.role === 'admin'
+    profile?.role === 'admin' ||
+    user?.role === 'moderator' ||
+    profile?.role === 'moderator'
   );
 
   const currentUserId = profile?._id || user?._id;
@@ -111,8 +113,11 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
     }
   };
 
+  const dirReqIdRef = useRef(0);
+
   const loadDirectory = async () => {
     if (!token) return;
+    const reqId = ++dirReqIdRef.current;
     try {
       setDirLoading(true);
       setError(null);
@@ -121,12 +126,14 @@ export default function ProfileSection({ user, token, onProfileUpdated, onSelect
         department: dirDept,
         search: debouncedDirSearch
       });
+      if (reqId !== dirReqIdRef.current) return;
       setDirectory(data.students || []);
     } catch (err) {
+      if (reqId !== dirReqIdRef.current) return;
       setDirectory([]);
       setError(err.message || 'Failed to load student directory.');
     } finally {
-      setDirLoading(false);
+      if (reqId === dirReqIdRef.current) setDirLoading(false);
     }
   };
 

@@ -366,7 +366,16 @@ export default function NotificationsModal({
               return (
               <div
                 key={notif._id}
+                role="button"
+                tabIndex={0}
                 onClick={handleNotificationClick}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleNotificationClick();
+                  }
+                }}
                 className={`notif-item ${!notif.isRead ? 'unread' : ''}`}
                 style={{ cursor: 'pointer' }}
                 data-testid={`notification-item-${notif._id}`}

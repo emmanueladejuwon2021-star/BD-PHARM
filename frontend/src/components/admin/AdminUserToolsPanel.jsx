@@ -32,6 +32,11 @@ export function AdminUserActionsModal({ user, token, isAdmin, onClose, onUpdated
 
   useEffect(() => {
     if (!user) return;
+    setTab('warn');
+    setReason('');
+    setSeverity('warning');
+    setMuteHours(0);
+    setNotice('');
     setEditForm({
       fullName: user.fullName || '',
       matricNumber: user.matricNumber || '',
@@ -39,14 +44,23 @@ export function AdminUserActionsModal({ user, token, isAdmin, onClose, onUpdated
       department: user.department || '',
       verificationStatus: user.verificationStatus || 'unverified'
     });
-  }, [user]);
+  }, [user?._id]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [user, onClose]);
 
   if (!user) return null;
 
   const isMuted = user.mutedUntil && new Date(user.mutedUntil).getTime() > Date.now();
 
   return (
-    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Manage ${user.fullName}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-container" style={{ maxWidth: '520px' }} data-testid="admin-user-actions-modal">
         <div className="modal-header">
           <div className="modal-title">

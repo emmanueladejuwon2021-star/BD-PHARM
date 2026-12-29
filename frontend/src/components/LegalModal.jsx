@@ -57,7 +57,7 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
       <div
         className="modal-content"
         style={{
-          maxWidth: '620px',
+          maxWidth: '680px',
           width: '94vw',
           maxHeight: '84vh',
           display: 'flex',
@@ -75,12 +75,23 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: '6px',
+              flexWrap: 'nowrap',
+              overflowX: 'auto',
+              borderBottom: '1px solid var(--border)',
+              paddingBottom: '10px',
+              scrollbarWidth: 'none'
+            }}
+          >
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 className={tab === id ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
+                style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
                 onClick={() => setTab(id)}
               >
                 <Icon size={13} /> {label}
@@ -216,7 +227,7 @@ export default function LegalModal({ isOpen, initialTab = 'guidelines', onClose 
                       <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
                         {member.name}
                       </div>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary-text)' }}>
                         {member.role}
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>

@@ -22,6 +22,17 @@ async function createComment(req, res, next) {
       });
     }
 
+    const { getSystemSettings, evaluateAutoMod } = require('../services/systemSettingsService');
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const settings = await getSystemSettings();
+      if (settings.postingFreeze) {
+        return res.status(503).json({
+          success: false,
+          message: 'Community commenting is temporarily paused by administration.'
+        });
+      }
+    }
+
     const post = await Post.findOne({ _id: postId, isDeleted: false });
     if (!post) {
       return res.status(404).json({
@@ -43,6 +54,16 @@ async function createComment(req, res, next) {
         success: false,
         message: 'Comment cannot exceed 1000 characters.'
       });
+    }
+
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const modCheck = await evaluateAutoMod(content);
+      if (modCheck.flagged) {
+        return res.status(400).json({
+          success: false,
+          message: `Comment blocked by automated moderation: ${modCheck.reasons.join('; ')}`
+        });
+      }
     }
 
     let parentComment = null;

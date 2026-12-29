@@ -207,7 +207,10 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isUploadModalOpen, editingMaterial, viewingMaterial]);
 
+  const loadReqIdRef = useRef(0);
+
   const loadMaterials = async (overrides = {}) => {
+    const reqId = ++loadReqIdRef.current;
     const targetPage = overrides.page ?? 1;
     const append = Boolean(overrides.append && targetPage > 1);
     const activeSource = overrides.sourceType ?? sourceFilter;
@@ -234,6 +237,8 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
         sort: activeSort,
         page: targetPage
       });
+
+      if (reqId !== loadReqIdRef.current) return;
 
       const incoming = (data.materials || []).map((m) => ({
         ...m,
@@ -267,14 +272,17 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
       setPage(data.pagination?.page || targetPage);
       setTotalPages(data.pagination?.totalPages || 1);
     } catch (err) {
+      if (reqId !== loadReqIdRef.current) return;
       if (!append) {
         setMaterials([]);
         setCounts((prev) => ({ ...prev, all: 0, official: 0, unofficial: 0 }));
       }
       setError(err.message || 'Unable to load materials from the Vault. Please try again.');
     } finally {
-      if (append) setLoadingMore(false);
-      else setLoading(false);
+      if (reqId === loadReqIdRef.current) {
+        if (append) setLoadingMore(false);
+        else setLoading(false);
+      }
     }
   };
 

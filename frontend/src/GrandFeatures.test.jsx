@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import App from './App';
+import SearchModal from './components/SearchModal';
+import AnnouncementsSection from './components/AnnouncementsSection';
 
 const mockAnnouncements = [
   {
@@ -390,13 +392,22 @@ describe('BD-Pharm Frontend Grand Features Suite (EPIC-013 to EPIC-017)', () => 
     it('shows unverified preview barrier inside search modal for unverified students', async () => {
       setupGrandFeaturesGlobalFetch({ verificationStatus: 'unverified' });
 
-      render(<App />);
+      const { unmount } = render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('header-search-btn')).toBeInTheDocument();
+        expect(screen.getByTestId('waiting-list-screen')).toBeInTheDocument();
+        expect(screen.queryByTestId('header-search-btn')).not.toBeInTheDocument();
       });
+      unmount();
 
-      fireEvent.click(screen.getByTestId('header-search-btn'));
+      render(
+        <SearchModal
+          isOpen={true}
+          onClose={() => {}}
+          token="test_jwt_token_123"
+          user={{ _id: 'u1', fullName: 'Chioma Okeke', verificationStatus: 'unverified', role: 'student' }}
+        />
+      );
 
       await waitFor(() => {
         expect(screen.getByTestId('search-modal')).toBeInTheDocument();
@@ -471,13 +482,20 @@ describe('BD-Pharm Frontend Grand Features Suite (EPIC-013 to EPIC-017)', () => 
     it('shows unverified status notice when unverified student visits PANS section', async () => {
       setupGrandFeaturesGlobalFetch({ verificationStatus: 'unverified' });
 
-      render(<App />);
+      const { unmount } = render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('nav-pans')).toBeInTheDocument();
+        expect(screen.getByTestId('waiting-list-screen')).toBeInTheDocument();
+        expect(screen.queryByTestId('nav-pans')).not.toBeInTheDocument();
       });
+      unmount();
 
-      fireEvent.click(screen.getByTestId('nav-pans'));
+      render(
+        <AnnouncementsSection
+          user={{ _id: 'u1', fullName: 'Chioma Okeke', verificationStatus: 'unverified', role: 'student' }}
+          token="test_jwt_token_123"
+        />
+      );
 
       await waitFor(() => {
         expect(screen.getByTestId('unverified-announcements-notice')).toBeInTheDocument();

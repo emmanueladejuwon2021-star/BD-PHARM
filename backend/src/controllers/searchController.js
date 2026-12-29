@@ -62,6 +62,13 @@ async function globalSearch(req, res, next) {
       if (department) {
         postFilter.department = department.toUpperCase();
       }
+      const hiddenAuthors = [
+        ...(Array.isArray(req.user?.blockedUsers) ? req.user.blockedUsers : []),
+        ...(Array.isArray(req.user?.mutedUsers) ? req.user.mutedUsers : [])
+      ].map(String);
+      if (hiddenAuthors.length > 0) {
+        postFilter.author = { $nin: hiddenAuthors };
+      }
 
       const rawPosts = await Post.find(postFilter)
         .populate('author', 'fullName level department avatar verificationStatus role')

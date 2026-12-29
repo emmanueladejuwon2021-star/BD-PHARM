@@ -367,8 +367,9 @@ async function getClassBattle(req, res, next) {
     }
 
     const now = new Date();
-    const monthStartMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-    const monthLabel = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const lagosNow = new Date(now.getTime() + 60 * 60 * 1000);
+    const monthStartMs = Date.UTC(lagosNow.getUTCFullYear(), lagosNow.getUTCMonth(), 1) - 60 * 60 * 1000;
+    const monthLabel = lagosNow.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
     const [txs, users] = await Promise.all([
       PointTransaction.find({}).select('user points createdAt'),

@@ -137,7 +137,7 @@
 }
 
 .search-tab-btn.active {
-  color: var(--primary);
+  color: var(--primary-text);
   border-bottom-color: var(--primary);
   font-weight: 700;
 }
@@ -347,7 +347,7 @@
 }
 
 .category-pill.active {
-  color: var(--primary);
+  color: var(--primary-text);
   border-bottom-color: var(--primary);
   font-weight: 700;
 }
@@ -476,7 +476,7 @@
   padding: 0;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
 }
 
@@ -668,7 +668,7 @@ button.admin-kpi-cell:focus-visible {
 
 .admin-tab[aria-selected="true"],
 .admin-tab.active {
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -743,7 +743,7 @@ button.admin-kpi-cell:focus-visible {
 .admin-more-btn.is-active {
   border-color: var(--primary-border);
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .admin-tools-menu {
@@ -783,7 +783,7 @@ button.admin-kpi-cell:focus-visible {
 
 .admin-tools-item.is-active {
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .admin-tools-item svg {
@@ -1034,7 +1034,7 @@ button.admin-kpi-cell:focus-visible {
   font-size: 11.5px;
   font-weight: 500;
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
   border: 1px solid var(--primary-border);
   cursor: pointer;
 }
@@ -1169,7 +1169,7 @@ button.admin-kpi-cell:focus-visible {
   margin-top: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
 }
 
@@ -1537,7 +1537,7 @@ button.admin-kpi-cell:focus-visible {
 }
 
 .btn-success-outline {
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary-border);
 }
 
@@ -1594,16 +1594,18 @@ button.admin-kpi-cell:focus-visible {
   font-weight: 500;
   color: var(--text-muted);
   text-decoration: none;
-  padding: 4px 6px;
+  padding: 4px 2px;
   border-radius: 8px;
   transition: color 0.15s ease;
   flex: 1;
   min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mobile-nav-link.active {
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
 }
 
@@ -1622,7 +1624,7 @@ button.admin-kpi-cell:focus-visible {
 .mobile-more-sheet {
   position: fixed;
   right: 10px;
-  bottom: 62px;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
   z-index: 101;
   min-width: 205px;
   background: var(--surface);
@@ -1654,7 +1656,7 @@ button.admin-kpi-cell:focus-visible {
 .mobile-more-item:hover,
 .mobile-more-item.active {
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -1730,7 +1732,7 @@ button.admin-kpi-cell:focus-visible {
 
 .feed-tab-btn.active {
   background: var(--tabs-active-bg);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
   box-shadow: var(--shadow-sm);
 }
@@ -2195,7 +2197,7 @@ body {
 
 .segmented-tab-btn.active {
   background: var(--tabs-active-bg);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 700;
   box-shadow: var(--shadow-sm);
 }
@@ -2322,7 +2324,7 @@ body {
 .profile-dept-line {
   font-size: 12.5px;
   margin-top: 6px;
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -2863,7 +2865,7 @@ body {
 }
 
 .vault-group-header.official .vault-group-title {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .vault-group-sub {
@@ -2974,7 +2976,7 @@ body {
 }
 
 .vault-card-title-btn:hover {
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: underline;
 }
 
@@ -3009,7 +3011,7 @@ body {
 
 .feed-tab-btn.active .vault-tab-count {
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .vault-file-drop {
@@ -3155,7 +3157,7 @@ body {
 .admin-verif-avatar-fallback {
   font-size: 13px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .admin-verif-info {
@@ -3540,7 +3542,7 @@ body {
 .support-chip.active {
   background: var(--primary-light, rgba(22, 163, 74, 0.12));
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
 }
 
@@ -4057,7 +4059,7 @@ html.dark .x-profile-banner {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: none;
   font-weight: 600;
 }
@@ -4540,7 +4542,7 @@ html.dark .x-profile-tab.active {
 
 .dm-empty-small {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--dm-empty-fg, var(--text-muted));
   padding: 8px;
 }
 
@@ -4913,7 +4915,7 @@ body.dm-fullscreen-open {
 
 .x-post-action-btn:hover {
   background: rgba(15, 118, 110, 0.08);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .x-post-action-btn.active-like {
@@ -4933,7 +4935,7 @@ body.dm-fullscreen-open {
 }
 
 .x-post-action-btn.active-bookmark {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .pwa-status-row {

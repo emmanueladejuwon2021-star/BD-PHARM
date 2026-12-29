@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, RotateCcw, ShieldCheck, Search, RefreshCw } from 'lucide-react';
 import {
   fetchAdminPosts,
@@ -20,21 +20,26 @@ export function AdminContentPanel({ token, onFeedback }) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reasonById, setReasonById] = useState({});
+  const reqIdRef = useRef(0);
 
   const load = async () => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     try {
       if (subTab === 'posts') {
         const res = await fetchAdminPosts(token, search);
+        if (reqId !== reqIdRef.current) return;
         setPosts(res.posts || []);
       } else {
         const res = await fetchAdminComments(token, search);
+        if (reqId !== reqIdRef.current) return;
         setComments(res.comments || []);
       }
     } catch (err) {
+      if (reqId !== reqIdRef.current) return;
       onFeedback?.('error', err.message);
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   };
 
@@ -66,7 +71,7 @@ export function AdminContentPanel({ token, onFeedback }) {
               style={{ width: '100%', paddingLeft: '28px' }}
             />
           </div>
-          <button type="button" className="btn-secondary btn-sm" onClick={load} title="Refresh">
+          <button type="button" className="btn-secondary btn-sm" onClick={load} title="Refresh" aria-label="Refresh content list">
             <RefreshCw size={13} />
           </button>
         </div>
@@ -130,7 +135,7 @@ export function AdminContentPanel({ token, onFeedback }) {
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   <strong style={{ color: 'var(--text-main)' }}>{c.author?.fullName || 'Student'}</strong> · {c.author?.level || ''}
                 </div>
-                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>{c.content}</p>
+                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{c.content}</p>
               </div>
               <div className="admin-row-actions">
                 <button
@@ -162,16 +167,20 @@ export function AdminVaultPanel({ token, onFeedback }) {
   const [onlyUnverifiedOfficial, setOnlyUnverifiedOfficial] = useState(false);
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
+  const reqIdRef = useRef(0);
 
   const load = async () => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     try {
       const res = await fetchAdminMaterials(token, search, onlyUnverifiedOfficial);
+      if (reqId !== reqIdRef.current) return;
       setMaterials(res.materials || []);
     } catch (err) {
+      if (reqId !== reqIdRef.current) return;
       onFeedback?.('error', err.message);
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   };
 
@@ -199,7 +208,7 @@ export function AdminVaultPanel({ token, onFeedback }) {
           />
           Unverified &ldquo;Official&rdquo; claims only
         </label>
-        <button type="button" className="btn-secondary btn-sm" onClick={load}>
+        <button type="button" className="btn-secondary btn-sm" onClick={load} title="Refresh" aria-label="Refresh vault materials">
           <RefreshCw size={13} />
         </button>
       </div>

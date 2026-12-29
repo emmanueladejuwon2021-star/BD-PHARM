@@ -489,6 +489,11 @@ export default function App() {
     setLegalTab(null);
     setIsAdminAccessOpen(false);
     setSelectedPeer(null);
+    setUnreadNotifCount(0);
+    setUnreadMessagesCount(0);
+    setChatTargetPeer(null);
+    setIsMobileMoreOpen(false);
+    setVaultTab('materials');
     prevModalCountRef.current = 0;
     try {
       window.history.replaceState({ view: 'feed' }, '', '#feed');
@@ -665,8 +670,8 @@ export default function App() {
 
       {/* Main Body */}
       <div className="app-body">
-        {/* Sidebar (hidden inside dedicated Admin Console sidebar shell) */}
-        {!isLockedUnverified && !(activeView === 'admin' && isStaff) && (
+        {/* Sidebar (hidden while logged out, locked, or inside dedicated Admin Console sidebar shell) */}
+        {user && !isLockedUnverified && !(activeView === 'admin' && isStaff) && (
         <aside className="sidebar" aria-label="Primary navigation">
           <div className="nav-group-label">Main</div>
           <a
@@ -1047,7 +1052,10 @@ export default function App() {
                       <button
                         type="button"
                         className="feature-box feature-box-btn"
-                        onClick={() => setActiveView('vault')}
+                        onClick={() => {
+                          setVaultTab('materials');
+                          setActiveView('vault');
+                        }}
                         data-testid="home-shortcut-vault"
                       >
                         <h4>Materials Vault</h4>
@@ -1097,7 +1105,10 @@ export default function App() {
         token={token}
         user={user}
         onSelectPost={(post) => openPostInFeed(post?._id)}
-        onSelectMaterial={() => setActiveView('vault')}
+        onSelectMaterial={() => {
+          setVaultTab('materials');
+          setActiveView('vault');
+        }}
         onSelectCourse={() => {
           setActiveView('vault');
           setVaultTab('courses');
@@ -1126,7 +1137,10 @@ export default function App() {
         token={token}
         onNotificationCountChange={(cnt) => setUnreadNotifCount(cnt)}
         onSelectPost={(postId) => openPostInFeed(postId)}
-        onSelectMaterial={() => setActiveView('vault')}
+        onSelectMaterial={() => {
+          setVaultTab('materials');
+          setActiveView('vault');
+        }}
         onSelectAnnouncement={() => setActiveView('pans')}
         onSelectPeer={(peer) => openPeerProfile(peer)}
       />
@@ -1308,7 +1322,7 @@ export default function App() {
           type="button"
           onClick={() => setLegalTab('about')}
           data-testid="open-about-faculty-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
         >
           About Faculty
         </button>
@@ -1317,7 +1331,7 @@ export default function App() {
           type="button"
           onClick={() => setLegalTab('team')}
           data-testid="open-tech-team-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
         >
           Tech Team
         </button>
@@ -1326,7 +1340,7 @@ export default function App() {
           type="button"
           onClick={() => setLegalTab('guidelines')}
           data-testid="open-guidelines-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
         >
           Guidelines
         </button>
@@ -1335,7 +1349,7 @@ export default function App() {
           type="button"
           onClick={() => setLegalTab('privacy')}
           data-testid="open-privacy-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
         >
           Privacy
         </button>
@@ -1344,7 +1358,7 @@ export default function App() {
           type="button"
           onClick={() => setLegalTab('terms')}
           data-testid="open-terms-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
         >
           Terms
         </button>
@@ -1356,7 +1370,7 @@ export default function App() {
           style={{
             background: 'none',
             border: 'none',
-            color: 'var(--primary)',
+            color: 'var(--primary-text)',
             cursor: 'pointer',
             padding: 0,
             font: 'inherit',

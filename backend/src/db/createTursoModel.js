@@ -14,9 +14,14 @@ const POPULATE_TABLE_MAP = {
   resolvedBy: 'users',
   createdBy: 'users',
   assignedTo: 'users',
+  sender: 'users',
   post: 'posts',
   comment: 'comments',
-  parentComment: 'comments'
+  parentComment: 'comments',
+  material: 'materials',
+  announcement: 'announcements',
+  quiz: 'quizzes',
+  quest: 'quests'
 };
 
 function sanitizePopulatedDoc(table, refData, selectSpec) {
@@ -124,7 +129,13 @@ function matchesFilter(doc, filter = {}) {
           : targets.includes(String(val));
         if (matched) return false;
       }
-      if ('$ne' in cond && String(val) === String(cond.$ne)) return false;
+      if ('$ne' in cond) {
+        if (cond.$ne === null || cond.$ne === undefined) {
+          if (val === null || val === undefined) return false;
+        } else if (val !== null && val !== undefined && String(val) === String(cond.$ne)) {
+          return false;
+        }
+      }
       if ('$gte' in cond && !compareOrdered(val, cond.$gte, '$gte')) return false;
       if ('$lte' in cond && !compareOrdered(val, cond.$lte, '$lte')) return false;
       if ('$gt' in cond && !compareOrdered(val, cond.$gt, '$gt')) return false;
@@ -146,10 +157,18 @@ function matchesFilter(doc, filter = {}) {
       continue;
     }
     if (Array.isArray(val)) {
-      if (!val.some((item) => String(item ?? '') === String(cond ?? ''))) return false;
+      if (cond === null || cond === undefined) {
+        if (!val.some((item) => item === null || item === undefined)) return false;
+      } else if (!val.some((item) => item !== null && item !== undefined && String(item) === String(cond))) {
+        return false;
+      }
       continue;
     }
-    if (String(val ?? '') !== String(cond ?? '')) return false;
+    if (cond === null || cond === undefined) {
+      if (val !== null && val !== undefined) return false;
+    } else if (val === null || val === undefined || String(val) !== String(cond)) {
+      return false;
+    }
   }
   return true;
 }
@@ -160,12 +179,18 @@ class TursoQuery {
     this._sort = null;
     this._skip = 0;
     this._limit = null;
+    this._select = null;
     this._populates = [];
   }
   sort(spec) { this._sort = spec; return this; }
   skip(n) { this._skip = Number(n) || 0; return this; }
   limit(n) { this._limit = Number(n); return this; }
-  select() { return this; }
+  select(spec) {
+    if (typeof spec === 'string' && spec.trim()) {
+      this._select = spec.trim();
+    }
+    return this;
+  }
   populate(field, sel) {
     if (field && typeof field === 'object') {
       this._populates.push({
@@ -179,6 +204,29 @@ class TursoQuery {
     return this;
   }
   lean() { return this; }
+  _applySelect(doc) {
+    if (!doc || !this._select || typeof doc !== 'object') return doc;
+    const tokens = this._select.split(/\s+/).filter(Boolean);
+    const plainIncludes = tokens.filter((t) => !t.startsWith('-') && !t.startsWith('+'));
+    const forceIncludes = tokens.filter((t) => t.startsWith('+')).map((t) => t.slice(1));
+    const excludes = tokens.filter((t) => t.startsWith('-')).map((t) => t.slice(1));
+
+    if (plainIncludes.length === 0) {
+      for (const ex of excludes) {
+        delete doc[ex];
+      }
+      return doc;
+    }
+
+    const keepKeys = new Set(['_id', 'id', 'createdAt', 'updatedAt', ...plainIncludes, ...forceIncludes]);
+    for (const key of Object.keys(doc)) {
+      if (typeof doc[key] === 'function') continue;
+      if (!keepKeys.has(key)) {
+        delete doc[key];
+      }
+    }
+    return doc;
+  }
   async _applyPopulate(doc) {
     if (!doc || !this._populates.length) return doc;
     const db = getTursoClient();
@@ -190,7 +238,8 @@ class TursoQuery {
   async exec() {
     let rows = await this._factory();
     if (!Array.isArray(rows)) {
-      return this._applyPopulate(rows);
+      const populated = await this._applyPopulate(rows);
+      return this._applySelect(populated);
     }
     if (this._sort && typeof this._sort === 'object') {
       const entries = Object.entries(this._sort);
@@ -208,6 +257,9 @@ class TursoQuery {
     if (this._limit !== null && !Number.isNaN(this._limit)) rows = rows.slice(0, this._limit);
     if (this._populates.length) {
       for (const r of rows) await this._applyPopulate(r);
+    }
+    if (this._select) {
+      for (const r of rows) this._applySelect(r);
     }
     return rows;
   }
@@ -315,9 +367,24 @@ function createTursoModel(tableName, options = {}) {
     const next = { ...existing.toObject() };
     const patch = update.$set ? { ...update.$set } : { ...update };
     delete patch.$inc;
+    delete patch.$unset;
     for (const [k, v] of Object.entries(patch)) {
       if (k.includes('.')) setNested(next, k, v);
       else next[k] = v;
+    }
+    if (update.$unset && typeof update.$unset === 'object') {
+      for (const k of Object.keys(update.$unset)) {
+        if (k.includes('.')) {
+          const parts = k.split('.');
+          let cur = next;
+          for (let i = 0; i < parts.length - 1; i++) {
+            cur = cur && typeof cur === 'object' ? cur[parts[i]] : null;
+          }
+          if (cur && typeof cur === 'object') delete cur[parts[parts.length - 1]];
+        } else {
+          delete next[k];
+        }
+      }
     }
     if (update.$inc) {
       for (const [k, v] of Object.entries(update.$inc)) {
@@ -337,6 +404,15 @@ function createTursoModel(tableName, options = {}) {
       if (opts.upsert) {
         const base = { ...filter, ...(update.$set || update) };
         delete base.$inc;
+        delete base.$unset;
+        if (update.$inc && typeof update.$inc === 'object') {
+          for (const [k, v] of Object.entries(update.$inc)) {
+            const curVal = k.includes('.') ? getNested(base, k) : base[k];
+            const newVal = (Number(curVal) || 0) + Number(v);
+            if (k.includes('.')) setNested(base, k, newVal);
+            else base[k] = newVal;
+          }
+        }
         return Model.create(base);
       }
       return null;
@@ -435,7 +511,7 @@ function createTursoModel(tableName, options = {}) {
   Model.exists = async (filter = {}) => Boolean(await Model.findOne(filter));
   Model.distinct = async (field, filter = {}) => {
     const rows = (await allRows()).filter((d) => matchesFilter(d, filter));
-    return [...new Set(rows.map((r) => r[field]).filter((v) => v !== undefined && v !== null))];
+    return [...new Set(rows.map((r) => getFieldValue(r, field)).filter((v) => v !== undefined && v !== null))];
   };
 
   return Model;

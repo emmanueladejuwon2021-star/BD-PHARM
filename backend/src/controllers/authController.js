@@ -145,6 +145,14 @@ async function register(req, res, next) {
     const cleanPhotoUrl = typeof studentPhotoUrl === 'string' ? studentPhotoUrl.trim() : '';
 
     if (!grantInitialAdmin) {
+      const { getSystemSettings } = require('../services/systemSettingsService');
+      const settings = await getSystemSettings();
+      if (settings.signupsFreeze) {
+        return res.status(503).json({
+          success: false,
+          message: 'New student registrations are temporarily paused by administration. Please check back shortly.'
+        });
+      }
       if (cleanDepartment && !isValidDepartmentCode(cleanDepartment)) {
         return res.status(400).json({
           success: false,

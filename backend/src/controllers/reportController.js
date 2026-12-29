@@ -69,6 +69,10 @@ async function createReport(req, res, next) {
       const Message = require('../models/Message');
       const exists = await Message.findById(contentId);
       if (!exists) return res.status(404).json({ success: false, message: 'Target message not found.' });
+      const uid = String(user._id);
+      if (String(exists.sender) !== uid && String(exists.recipient) !== uid) {
+        return res.status(403).json({ success: false, message: 'You can only report messages in your own conversations.' });
+      }
     }
 
     // Check for existing pending report by same reporter
@@ -305,11 +309,23 @@ async function bulkResolveReports(req, res, next) {
       report.resolvedAt = new Date();
       if (resolutionAction === 'content_removed') {
         if (report.contentType === 'post') {
-          await Post.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
+          const removed = await Post.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
+          if (removed && removed.author) {
+            await User.findByIdAndUpdate(removed.author, { $inc: { 'stats.postsCount': -1 } });
+            await User.updateOne({ _id: removed.author, 'stats.postsCount': { $lt: 0 } }, { $set: { 'stats.postsCount': 0 } });
+          }
         } else if (report.contentType === 'comment') {
-          await Comment.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
+          const removed = await Comment.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
+          if (removed && removed.post) {
+            await Post.findByIdAndUpdate(removed.post, { $inc: { repliesCount: -1 } });
+            await Post.updateOne({ _id: removed.post, repliesCount: { $lt: 0 } }, { $set: { repliesCount: 0 } });
+          }
         } else if (report.contentType === 'material') {
-          await Material.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
+          const removed = await Material.findOneAndUpdate({ _id: report.contentId, isDeleted: false }, { $set: { isDeleted: true } });
+          if (removed && removed.uploader) {
+            await User.findByIdAndUpdate(removed.uploader, { $inc: { 'stats.materialsCount': -1 } });
+            await User.updateOne({ _id: removed.uploader, 'stats.materialsCount': { $lt: 0 } }, { $set: { 'stats.materialsCount': 0 } });
+          }
         }
       }
       await report.save();

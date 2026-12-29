@@ -22,6 +22,7 @@ const Post = createTursoModel('posts', {
         if (!isAuthor && a.privacy?.showMatricNumber !== true) {
           delete a.matricNumber;
         }
+        delete a.privacy;
         obj.author = a;
       }
       obj.isAuthor = isAuthor;

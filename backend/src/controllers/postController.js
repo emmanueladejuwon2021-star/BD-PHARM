@@ -68,12 +68,23 @@ async function createPost(req, res, next) {
   try {
     const user = req.user;
 
-    // Strict boundary: verified UNILAG students only can publish
-    if (user.verificationStatus !== 'verified' && user.role !== 'admin') {
+    // Strict boundary: verified UNILAG students (or staff) only can publish
+    if (user.verificationStatus !== 'verified' && user.role !== 'admin' && user.role !== 'moderator') {
       return res.status(403).json({
         success: false,
         message: 'Student verification required. Please submit your UNILAG ID to publish posts to the faculty network.'
       });
+    }
+
+    const { getSystemSettings, evaluateAutoMod } = require('../services/systemSettingsService');
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const settings = await getSystemSettings();
+      if (settings.postingFreeze) {
+        return res.status(503).json({
+          success: false,
+          message: 'Community posting is temporarily paused by administration.'
+        });
+      }
     }
 
     const {
@@ -99,6 +110,16 @@ async function createPost(req, res, next) {
         success: false,
         message: 'Post content cannot exceed 3000 characters.'
       });
+    }
+
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const modCheck = await evaluateAutoMod(`${title || ''} ${content}`);
+      if (modCheck.flagged) {
+        return res.status(400).json({
+          success: false,
+          message: `Post blocked by automated moderation: ${modCheck.reasons.join('; ')}`
+        });
+      }
     }
 
     let postCategory = 'Academic Discussion';
@@ -188,7 +209,7 @@ async function createPost(req, res, next) {
     await awardPoints(user._id, 'post_created', { targetId: newPost._id });
 
     // Populate author details for immediate client rendering
-    await newPost.populate('author', 'fullName level department verificationStatus role avatar matricNumber');
+    await newPost.populate('author', 'fullName level department verificationStatus role avatar matricNumber privacy');
 
     // Notify followers outside the app via Web Push (non-blocking)
     try {
@@ -376,7 +397,7 @@ async function getFeed(req, res, next) {
         .sort(sortConfig)
         .skip(skip)
         .limit(limitNum)
-        .populate('author', 'fullName level department verificationStatus role avatar matricNumber'),
+        .populate('author', 'fullName level department verificationStatus role avatar matricNumber privacy'),
       Post.countDocuments(query)
     ]);
 
@@ -461,7 +482,7 @@ async function getPostById(req, res, next) {
     const { id } = req.params;
 
     const post = await Post.findOne({ _id: id, isDeleted: false })
-      .populate('author', 'fullName level department verificationStatus role avatar matricNumber isSuperAdmin');
+      .populate('author', 'fullName level department verificationStatus role avatar matricNumber isSuperAdmin privacy');
 
     if (!post) {
       return res.status(404).json({
@@ -620,7 +641,7 @@ async function updatePost(req, res, next) {
     post.editedAt = new Date();
 
     await post.save();
-    await post.populate('author', 'fullName level department verificationStatus role avatar matricNumber');
+    await post.populate('author', 'fullName level department verificationStatus role avatar matricNumber privacy');
 
     const safePost = post.toSafePost(user._id);
     const [like, relink, bookmark] = await Promise.all([
@@ -757,7 +778,7 @@ async function togglePinPost(req, res, next) {
     post.pinnedBy = post.isPinned ? user._id : null;
 
     await post.save();
-    await post.populate('author', 'fullName level department verificationStatus role avatar matricNumber');
+    await post.populate('author', 'fullName level department verificationStatus role avatar matricNumber privacy');
 
     return res.status(200).json({
       success: true,

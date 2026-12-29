@@ -108,6 +108,7 @@ async function attemptQuest(req, res, next) {
     if (passed && quest.rewardPoints > 0) {
       points = await safeAward(req.user._id, 'quest_completed', {
         questId: String(quest._id),
+        dedupeKey: `quest:${quest._id}`,
         difficulty: quest.difficulty,
         points: quest.rewardPoints
       });

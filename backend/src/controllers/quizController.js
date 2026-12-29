@@ -83,10 +83,11 @@ async function attemptQuiz(req, res, next) {
 
     const quiz = await Quiz.findById(id);
     const today = dateKey();
+    const targetLevels = Array.isArray(quiz?.targetLevels) ? quiz.targetLevels : ['All Levels'];
     if (
       !quiz ||
       quiz.status !== 'published' ||
-      !['All Levels', req.user.level].some((l) => quiz.targetLevels.includes(l))
+      !['All Levels', req.user.level].some((l) => targetLevels.includes(l))
     ) {
       return res.status(404).json({ success: false, message: 'Quiz not found.' });
     }
@@ -139,6 +140,7 @@ async function attemptQuiz(req, res, next) {
 
     const points = await safeAward(req.user._id, 'quiz_completed', {
       quizId: String(quiz._id),
+      dedupeKey: `quiz:${today}`,
       score: result.score,
       total: result.total,
       streak: current

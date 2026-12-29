@@ -42,8 +42,8 @@ const WALLPAPER_THEMES = [
   { id: 'ocean', label: 'Ocean', bg: 'linear-gradient(160deg, rgba(59,130,246,0.16), rgba(14,165,233,0.06))' },
   { id: 'sunset', label: 'Sunset', bg: 'linear-gradient(160deg, rgba(249,115,22,0.15), rgba(236,72,153,0.08))' },
   { id: 'lavender', label: 'Lavender', bg: 'linear-gradient(160deg, rgba(139,92,246,0.16), rgba(168,85,247,0.06))' },
-  { id: 'midnight', label: 'Midnight', bg: 'linear-gradient(160deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))' },
-  { id: 'paper', label: 'Warm Paper', bg: 'linear-gradient(160deg, rgba(245,240,230,0.9), rgba(235,228,215,0.8))' }
+  { id: 'midnight', label: 'Midnight', bg: 'linear-gradient(160deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88))', fg: '#e2e8f0' },
+  { id: 'paper', label: 'Warm Paper', bg: 'linear-gradient(160deg, rgba(245,240,230,0.94), rgba(235,228,215,0.88))', fg: '#334155' }
 ];
 
 function getWallpaperStyle(wallpaper) {
@@ -53,14 +53,16 @@ function getWallpaperStyle(wallpaper) {
     const isSafeScheme = /^https?:\/\//i.test(val) || /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(val) || val.startsWith('/uploads/');
     if (isSafeScheme && !/["'\\\n\r]/.test(val)) {
       return {
-        backgroundImage: `linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)), url("${val}")`,
+        backgroundImage: `linear-gradient(rgba(0,0,0,0.28), rgba(0,0,0,0.28)), url("${val}")`,
         backgroundSize: 'cover',
-        backgroundPosition: 'center'
+        backgroundPosition: 'center',
+        '--dm-empty-fg': '#f8fafc'
       };
     }
   }
   const found = WALLPAPER_THEMES.find((t) => t.id === wallpaper.value);
-  return found ? { background: found.bg } : {};
+  if (!found) return {};
+  return found.fg ? { background: found.bg, '--dm-empty-fg': found.fg } : { background: found.bg };
 }
 
 function formatTime(val) {
@@ -137,19 +139,26 @@ export default function MessagesSection({
     }
   }, [token]);
 
+  const activeConvIdRef = useRef(activeConvId);
+  useEffect(() => {
+    activeConvIdRef.current = activeConvId;
+  }, [activeConvId]);
+
   const loadMessages = useCallback(async (convId, { silent = false } = {}) => {
     if (!token || !convId) return;
     if (!silent) setLoadingMsgs(true);
     try {
       const data = await fetchChatMessages(convId, { token });
+      if (String(convId) !== String(activeConvIdRef.current)) return;
       setMessages(data.messages || []);
       if (data.peer) setActivePeer(data.peer);
       setPeerTyping(Boolean(data.peerTyping));
       if (data.wallpaper) setWallpaper(data.wallpaper);
     } catch (err) {
+      if (String(convId) !== String(activeConvIdRef.current)) return;
       if (!silent) setError(err.message || 'Failed to load messages.');
     } finally {
-      if (!silent) setLoadingMsgs(false);
+      if (!silent && String(convId) === String(activeConvIdRef.current)) setLoadingMsgs(false);
     }
   }, [token]);
 
@@ -220,9 +229,20 @@ export default function MessagesSection({
     return () => clearTimeout(timer);
   }, [showNewChat, peerSearch, token, meId]);
 
-  const handleOpenConversation = (conv) => {
+  const resetThreadUiState = () => {
     setError('');
     setShowWallpaperPicker(false);
+    setEditingMsgId(null);
+    setText('');
+    setAttachment(null);
+    setPeerTyping(false);
+    setShowThreadSearch(false);
+    setThreadSearch('');
+  };
+
+  const handleOpenConversation = (conv) => {
+    resetThreadUiState();
+    activeConvIdRef.current = conv._id;
     setActiveConvId(conv._id);
     setActivePeer(conv.peer);
     setWallpaper(conv.wallpaper || { type: 'theme', value: 'default' });
@@ -233,8 +253,10 @@ export default function MessagesSection({
     setError('');
     try {
       const data = await startConversation(peer._id, { token });
+      resetThreadUiState();
       setShowNewChat(false);
       setPeerSearch('');
+      activeConvIdRef.current = data.conversation._id;
       setActiveConvId(data.conversation._id);
       setActivePeer(data.conversation.peer);
       setWallpaper(data.conversation.wallpaper || { type: 'theme', value: 'default' });
@@ -772,10 +794,30 @@ export default function MessagesSection({
       </section>
 
       {zoomMedia && (
-        <div className="modal-overlay" onClick={() => setZoomMedia(null)}>
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Zoomed attachment"
+          tabIndex={-1}
+          onClick={() => setZoomMedia(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setZoomMedia(null);
+          }}
+        >
+          <button
+            type="button"
+            className="modal-close"
+            aria-label="Close zoomed attachment"
+            onClick={() => setZoomMedia(null)}
+            style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(15,23,42,0.72)', color: '#fff', borderRadius: '50%', width: 36, height: 36 }}
+          >
+            ×
+          </button>
           <img
             src={zoomMedia.url}
             alt={zoomMedia.name || 'Zoomed attachment'}
+            onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: '92vw', maxHeight: '88vh', borderRadius: '10px' }}
           />
         </div>

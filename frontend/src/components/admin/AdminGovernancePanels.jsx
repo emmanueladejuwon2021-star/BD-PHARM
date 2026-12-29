@@ -169,6 +169,8 @@ export function AdminPointsPanel({ token, onFeedback }) {
     load();
   }, [token]);
 
+  const [busyKey, setBusyKey] = useState('');
+
   if (loading) return <SkeletonList count={3} lines={1} />;
 
   return (
@@ -177,7 +179,11 @@ export function AdminPointsPanel({ token, onFeedback }) {
         <EmptyState title="No point records yet" description="Student points will appear here." />
       ) : (
         <div className="admin-list">
-          {leaderboard.map((u) => (
+          {leaderboard.map((u) => {
+            const rawDelta = deltaByUser[u.userId] ?? '';
+            const numDelta = Number(rawDelta);
+            const isValidDelta = rawDelta !== '' && Number.isFinite(numDelta) && numDelta !== 0;
+            return (
             <div key={u.userId} className="admin-row">
               <div style={{ flex: 1, minWidth: 0 }}>
                 <strong>{u.fullName}</strong> {u.hideFromLeaderboard && <small style={{ color: 'var(--accent)' }}>(Hidden)</small>}
@@ -189,21 +195,28 @@ export function AdminPointsPanel({ token, onFeedback }) {
                 <input
                   type="number"
                   placeholder="+/- pts"
+                  aria-label={`Adjust points for ${u.fullName}`}
                   className="ui-select"
                   style={{ width: '82px' }}
-                  value={deltaByUser[u.userId] ?? ''}
+                  value={rawDelta}
                   onChange={(e) => setDeltaByUser((p) => ({ ...p, [u.userId]: e.target.value }))}
                 />
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
+                  disabled={!isValidDelta || busyKey === `pts:${u.userId}`}
                   onClick={async () => {
+                    if (!isValidDelta) return;
+                    setBusyKey(`pts:${u.userId}`);
                     try {
-                      const res = await adjustUserPointsAdmin(token, { userId: u.userId, points: deltaByUser[u.userId], reason: 'Admin moderation' });
+                      const res = await adjustUserPointsAdmin(token, { userId: u.userId, points: Math.trunc(numDelta), reason: 'Admin moderation' });
+                      setDeltaByUser((p) => ({ ...p, [u.userId]: '' }));
                       onFeedback?.('success', res.message);
                       load();
                     } catch (err) {
                       onFeedback?.('error', err.message);
+                    } finally {
+                      setBusyKey('');
                     }
                   }}
                 >
@@ -211,6 +224,7 @@ export function AdminPointsPanel({ token, onFeedback }) {
                 </button>
                 <select
                   className="ui-select"
+                  aria-label={`Select badge for ${u.fullName}`}
                   value={badgeByUser[u.userId] || ''}
                   onChange={(e) => setBadgeByUser((p) => ({ ...p, [u.userId]: e.target.value }))}
                 >
@@ -220,13 +234,17 @@ export function AdminPointsPanel({ token, onFeedback }) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
-                  disabled={!badgeByUser[u.userId]}
+                  disabled={!badgeByUser[u.userId] || busyKey === `badge:${u.userId}`}
                   onClick={async () => {
+                    setBusyKey(`badge:${u.userId}`);
                     try {
                       await awardBadgeAdmin(token, { userId: u.userId, badgeKey: badgeByUser[u.userId] });
+                      setBadgeByUser((p) => ({ ...p, [u.userId]: '' }));
                       onFeedback?.('success', 'Badge awarded.');
                     } catch (err) {
                       onFeedback?.('error', err.message);
+                    } finally {
+                      setBusyKey('');
                     }
                   }}
                 >
@@ -236,6 +254,7 @@ export function AdminPointsPanel({ token, onFeedback }) {
                   type="button"
                   className="btn-secondary btn-sm"
                   title="Toggle leaderboard visibility"
+                  aria-label={`Toggle leaderboard visibility for ${u.fullName}`}
                   onClick={async () => {
                     try {
                       const res = await toggleLeaderboardVisibilityAdmin(token, u.userId);
@@ -249,7 +268,7 @@ export function AdminPointsPanel({ token, onFeedback }) {
                 </button>
               </div>
             </div>
-          ))}
+          );})}
         </div>
       )}
     </div>
@@ -261,6 +280,7 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
   const [faqs, setFaqs] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
   const [newFaq, setNewFaq] = useState({ question: '', answer: '', category: 'General' });
 
   const load = async () => {
@@ -330,9 +350,20 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
                 <button
                   type="button"
                   className="btn-danger-ghost"
+                  title="Delete FAQ"
+                  aria-label={`Delete FAQ: ${f.question}`}
+                  disabled={busyId === f._id}
                   onClick={async () => {
-                    await deleteFaq(f._id, { token });
-                    setFaqs((prev) => prev.filter((x) => x._id !== f._id));
+                    setBusyId(f._id);
+                    try {
+                      await deleteFaq(f._id, { token });
+                      setFaqs((prev) => prev.filter((x) => x._id !== f._id));
+                      onFeedback?.('success', 'FAQ deleted.');
+                    } catch (err) {
+                      onFeedback?.('error', err.message || 'Failed to delete FAQ.');
+                    } finally {
+                      setBusyId('');
+                    }
                   }}
                 >
                   <Trash2 size={12} />
@@ -354,12 +385,21 @@ export function AdminFaqFeedbackPanel({ token, onFeedback }) {
               <button
                 type="button"
                 className="btn-secondary btn-sm"
+                disabled={busyId === fb._id || fb.status === 'reviewed'}
                 onClick={async () => {
-                  await updateFeedback(fb._id, { status: 'reviewed' }, { token });
-                  setFeedback((prev) => prev.map((x) => (x._id === fb._id ? { ...x, status: 'reviewed' } : x)));
+                  setBusyId(fb._id);
+                  try {
+                    await updateFeedback(fb._id, { status: 'reviewed' }, { token });
+                    setFeedback((prev) => prev.map((x) => (x._id === fb._id ? { ...x, status: 'reviewed' } : x)));
+                    onFeedback?.('success', 'Feedback marked reviewed.');
+                  } catch (err) {
+                    onFeedback?.('error', err.message || 'Failed to update feedback.');
+                  } finally {
+                    setBusyId('');
+                  }
                 }}
               >
-                Mark Reviewed
+                {fb.status === 'reviewed' ? 'Reviewed' : 'Mark Reviewed'}
               </button>
             </div>
           ))}
@@ -376,6 +416,8 @@ export function AdminReportContextModal({ reportId, token, onClose }) {
 
   useEffect(() => {
     if (!reportId) return;
+    setErr('');
+    setData(null);
     setLoading(true);
     fetchReportContextAdmin(token, reportId)
       .then(setData)
@@ -383,14 +425,23 @@ export function AdminReportContextModal({ reportId, token, onClose }) {
       .finally(() => setLoading(false));
   }, [reportId, token]);
 
+  useEffect(() => {
+    if (!reportId) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [reportId, onClose]);
+
   if (!reportId) return null;
 
   return (
-    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Report Dispute Context" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-container" style={{ maxWidth: '560px' }}>
         <div className="modal-header">
           <div className="modal-title">Report Dispute Context</div>
-          <button type="button" className="btn-icon-close" onClick={onClose}><X size={16} /></button>
+          <button type="button" className="btn-icon-close" aria-label="Close" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="modal-body">
           {loading ? (
