@@ -253,7 +253,7 @@ async function adminUpdate(req, res, next) {
         message: 'Questions cannot be changed after students have attempted this quiz.'
       });
     }
-    quiz.set(parsed.data);
+    Object.assign(quiz, parsed.data);
     await quiz.save();
     res.json({ success: true, quiz });
   } catch (err) {

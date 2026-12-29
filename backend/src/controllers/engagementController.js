@@ -68,11 +68,24 @@ async function toggleLikePost(req, res, next) {
       });
     } else {
       // Like
-      await Like.create({
-        user: user._id,
-        targetType: 'Post',
-        targetId: id
-      });
+      try {
+        await Like.create({
+          user: user._id,
+          targetType: 'Post',
+          targetId: id
+        });
+      } catch (createErr) {
+        const msg = String(createErr?.message || '');
+        if (createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint')) {
+          return res.status(200).json({
+            success: true,
+            liked: true,
+            likesCount: Math.max(0, Number(post.likesCount) || 0),
+            message: 'Post liked.'
+          });
+        }
+        throw createErr;
+      }
       const updatedPost = await Post.findByIdAndUpdate(
         id,
         { $inc: { likesCount: 1 } },
@@ -88,12 +101,11 @@ async function toggleLikePost(req, res, next) {
           message: `${user.fullName || 'A classmate'} liked your post.`,
           post: post._id
         });
+        // Award author +1 reputation point
+        await User.findByIdAndUpdate(post.author, {
+          $inc: { 'stats.reputationPoints': 1 }
+        });
       }
-
-      // Award author +1 reputation point
-      await User.findByIdAndUpdate(post.author, {
-        $inc: { 'stats.reputationPoints': 1 }
-      });
 
       return res.status(200).json({
         success: true,
@@ -160,22 +172,34 @@ async function toggleLikeComment(req, res, next) {
         message: 'Comment unliked.'
       });
     } else {
-      await Like.create({
-        user: user._id,
-        targetType: 'Comment',
-        targetId: commentId
-      });
+      try {
+        await Like.create({
+          user: user._id,
+          targetType: 'Comment',
+          targetId: commentId
+        });
+      } catch (createErr) {
+        const msg = String(createErr?.message || '');
+        if (createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint')) {
+          return res.status(200).json({
+            success: true,
+            liked: true,
+            likesCount: Math.max(0, Number(comment.likesCount) || 0),
+            message: 'Comment liked.'
+          });
+        }
+        throw createErr;
+      }
       const updatedComment = await Comment.findByIdAndUpdate(
         commentId,
         { $inc: { likesCount: 1 } },
         { new: true }
       );
 
-      await User.findByIdAndUpdate(comment.author, {
-        $inc: { 'stats.reputationPoints': 1 }
-      });
-
       if (String(comment.author) !== String(user._id)) {
+        await User.findByIdAndUpdate(comment.author, {
+          $inc: { 'stats.reputationPoints': 1 }
+        });
         await sendNotification({
           recipient: comment.author,
           sender: user._id,
@@ -263,11 +287,10 @@ async function toggleReLinkPost(req, res, next) {
           message: `${user.fullName || 'A classmate'} re-linked your post.`,
           post: post._id
         });
+        await User.findByIdAndUpdate(post.author, {
+          $inc: { 'stats.reputationPoints': 1 }
+        });
       }
-
-      await User.findByIdAndUpdate(post.author, {
-        $inc: { 'stats.reputationPoints': 1 }
-      });
 
       return res.status(200).json({
         success: true,

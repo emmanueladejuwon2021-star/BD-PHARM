@@ -756,10 +756,7 @@ async function deleteMaterial(req, res, next) {
     material.isDeleted = true;
     await material.save();
 
-    // Remove orphaned file from Cloudinary / local storage (non-blocking)
-    if (material.fileUrl) {
-      deleteFile(material.fileUrl).catch(() => {});
-    }
+    // Backing file is kept during soft delete so Trash restore preserves the download link.
 
     // Decrement uploader material count (prevent negative)
     if (material.uploader) {

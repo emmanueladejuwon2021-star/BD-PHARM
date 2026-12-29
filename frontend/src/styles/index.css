@@ -426,7 +426,7 @@ button.dept-filter-card.active {
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .admin-sidebar {
@@ -1225,7 +1225,7 @@ button.dept-filter-card.active {
   inset: 0;
   background: rgba(0, 0, 0, 0.62);
   backdrop-filter: blur(3px);
-  z-index: 120;
+  z-index: 1250;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1370,8 +1370,8 @@ header.app-header {
   border-bottom: 0.5px solid var(--border) !important;
 }
 
-.mobile-bottom-nav,
-nav.mobile-bottom-nav {
+.mobile-nav,
+nav.mobile-nav {
   background: var(--header-bg) !important;
   backdrop-filter: saturate(180%) blur(22px);
   -webkit-backdrop-filter: saturate(180%) blur(22px);

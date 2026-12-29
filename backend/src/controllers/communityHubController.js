@@ -177,9 +177,19 @@ async function votePoll(req, res, next) {
     if (existing) {
       await PollVote.findByIdAndUpdate(existing._id, { optionId });
     } else {
-      await PollVote.create({ pollId, userId, optionId });
-      await awardPoints(req.user._id, 'hub_poll_voted', { targetId: `poll_vote:${pollId}:${userId}`, points: 1 });
-      appCache.del('engagement:classBattle');
+      try {
+        await PollVote.create({ pollId, userId, optionId });
+        await awardPoints(req.user._id, 'hub_poll_voted', { targetId: `poll_vote:${pollId}:${userId}`, points: 1 });
+        appCache.del('engagement:classBattle');
+      } catch (createErr) {
+        const msg = String(createErr?.message || '');
+        if (createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint')) {
+          const raced = await PollVote.findOne({ pollId, userId });
+          if (raced) await PollVote.findByIdAndUpdate(raced._id, { optionId });
+        } else {
+          throw createErr;
+        }
+      }
     }
 
     const votes = await PollVote.find({ pollId });
@@ -598,7 +608,14 @@ async function toggleLikeMoment(req, res, next) {
     if (existing) {
       await MomentLike.findByIdAndDelete(existing._id);
     } else {
-      await MomentLike.create({ momentId, userId });
+      try {
+        await MomentLike.create({ momentId, userId });
+      } catch (createErr) {
+        const msg = String(createErr?.message || '');
+        if (!(createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint'))) {
+          throw createErr;
+        }
+      }
       hasLiked = true;
     }
 

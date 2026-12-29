@@ -35,8 +35,10 @@ These rules supplement AGENTS.md and the Blueprint.
 
 ## What Not To Do
 
-- Do not introduce direct messaging.
+- Do not bypass participant, block, or `privacy.allowDMs` checks on Direct Messages (`/api/messages`).
+- Do not leak real author identity to non-staff users on anonymous Community Hub questions, and do not drop server-side author attribution needed for moderation.
 - Do not create fake success states or hard-coded counts.
 - Do not mark features complete without tests and acceptance criteria.
 - Do not expand scope beyond the current issue without explicit instruction.
 - Do not rewrite large parts of the codebase without a clear, justified reason.
+- Do not call Mongoose-only instance/model methods (like `.set()` or `findOneAndDelete()`) on `createTursoModel` models.

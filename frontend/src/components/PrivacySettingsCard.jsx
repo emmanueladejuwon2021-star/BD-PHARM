@@ -91,6 +91,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
   }, []);
 
   const savePrivacy = async (next) => {
+    const prev = privacy;
     setPrivacy(next);
     setSaving(true);
     setMsg('');
@@ -101,6 +102,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
       setMsg('Privacy settings saved.');
       setTimeout(() => setMsg(''), 2500);
     } catch (e) {
+      setPrivacy(prev);
       setErr(e.message || 'Could not update privacy settings.');
     } finally {
       setSaving(false);
@@ -108,6 +110,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
   };
 
   const saveNotifPrefs = async (next) => {
+    const prev = notifPrefs;
     setNotifPrefs(next);
     setSaving(true);
     setMsg('');
@@ -118,6 +121,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
       setMsg('Notification preferences saved.');
       setTimeout(() => setMsg(''), 2500);
     } catch (e) {
+      setNotifPrefs(prev);
       setErr(e.message || 'Could not update notification preferences.');
     } finally {
       setSaving(false);
@@ -377,8 +381,13 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
                   type="button"
                   className="btn-secondary btn-sm"
                   onClick={async () => {
-                    await toggleBlockUser(token, u._id).catch(() => {});
-                    setSafetyList((prev) => ({ ...prev, blocked: prev.blocked.filter((x) => x._id !== u._id) }));
+                    try {
+                      setErr('');
+                      await toggleBlockUser(token, u._id);
+                      setSafetyList((prev) => ({ ...prev, blocked: prev.blocked.filter((x) => x._id !== u._id) }));
+                    } catch (e) {
+                      setErr(e.message || 'Could not unblock user.');
+                    }
                   }}
                 >
                   Unblock
@@ -392,8 +401,13 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
                   type="button"
                   className="btn-secondary btn-sm"
                   onClick={async () => {
-                    await toggleMuteUser(token, u._id).catch(() => {});
-                    setSafetyList((prev) => ({ ...prev, muted: prev.muted.filter((x) => x._id !== u._id) }));
+                    try {
+                      setErr('');
+                      await toggleMuteUser(token, u._id);
+                      setSafetyList((prev) => ({ ...prev, muted: prev.muted.filter((x) => x._id !== u._id) }));
+                    } catch (e) {
+                      setErr(e.message || 'Could not unmute user.');
+                    }
                   }}
                 >
                   Unmute

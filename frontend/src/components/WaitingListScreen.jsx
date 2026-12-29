@@ -40,6 +40,8 @@ export default function WaitingListScreen({
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const submitLockRef = useRef(false);
+  const onUserUpdatedRef = useRef(onUserUpdated);
+  onUserUpdatedRef.current = onUserUpdated;
 
   const checkStatus = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
@@ -56,8 +58,8 @@ export default function WaitingListScreen({
       }
       if (meRes.ok) {
         const mData = await parseJsonResponse(meRes);
-        if (mData?.user) {
-          onUserUpdated(mData.user);
+        if (mData?.user && onUserUpdatedRef.current) {
+          onUserUpdatedRef.current(mData.user);
         }
       }
     } catch (_) {
@@ -67,7 +69,7 @@ export default function WaitingListScreen({
     } finally {
       if (!silent) setChecking(false);
     }
-  }, [token, onUserUpdated]);
+  }, [token]);
 
   useEffect(() => {
     checkStatus({ silent: true });

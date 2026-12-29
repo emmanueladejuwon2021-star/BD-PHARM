@@ -82,8 +82,9 @@ async function createAnnouncement(req, res, next) {
     // Asynchronously dispatch broadcast notifications to target students
     try {
       const studentQuery = { isSuspended: { $ne: true }, _id: { $ne: user._id } };
-      if (!targetLevels.includes('All Levels') && targetLevels.length > 0) {
-        studentQuery.level = { $in: targetLevels };
+      const normalizedTargets = Array.isArray(saved.targetLevels) ? saved.targetLevels : [];
+      if (!normalizedTargets.includes('All Levels') && normalizedTargets.length > 0) {
+        studentQuery.level = { $in: normalizedTargets };
       }
       const students = await User.find(studentQuery).select('_id');
       for (const student of students) {
@@ -324,9 +325,16 @@ async function updateAnnouncement(req, res, next) {
       announcement.content = trimmedContent;
     }
     if (typeof category === 'string' && category.trim()) {
-      announcement.category = category.trim();
+      const cat = category.trim();
+      if (!isValidAnnouncementCategory(cat)) {
+        return res.status(400).json({ success: false, message: 'Invalid announcement category.' });
+      }
+      announcement.category = cat;
     }
-    if (typeof priority === 'string' && ['normal', 'important', 'urgent'].includes(priority)) {
+    if (typeof priority === 'string' && priority.trim()) {
+      if (!isValidAnnouncementPriority(priority)) {
+        return res.status(400).json({ success: false, message: 'Invalid announcement priority.' });
+      }
       announcement.priority = priority;
     }
 

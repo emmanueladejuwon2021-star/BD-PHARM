@@ -518,6 +518,9 @@ export default function FeedSection({
     return () => observer.disconnect();
   }, [token, posts.length, activeView]);
 
+  const postsRef = useRef(posts);
+  postsRef.current = posts;
+
   // Lightweight background check for new posts (shows "New posts available" pill banner)
   useEffect(() => {
     if (!token || activeView !== 'feed' || selectedPostId) {
@@ -526,12 +529,13 @@ export default function FeedSection({
     }
     const checkLatest = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const topId = posts.find((p) => !p.isPinned)?._id || posts[0]?._id;
+      const currentPosts = postsRef.current;
+      const topId = currentPosts.find((p) => !p.isPinned)?._id || currentPosts[0]?._id;
       if (!topId) return;
       fetchFeed(token, { page: 1, limit: 1, sort: 'newest' })
         .then((data) => {
           const newest = (data?.posts || [])[0];
-          if (newest && String(newest._id) !== String(topId) && !posts.some((p) => String(p._id) === String(newest._id))) {
+          if (newest && String(newest._id) !== String(topId) && !postsRef.current.some((p) => String(p._id) === String(newest._id))) {
             setHasNewPosts(true);
           }
         })
@@ -539,7 +543,7 @@ export default function FeedSection({
     };
     const timer = setInterval(checkLatest, 30000);
     return () => clearInterval(timer);
-  }, [token, activeView, selectedPostId, posts]);
+  }, [token, activeView, selectedPostId]);
 
   // Close image lightbox on Escape key
   useEffect(() => {
@@ -1406,7 +1410,7 @@ export default function FeedSection({
                 </button>
                 <button
                   type="submit"
-                  disabled={publishing || !postForm.content.trim()}
+                  disabled={publishing || uploadingMedia || postForm.content.trim().length < 3}
                   className="submit-button"
                   style={{ padding: '6px 16px', margin: 0, fontSize: '12px' }}
                   data-testid="submit-post-btn"
@@ -1618,7 +1622,7 @@ export default function FeedSection({
               type="button"
               onClick={() => {
                 setHasNewPosts(false);
-                loadFeed(1, false);
+                loadFeed({ page: 1, append: false });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               data-testid="new-posts-banner"
@@ -2564,7 +2568,7 @@ export default function FeedSection({
                 <button
                   type="button"
                   onClick={handleSaveEdit}
-                  disabled={savingEdit || editContent.trim().length < 3}
+                  disabled={savingEdit || uploadingEditMedia || editContent.trim().length < 3}
                   className="submit-button"
                   style={{ padding: '6px 16px', margin: 0, fontSize: '12px' }}
                   data-testid="save-edit-btn"

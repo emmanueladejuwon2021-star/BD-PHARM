@@ -17,7 +17,7 @@ async function globalSearch(req, res, next) {
       limit = 10
     } = req.query;
 
-    const trimmed = q.trim();
+    const trimmed = typeof q === 'string' ? q.trim() : '';
     const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50);
 
     if (!trimmed) {
@@ -63,10 +63,11 @@ async function globalSearch(req, res, next) {
         postFilter.department = department.toUpperCase();
       }
 
-      results.posts = await Post.find(postFilter)
+      const rawPosts = await Post.find(postFilter)
         .populate('author', 'fullName level department avatar verificationStatus role')
         .sort({ createdAt: -1 })
         .limit(parsedLimit);
+      results.posts = rawPosts.map((p) => (typeof p.toSafePost === 'function' ? p.toSafePost(req.user?._id) : p));
     }
 
     // 2. Search Materials Vault
@@ -84,10 +85,11 @@ async function globalSearch(req, res, next) {
       if (level) materialFilter.level = level;
       if (department) materialFilter.department = department.toUpperCase();
 
-      results.materials = await Material.find(materialFilter)
+      const rawMaterials = await Material.find(materialFilter)
         .populate('uploader', 'fullName level department avatar verificationStatus')
         .sort({ downloadsCount: -1, viewsCount: -1, createdAt: -1 })
         .limit(parsedLimit);
+      results.materials = rawMaterials.map((m) => (typeof m.toSafeMaterial === 'function' ? m.toSafeMaterial(req.user?._id) : m));
     }
 
     // 3. Search Academic Courses

@@ -440,6 +440,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
       if (newMaterial) {
         const src = getEffectiveSourceType(newMaterial);
         setCounts((prev) => ({
+          ...prev,
           all: prev.all + 1,
           official: prev.official + (src === 'official' ? 1 : 0),
           unofficial: prev.unofficial + (src === 'unofficial' ? 1 : 0)
@@ -749,7 +750,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
         }));
       }
       setMaterials((prev) => {
-        if (sourceFilter !== 'all' && updatedSource !== sourceFilter) {
+        if (sourceFilter !== 'all' && sourceFilter !== 'saved' && updatedSource !== sourceFilter) {
           return prev.filter((m) => m._id !== updated._id);
         }
         return prev.map((m) => (m._id === updated._id ? updated : m));
@@ -777,6 +778,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
       setMaterials((prev) => prev.filter((m) => m._id !== materialId));
       if (removedSource) {
         setCounts((prev) => ({
+          ...prev,
           all: Math.max(0, prev.all - 1),
           official: Math.max(0, prev.official - (removedSource === 'official' ? 1 : 0)),
           unofficial: Math.max(0, prev.unofficial - (removedSource === 'unofficial' ? 1 : 0))

@@ -255,10 +255,10 @@ async function getFeed(req, res, next) {
         ...(Array.isArray(req.user?.mutedUsers) ? req.user.mutedUsers.map(String) : [])
       ])
     );
-    if (hiddenAuthors.length > 0) {
-      query.author = { $nin: hiddenAuthors };
-    }
     const andConditions = [];
+    if (hiddenAuthors.length > 0) {
+      andConditions.push({ author: { $nin: hiddenAuthors } });
+    }
 
     // Following-only feed filter (includes posts authored OR re-linked by followed peers)
     const relinkedByMap = new Map();
@@ -310,7 +310,7 @@ async function getFeed(req, res, next) {
           ]
         });
       } else {
-        query.author = { $in: followingIds };
+        andConditions.push({ author: { $in: followingIds } });
       }
     }
 

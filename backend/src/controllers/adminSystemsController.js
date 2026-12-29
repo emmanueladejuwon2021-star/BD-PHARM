@@ -179,6 +179,12 @@ async function warnOrMuteUser(req, res, next) {
   try {
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ success: false, message: 'User not found.' });
+    if (target.isSuperAdmin) {
+      return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be warned or muted.' });
+    }
+    if (target.role === 'admin' && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only admins can warn or mute admin accounts.' });
+    }
     const reason = String(req.body?.reason || '').trim();
     const muteHours = Math.max(0, Math.min(parseInt(req.body?.muteHours, 10) || 0, 24 * 90));
     const severity = ['notice', 'warning', 'strike'].includes(req.body?.severity) ? req.body.severity : 'warning';

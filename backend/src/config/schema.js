@@ -139,7 +139,7 @@ async function initializeTursoSchema(db) {
     `CREATE INDEX IF NOT EXISTS idx_posts_author ON posts (json_extract(data, '$.author'))`,
     `CREATE INDEX IF NOT EXISTS idx_posts_level ON posts (json_extract(data, '$.level'))`,
     `CREATE INDEX IF NOT EXISTS idx_comments_post ON comments (json_extract(data, '$.post'))`,
-    `CREATE UNIQUE INDEX IF NOT EXISTS idx_likes_post_user ON likes (json_extract(data, '$.post'), json_extract(data, '$.user'))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_likes_target_user ON likes (json_extract(data, '$.targetType'), json_extract(data, '$.targetId'), json_extract(data, '$.user'))`,
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_follows_pair ON follows (json_extract(data, '$.follower'), json_extract(data, '$.following'))`,
     `CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications (json_extract(data, '$.recipient'), json_extract(data, '$.isRead'))`,
     `CREATE INDEX IF NOT EXISTS idx_materials_level_dept ON materials (json_extract(data, '$.level'), json_extract(data, '$.department'))`,

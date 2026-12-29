@@ -213,8 +213,8 @@ async function adminUpdate(req, res, next) {
     if (parsed.data.questions && (await QuestAttempt.exists({ quest: quest._id }))) {
       return res.status(409).json({ success: false, message: 'Questions cannot be changed after attempts exist.' });
     }
-    quest.set(parsed.data);
-    if (quest.endsAt <= quest.startsAt) {
+    Object.assign(quest, parsed.data);
+    if (new Date(quest.endsAt).getTime() <= new Date(quest.startsAt).getTime()) {
       return res.status(400).json({ success: false, message: 'endsAt must be after startsAt.' });
     }
     await quest.save();

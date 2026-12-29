@@ -4,7 +4,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 1250;
   background: var(--backdrop);
   backdrop-filter: blur(4px);
   display: flex;
@@ -485,7 +485,7 @@
 }
 
 /* Admin Console (Clean, Flat, Progressive-Disclosure Layout) */
-.admin-shell {
+.admin-console-root {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1366,7 +1366,9 @@ button.admin-kpi-cell:focus-visible {
   font-size: 13px;
 }
 
-.admin-spin {
+.admin-spin,
+.animate-spin,
+.spin {
   animation: adminSpin 1s linear infinite;
 }
 
@@ -1571,7 +1573,7 @@ button.admin-kpi-cell:focus-visible {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 52px;
+  height: calc(52px + env(safe-area-inset-bottom, 0px));
   background: var(--header-bg);
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--border);
@@ -1796,7 +1798,7 @@ button.admin-kpi-cell:focus-visible {
   }
 
   .app-container.has-mobile-nav {
-    padding-bottom: 54px; /* Space for mobile nav bar */
+    padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px)); /* Space for mobile nav bar */
   }
 
   .app-header {
@@ -1950,7 +1952,7 @@ button.admin-kpi-cell:focus-visible {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 1250;
   background: var(--backdrop);
   backdrop-filter: blur(4px);
   display: flex;
@@ -4391,7 +4393,7 @@ html.dark .x-profile-tab.active {
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
-  width: 100%;
+  width: calc(100% - 12px);
   transition: background 0.12s ease;
 }
 

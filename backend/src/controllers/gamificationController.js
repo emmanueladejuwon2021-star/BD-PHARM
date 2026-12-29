@@ -80,6 +80,7 @@ async function getLeaderboard(req, res, next) {
         const u = userById.get(uid);
         const points = totalsByUser.get(uid) || 0;
         if (!u || points <= 0) return null;
+        if (u.hideFromLeaderboard || u.isSuspended) return null;
         if (level && u.level !== level) return null;
         return { _id: uid, u, points };
       })

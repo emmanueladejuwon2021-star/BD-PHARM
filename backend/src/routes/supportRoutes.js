@@ -15,7 +15,8 @@ async function optionalAuth(req, res, next) {
       const decoded = verifyToken(token);
       if (decoded?.id) {
         const user = await User.findById(decoded.id);
-        if (user && !user.isSuspended) req.user = user;
+        const revoked = user?.tokensRevokedAt && decoded.iat && decoded.iat * 1000 < new Date(user.tokensRevokedAt).getTime();
+        if (user && !user.isSuspended && !revoked) req.user = user;
       }
     }
   } catch (_) {

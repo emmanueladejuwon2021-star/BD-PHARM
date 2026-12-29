@@ -117,6 +117,13 @@ function matchesFilter(doc, filter = {}) {
           : targets.includes(String(val));
         if (!matched) return false;
       }
+      if ('$nin' in cond) {
+        const targets = cond.$nin.map(String);
+        const matched = Array.isArray(val)
+          ? val.some((item) => targets.includes(String(item)))
+          : targets.includes(String(val));
+        if (matched) return false;
+      }
       if ('$ne' in cond && String(val) === String(cond.$ne)) return false;
       if ('$gte' in cond && !compareOrdered(val, cond.$gte, '$gte')) return false;
       if ('$lte' in cond && !compareOrdered(val, cond.$lte, '$lte')) return false;
@@ -344,8 +351,8 @@ function createTursoModel(tableName, options = {}) {
   };
   Model.deleteMany = async (filter = {}) => {
     if (!filter || Object.keys(filter).length === 0) {
-      await db().execute(`DELETE FROM ${tableName}`);
-      return { deletedCount: 0 };
+      const result = await db().execute(`DELETE FROM ${tableName}`);
+      return { deletedCount: Number(result?.rowsAffected) || 0 };
     }
     const targets = (await allRows()).filter((d) => matchesFilter(d, filter));
     for (const t of targets) {

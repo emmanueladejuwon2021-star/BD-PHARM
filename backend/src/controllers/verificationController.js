@@ -244,7 +244,7 @@ async function reviewVerificationRequest(req, res, next) {
     if (action === 'approve') {
       verificationRequest.status = VERIFICATION_STATUS.VERIFIED;
       verificationRequest.rejectionReason = null;
-      verificationRequest.adminNotes = adminNotes ? adminNotes.trim() : null;
+      verificationRequest.adminNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
       verificationRequest.reviewedBy = req.user._id;
       verificationRequest.reviewedAt = new Date();
       await verificationRequest.save();
@@ -259,8 +259,8 @@ async function reviewVerificationRequest(req, res, next) {
       });
     } else {
       verificationRequest.status = VERIFICATION_STATUS.REJECTED;
-      verificationRequest.rejectionReason = rejectionReason.trim();
-      verificationRequest.adminNotes = adminNotes ? adminNotes.trim() : null;
+      verificationRequest.rejectionReason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+      verificationRequest.adminNotes = typeof adminNotes === 'string' && adminNotes.trim() ? adminNotes.trim() : null;
       verificationRequest.reviewedBy = req.user._id;
       verificationRequest.reviewedAt = new Date();
       await verificationRequest.save();

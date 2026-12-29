@@ -29,9 +29,24 @@ async function subscribe(req, res, next) {
       });
     }
 
+    let parsedEndpoint;
+    try {
+      parsedEndpoint = new URL(endpoint);
+    } catch (_) {
+      return res.status(400).json({ success: false, message: 'Invalid push subscription endpoint URL.' });
+    }
+    if (parsedEndpoint.protocol !== 'https:') {
+      return res.status(400).json({ success: false, message: 'Push subscription endpoint must use HTTPS.' });
+    }
+
     const existing = await PushSubscription.findOne({ endpoint });
     if (existing) {
-      existing.user = userId;
+      if (String(existing.user) !== userId) {
+        return res.status(409).json({
+          success: false,
+          message: 'This push subscription is already registered to another account.'
+        });
+      }
       existing.keys = { p256dh: String(keys.p256dh), auth: String(keys.auth) };
       existing.userAgent = String(req.headers['user-agent'] || '').slice(0, 300);
       await existing.save();

@@ -90,7 +90,7 @@ async function createReport(req, res, next) {
       contentType,
       contentId,
       reason,
-      description: description.trim()
+      description: typeof description === 'string' ? description.trim() : ''
     });
 
     await report.save();
@@ -114,7 +114,7 @@ async function getReports(req, res, next) {
     const { status = 'pending', contentType } = req.query;
 
     const query = {};
-    if (status) query.status = status;
+    if (status && status !== 'all') query.status = status;
     if (contentType) query.contentType = contentType;
 
     const reports = await Report.find(query)
@@ -181,9 +181,16 @@ async function resolveReport(req, res, next) {
       });
     }
 
+    if (!['pending', 'resolved', 'dismissed'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid report status.' });
+    }
+    if (!['none', 'content_removed', 'user_suspended'].includes(resolutionAction)) {
+      return res.status(400).json({ success: false, message: 'Invalid resolution action.' });
+    }
+
     report.status = status;
     report.resolutionAction = resolutionAction;
-    report.resolutionNotes = resolutionNotes.trim();
+    report.resolutionNotes = typeof resolutionNotes === 'string' ? resolutionNotes.trim() : '';
     report.resolvedBy = moderator._id;
     report.resolvedAt = new Date();
 
@@ -233,7 +240,16 @@ async function resolveReport(req, res, next) {
       }
     } else if (resolutionAction === 'user_suspended') {
       if (report.contentType === 'user') {
-        await User.findByIdAndUpdate(report.contentId, { $set: { isSuspended: true } });
+        const targetUser = await User.findById(report.contentId);
+        if (targetUser) {
+          if (targetUser.isSuperAdmin) {
+            return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended.' });
+          }
+          if (targetUser.role === 'admin' && moderator.role !== 'admin') {
+            return res.status(403).json({ success: false, message: 'Only admins can suspend admin accounts.' });
+          }
+          await User.findByIdAndUpdate(report.contentId, { $set: { isSuspended: true } });
+        }
       }
     }
 
@@ -264,6 +280,12 @@ async function resolveReport(req, res, next) {
 async function bulkResolveReports(req, res, next) {
   try {
     const { ids, status = 'dismissed', resolutionAction = 'none' } = req.body || {};
+    if (!['resolved', 'dismissed'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid report status.' });
+    }
+    if (!['none', 'content_removed'].includes(resolutionAction)) {
+      return res.status(400).json({ success: false, message: 'Invalid bulk resolution action.' });
+    }
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ success: false, message: 'Select at least one report.' });
     }

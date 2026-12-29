@@ -3,6 +3,7 @@ const AdminInvite = require('../models/AdminInvite');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
 const { recordAudit } = require('../services/auditService');
+const config = require('../config');
 const {
   VERIFICATION_STATUS,
   isValidUnilagEmail,
@@ -30,13 +31,14 @@ function sanitizeLabel(label) {
 }
 
 function buildPublicBaseUrl(req) {
-  const configured = String(process.env.CLIENT_URL || process.env.URL || '').trim().replace(/\/$/, '');
+  const configured = String(config.clientUrl || process.env.CLIENT_URL || process.env.URL || '').trim().replace(/\/$/, '');
   if (configured && /^https?:\/\//i.test(configured)) return configured;
   const origin = String(req.headers.origin || '').trim().replace(/\/$/, '');
-  if (origin && /^https?:\/\//i.test(origin)) return origin;
-  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'bdpharm.vercel.app').split(',')[0].trim();
-  return `${proto}://${host}`;
+  if (origin && Array.isArray(config.allowedOrigins) && config.allowedOrigins.includes(origin)) return origin;
+  if (origin && config.env !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    return origin;
+  }
+  return 'https://bdpharm.vercel.app';
 }
 
 function safeInviteView(invite) {

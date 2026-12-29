@@ -55,19 +55,19 @@ Use exactly these statuses in the README checklist and GitHub:
 - Tested
 - Verified in Production
 
-## Product Boundaries (do not violate)
+## Product Boundaries & Actual Scope
 
-- UNILAG Pharmacy students (200L–500L) only.
-- No direct messages.
-- No paid materials.
-- Private community not public.
-- No false endorsement claims.
-- Clear source attribution for official content.
-- No anonymous questions.
+- **Eligibility:** UNILAG Faculty of Pharmacy students (**200L–600L**, including the Pharm. D. programme).
+- **Private community:** Authenticated, verified students only for community feeds, materials, messaging, and search. Unverified/pending accounts stay on the waiting list screen until approved.
+- **Direct Messages:** Supported (`/api/messages`, `MessagesSection.jsx`). Must enforce mutual block checks, `privacy.allowDMs`, and participant-only access on every endpoint.
+- **Anonymous Questions:** Supported as an optional flag in Community Hub Q&A (`isAnonymous` in `communityHubController.js`). Display name is masked for regular students while preserving server-side author attribution for moderation/staff.
+- **No paid materials:** All Vault academic materials are free to verified students.
+- **No false endorsement claims:** Clear source attribution for official PANS / lecturer content.
+- **Database:** Turso / libSQL (`@libsql/client`) via `backend/src/db/createTursoModel.js` and `backend/src/config/schema.js` (replacing the initial MongoDB proposal in `docs/PREREQUISITES.md`).
 
 ## Recommended Build Order
 
-Follow the dependency map in Blueprint Section 7. Start with EPIC-001.
+The core app is already implemented. Follow the dependency map in Blueprint Section 7 when adding or auditing features, and keep `backend/src/db/createTursoModel.js` semantics in mind (no Mongoose `.set()` or `findOneAndDelete`; always validate `$nin`/`$in` and unique index races).
 
 ## Issue Structure
 

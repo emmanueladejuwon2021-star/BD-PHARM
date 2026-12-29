@@ -48,12 +48,16 @@ const WALLPAPER_THEMES = [
 
 function getWallpaperStyle(wallpaper) {
   if (!wallpaper) return {};
-  if (wallpaper.type === 'image' && wallpaper.value) {
-    return {
-      backgroundImage: `linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)), url("${wallpaper.value}")`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center'
-    };
+  if (wallpaper.type === 'image' && typeof wallpaper.value === 'string') {
+    const val = wallpaper.value.trim();
+    const isSafeScheme = /^https?:\/\//i.test(val) || /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(val) || val.startsWith('/uploads/');
+    if (isSafeScheme && !/["'\\\n\r]/.test(val)) {
+      return {
+        backgroundImage: `linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)), url("${val}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center'
+      };
+    }
   }
   const found = WALLPAPER_THEMES.find((t) => t.id === wallpaper.value);
   return found ? { background: found.bg } : {};
@@ -112,6 +116,8 @@ export default function MessagesSection({
   const fileInputRef = useRef(null);
   const wallpaperInputRef = useRef(null);
   const bottomRef = useRef(null);
+  const onUnreadChangeRef = useRef(onUnreadChange);
+  onUnreadChangeRef.current = onUnreadChange;
 
   const loadConversations = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
@@ -120,16 +126,16 @@ export default function MessagesSection({
       const data = await fetchConversations({ token });
       const list = data.conversations || [];
       setConversations(list);
-      if (onUnreadChange) {
+      if (onUnreadChangeRef.current) {
         const totalUnread = list.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
-        onUnreadChange(totalUnread);
+        onUnreadChangeRef.current(totalUnread);
       }
     } catch (err) {
       if (!silent) setError(err.message || 'Could not load conversations.');
     } finally {
       if (!silent) setLoadingList(false);
     }
-  }, [token, onUnreadChange]);
+  }, [token]);
 
   const loadMessages = useCallback(async (convId, { silent = false } = {}) => {
     if (!token || !convId) return;

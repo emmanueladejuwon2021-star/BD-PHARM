@@ -26,7 +26,7 @@ router.get('/verified-only-gate', requireAuth, requireVerified, (req, res) => {
 router.get(
   '/requests',
   requireAuth,
-  requireRole(USER_ROLES.ADMIN, USER_ROLES.MODERATOR, USER_ROLES.PANS_EXEC),
+  requireRole(USER_ROLES.ADMIN, USER_ROLES.MODERATOR),
   listVerificationRequests
 );
 

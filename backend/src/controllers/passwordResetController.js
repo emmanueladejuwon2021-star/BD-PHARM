@@ -187,9 +187,15 @@ async function consumePasswordResetToken(req, res, next) {
     record.usedAt = new Date();
     await record.save();
 
-    user.password = password;
-    user.tokensRevokedAt = new Date();
-    await user.save();
+    try {
+      user.password = password;
+      user.tokensRevokedAt = new Date();
+      await user.save();
+    } catch (saveErr) {
+      record.usedAt = null;
+      await record.save().catch(() => {});
+      throw saveErr;
+    }
 
     // Auto-resolve the linked support ticket if one exists
     if (record.ticketId) {

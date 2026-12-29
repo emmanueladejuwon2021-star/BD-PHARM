@@ -1152,7 +1152,10 @@ export default function App() {
         <nav className="mobile-nav" data-testid="mobile-nav" aria-label="Mobile navigation">
           <button
             type="button"
-            onClick={() => setActiveView('feed')}
+            onClick={() => {
+              clearSelectedPost();
+              setActiveView('feed');
+            }}
             className={`mobile-nav-link ${activeView === 'feed' ? 'active' : ''}`}
             data-testid="mobile-nav-feed"
           >

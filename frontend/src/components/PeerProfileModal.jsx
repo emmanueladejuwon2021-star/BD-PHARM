@@ -175,10 +175,12 @@ export default function PeerProfileModal({
         prev.map((p) => {
           if (String(p._id) !== String(postId)) return p;
           const nextReLinked = Boolean(data.relinked ?? data.hasReLinked ?? !p.hasReLinked);
-          const nextCount = typeof data.relinksCount === 'number'
-            ? data.relinksCount
-            : Math.max(0, (Number(p.relinksCount) || 0) + (nextReLinked ? 1 : -1));
-          return { ...p, hasReLinked: nextReLinked, relinksCount: nextCount };
+          const nextCount = typeof data.reLinksCount === 'number'
+            ? data.reLinksCount
+            : typeof data.relinksCount === 'number'
+              ? data.relinksCount
+              : Math.max(0, (Number(p.reLinksCount ?? p.relinksCount) || 0) + (nextReLinked ? 1 : -1));
+          return { ...p, hasReLinked: nextReLinked, reLinksCount: nextCount, relinksCount: nextCount };
         })
       );
     } catch (err) {
@@ -417,21 +419,33 @@ export default function PeerProfileModal({
           {/* Social links (if public) */}
           {hasSocials && (
             <div className="x-profile-socials">
-              {socialLinks.twitter && (
-                <a href={socialLinks.twitter.startsWith('http') ? socialLinks.twitter : `https://x.com/${socialLinks.twitter.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={12} /> X / Twitter
-                </a>
-              )}
-              {socialLinks.linkedin && (
-                <a href={socialLinks.linkedin.startsWith('http') ? socialLinks.linkedin : `https://${socialLinks.linkedin}`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={12} /> LinkedIn
-                </a>
-              )}
-              {socialLinks.github && (
-                <a href={socialLinks.github.startsWith('http') ? socialLinks.github : `https://github.com/${socialLinks.github.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={12} /> GitHub
-                </a>
-              )}
+              {socialLinks.twitter && (() => {
+                const raw = String(socialLinks.twitter).trim();
+                const href = /^https?:\/\//i.test(raw) ? raw : /^(javascript|data|vbscript):/i.test(raw) ? '' : `https://x.com/${raw.replace(/^@/, '')}`;
+                return href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={12} /> X / Twitter
+                  </a>
+                ) : null;
+              })()}
+              {socialLinks.linkedin && (() => {
+                const raw = String(socialLinks.linkedin).trim();
+                const href = /^https?:\/\//i.test(raw) ? raw : /^(javascript|data|vbscript):/i.test(raw) ? '' : `https://${raw}`;
+                return href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={12} /> LinkedIn
+                  </a>
+                ) : null;
+              })()}
+              {socialLinks.github && (() => {
+                const raw = String(socialLinks.github).trim();
+                const href = /^https?:\/\//i.test(raw) ? raw : /^(javascript|data|vbscript):/i.test(raw) ? '' : `https://github.com/${raw.replace(/^@/, '')}`;
+                return href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={12} /> GitHub
+                  </a>
+                ) : null;
+              })()}
             </div>
           )}
 
@@ -494,7 +508,7 @@ export default function PeerProfileModal({
                 const postAuthor = post.author && typeof post.author === 'object' ? post.author : profile;
                 const authorName = postAuthor?.fullName || displayName;
                 const repliesCount = Number(post.repliesCount ?? post.commentsCount) || 0;
-                const relinksCount = Number(post.relinksCount) || 0;
+                const relinksCount = Number(post.reLinksCount ?? post.relinksCount) || 0;
                 const likesCount = Number(post.likesCount) || 0;
                 const viewsCount = Number(post.viewsCount) || 0;
                 return (

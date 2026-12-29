@@ -214,7 +214,7 @@ export default function AcademicSection({ user, token }) {
   const handleActivateSession = async (session) => {
     try {
       setError(null);
-      await setCurrentAcademicSession(token, session._id, session.currentSemester);
+      await setCurrentAcademicSession(token, session._id, { currentSemester: session.currentSemester });
       setSuccessMsg(`Active session switched to ${session.name} (${session.currentSemester}).`);
       await loadData();
     } catch (err) {
@@ -640,8 +640,8 @@ export default function AcademicSection({ user, token }) {
                         fontWeight: 700,
                         padding: '2px 6px',
                         borderRadius: '4px',
-                        background: isElective ? 'var(--warning-bg, rgba(217,119,6,0.14))' : 'var(--primary-light)',
-                        color: isElective ? 'var(--warning-text, #b45309)' : 'var(--primary)'
+                        background: isElective ? 'var(--warn-bg)' : 'var(--primary-light)',
+                        color: isElective ? 'var(--warn-text)' : 'var(--primary)'
                       }}
                     >
                       {isElective ? 'Elective' : 'Compulsory'}

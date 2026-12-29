@@ -142,6 +142,16 @@ async function createAcademicSession(req, res, next) {
       });
     }
 
+    if (Boolean(isCurrent)) {
+      const prevCurrent = await AcademicSession.find({ isCurrent: true });
+      await Promise.all(
+        prevCurrent.map((s) => {
+          s.isCurrent = false;
+          return s.save();
+        })
+      );
+    }
+
     const session = new AcademicSession({
       name: name.trim(),
       currentSemester,
@@ -179,6 +189,16 @@ async function setCurrentAcademicSession(req, res, next) {
         message: 'Academic session not found.'
       });
     }
+
+    const prevCurrent = await AcademicSession.find({ isCurrent: true });
+    await Promise.all(
+      prevCurrent
+        .filter((s) => String(s._id) !== String(session._id))
+        .map((s) => {
+          s.isCurrent = false;
+          return s.save();
+        })
+    );
 
     session.isCurrent = true;
     if (currentSemester && isValidSemester(currentSemester)) {
@@ -224,8 +244,8 @@ async function getCourses(req, res, next) {
       query.semester = semester;
     }
 
-    if (search && search.trim()) {
-      const term = search.trim();
+    if (search && typeof search === 'string' && search.trim()) {
+      const term = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
         { code: { $regex: term, $options: 'i' } },
         { title: { $regex: term, $options: 'i' } }
@@ -393,7 +413,7 @@ async function updateCourse(req, res, next) {
     }
 
     if (description !== undefined) {
-      course.description = description.trim();
+      course.description = typeof description === 'string' ? description.trim() : '';
     }
 
     if (semester && isValidSemester(semester)) {

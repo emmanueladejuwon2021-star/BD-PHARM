@@ -761,7 +761,7 @@ export default function AdminConsole({
   const audienceLabel = `${broadcastLevel} · ${broadcastDept === 'all' ? 'All Course Areas' : broadcastDept}`;
 
   return (
-    <div className="admin-shell" data-testid="admin-console">
+    <div className="admin-console-root" data-testid="admin-console">
       {isPreview && (
         <div
           className="alert-box info"

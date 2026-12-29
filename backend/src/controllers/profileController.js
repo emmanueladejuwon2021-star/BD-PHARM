@@ -51,8 +51,32 @@ async function updateMyProfile(req, res, next) {
       student.department = department ? department.trim().toUpperCase() : null;
     }
 
+    const isSafeHttpUrl = (raw) => {
+      if (typeof raw !== 'string') return false;
+      const trimmed = raw.trim();
+      if (!trimmed) return true;
+      try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch (_) {
+        return false;
+      }
+    };
+
     if (avatar !== undefined) {
-      student.avatar = typeof avatar === 'string' ? avatar.trim() : '';
+      if (typeof avatar !== 'string') {
+        return res.status(400).json({ success: false, message: 'Invalid avatar URL.' });
+      }
+      const trimmedAvatar = avatar.trim();
+      const safeAvatar =
+        !trimmedAvatar ||
+        trimmedAvatar.startsWith('/uploads/') ||
+        (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmedAvatar) && trimmedAvatar.length <= 2_500_000) ||
+        isSafeHttpUrl(trimmedAvatar);
+      if (!safeAvatar) {
+        return res.status(400).json({ success: false, message: 'Avatar must be an http(s) URL, upload path, or JPEG/PNG/WebP data image.' });
+      }
+      student.avatar = trimmedAvatar;
     }
 
     if (interests !== undefined) {
@@ -73,11 +97,15 @@ async function updateMyProfile(req, res, next) {
     }
 
     if (socialLinks && typeof socialLinks === 'object') {
-      student.socialLinks = {
+      const nextSocial = {
         linkedin: typeof socialLinks.linkedin === 'string' ? socialLinks.linkedin.trim() : student.socialLinks?.linkedin || '',
         twitter: typeof socialLinks.twitter === 'string' ? socialLinks.twitter.trim() : student.socialLinks?.twitter || '',
         github: typeof socialLinks.github === 'string' ? socialLinks.github.trim() : student.socialLinks?.github || ''
       };
+      if (!isSafeHttpUrl(nextSocial.linkedin) || !isSafeHttpUrl(nextSocial.twitter) || !isSafeHttpUrl(nextSocial.github)) {
+        return res.status(400).json({ success: false, message: 'Social links must be valid http(s) URLs.' });
+      }
+      student.socialLinks = nextSocial;
     }
 
     if (privacy && typeof privacy === 'object') {
@@ -181,8 +209,8 @@ async function listStudentDirectory(req, res, next) {
       query.department = department.toUpperCase();
     }
 
-    if (search && search.trim()) {
-      const term = search.trim();
+    if (search && typeof search === 'string' && search.trim()) {
+      const term = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
         { fullName: { $regex: term, $options: 'i' } },
         { matricNumber: { $regex: term, $options: 'i' }, 'privacy.showMatricNumber': true }
@@ -308,7 +336,9 @@ async function getUserPosts(req, res, next) {
       obj.viewsCount = exactViews;
       obj.likesCount = Number(obj.likesCount) || 0;
       obj.repliesCount = Number(obj.repliesCount ?? obj.commentsCount) || 0;
-      obj.relinksCount = Number(obj.relinksCount) || 0;
+      const relinks = Number(obj.reLinksCount ?? obj.relinksCount) || 0;
+      obj.reLinksCount = relinks;
+      obj.relinksCount = relinks;
       obj.hasLiked = likedSet.has(pid);
       obj.hasReLinked = relinkedSet.has(pid);
       obj.hasBookmarked = bookmarkedSet.has(pid);
@@ -356,13 +386,35 @@ async function toggleBlockUser(req, res, next) {
     } else {
       blocked.push(targetId);
       isBlocked = true;
-      // Remove any mutual follows when blocking
+      // Remove any mutual follows when blocking and keep counts in sync
       try {
         const Follow = require('../models/Follow');
-        await Promise.all([
-          Follow.findOneAndDelete({ follower: me._id, following: targetId }),
-          Follow.findOneAndDelete({ follower: targetId, following: me._id })
+        const [meUnfollowed, peerUnfollowed] = await Promise.all([
+          Follow.deleteOne({ follower: me._id, following: targetId }),
+          Follow.deleteOne({ follower: targetId, following: me._id })
         ]);
+        const updates = [];
+        if (meUnfollowed?.deletedCount > 0) {
+          updates.push(
+            User.findByIdAndUpdate(me._id, { $inc: { 'stats.followingCount': -1 } }),
+            User.findByIdAndUpdate(targetId, { $inc: { 'stats.followersCount': -1 } })
+          );
+        }
+        if (peerUnfollowed?.deletedCount > 0) {
+          updates.push(
+            User.findByIdAndUpdate(targetId, { $inc: { 'stats.followingCount': -1 } }),
+            User.findByIdAndUpdate(me._id, { $inc: { 'stats.followersCount': -1 } })
+          );
+        }
+        if (updates.length > 0) {
+          await Promise.all(updates);
+          await Promise.all([
+            User.updateOne({ _id: me._id, 'stats.followingCount': { $lt: 0 } }, { $set: { 'stats.followingCount': 0 } }),
+            User.updateOne({ _id: me._id, 'stats.followersCount': { $lt: 0 } }, { $set: { 'stats.followersCount': 0 } }),
+            User.updateOne({ _id: targetId, 'stats.followingCount': { $lt: 0 } }, { $set: { 'stats.followingCount': 0 } }),
+            User.updateOne({ _id: targetId, 'stats.followersCount': { $lt: 0 } }, { $set: { 'stats.followersCount': 0 } })
+          ]);
+        }
       } catch (_) {}
     }
     me.blockedUsers = blocked;
