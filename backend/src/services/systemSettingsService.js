@@ -36,12 +36,48 @@ const DEFAULT_SETTINGS = {
   }
 };
 
+function normalizeRolePermissions(raw) {
+  const result = {};
+  for (const [role, defaults] of Object.entries(DEFAULT_SETTINGS.rolePermissions)) {
+    const incoming = raw && typeof raw[role] === 'object' && raw[role] !== null ? raw[role] : {};
+    result[role] = {};
+    for (const [perm, defaultVal] of Object.entries(defaults)) {
+      result[role][perm] = typeof incoming[perm] === 'boolean' ? incoming[perm] : defaultVal;
+    }
+  }
+  return result;
+}
+
+function sanitizeRolePermissions(patch, current = {}) {
+  const base = normalizeRolePermissions(current);
+  if (!patch || typeof patch !== 'object') return base;
+  for (const [role, defaults] of Object.entries(DEFAULT_SETTINGS.rolePermissions)) {
+    if (!patch[role] || typeof patch[role] !== 'object') continue;
+    for (const perm of Object.keys(defaults)) {
+      if (patch[role][perm] !== undefined) {
+        base[role][perm] = Boolean(patch[role][perm]);
+      }
+    }
+  }
+  return base;
+}
+
 async function getSystemSettings() {
   let doc = await SystemSettings.findOne({ key: 'global' });
   if (!doc) {
     doc = await SystemSettings.create({ ...DEFAULT_SETTINGS });
   }
+  doc.rolePermissions = normalizeRolePermissions(doc.rolePermissions);
   return doc;
+}
+
+async function hasRolePermission(user, perm) {
+  if (!user) return false;
+  if (user.isSuperAdmin || user.role === 'admin') return true;
+  const roleDefaults = DEFAULT_SETTINGS.rolePermissions[user.role];
+  if (!roleDefaults || !(perm in roleDefaults)) return false;
+  const settings = await getSystemSettings();
+  return Boolean(settings.rolePermissions?.[user.role]?.[perm]);
 }
 
 const SPAM_LINK_PATTERNS = [
@@ -81,6 +117,9 @@ async function evaluateAutoMod(text = '') {
 
 module.exports = {
   DEFAULT_SETTINGS,
+  normalizeRolePermissions,
+  sanitizeRolePermissions,
+  hasRolePermission,
   getSystemSettings,
   evaluateAutoMod
 };

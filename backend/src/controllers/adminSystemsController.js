@@ -11,7 +11,7 @@ const UserWarning = require('../models/UserWarning');
 const AuditLog = require('../models/AuditLog');
 const { sendNotification } = require('./notificationController');
 const { recordAudit } = require('../services/auditService');
-const { getSystemSettings } = require('../services/systemSettingsService');
+const { DEFAULT_SETTINGS, getSystemSettings, sanitizeRolePermissions } = require('../services/systemSettingsService');
 const { BADGES } = require('../services/pointsService');
 const { appCache } = require('../utils/cache');
 
@@ -458,12 +458,13 @@ async function getPublicSystemStatus(req, res, next) {
       return res.status(200).json({ success: true, status: cached });
     }
     const settings = await getSystemSettings();
+    const rawMsg = typeof settings.maintenanceMessage === 'string' ? settings.maintenanceMessage.trim() : '';
     const status = {
       maintenanceMode: Boolean(settings.maintenanceMode),
       postingFreeze: Boolean(settings.postingFreeze),
       uploadsFreeze: Boolean(settings.uploadsFreeze),
       signupsFreeze: Boolean(settings.signupsFreeze),
-      maintenanceMessage: settings.maintenanceMessage || ''
+      maintenanceMessage: rawMsg || (settings.maintenanceMode ? DEFAULT_SETTINGS.maintenanceMessage : '')
     };
     if (process.env.NODE_ENV !== 'test') {
       appCache.set(cacheKey, status, 15 * 1000);
@@ -482,17 +483,22 @@ async function updateAdminSettings(req, res, next) {
     if (b.postingFreeze !== undefined) settings.postingFreeze = Boolean(b.postingFreeze);
     if (b.uploadsFreeze !== undefined) settings.uploadsFreeze = Boolean(b.uploadsFreeze);
     if (b.signupsFreeze !== undefined) settings.signupsFreeze = Boolean(b.signupsFreeze);
-    if (typeof b.maintenanceMessage === 'string') settings.maintenanceMessage = b.maintenanceMessage.trim().slice(0, 300);
+    if (typeof b.maintenanceMessage === 'string') {
+      settings.maintenanceMessage = b.maintenanceMessage.trim().slice(0, 300);
+    }
     if (b.automodEnabled !== undefined) settings.automodEnabled = Boolean(b.automodEnabled);
     if (b.blockSpamLinks !== undefined) settings.blockSpamLinks = Boolean(b.blockSpamLinks);
     if (Array.isArray(b.bannedWords)) {
-      settings.bannedWords = b.bannedWords
-        .map((w) => String(w || '').trim().toLowerCase())
-        .filter(Boolean)
-        .slice(0, 200);
+      settings.bannedWords = Array.from(
+        new Set(
+          b.bannedWords
+            .map((w) => String(w || '').trim().toLowerCase().slice(0, 60))
+            .filter(Boolean)
+        )
+      ).slice(0, 200);
     }
     if (b.rolePermissions && typeof b.rolePermissions === 'object') {
-      settings.rolePermissions = { ...(settings.rolePermissions || {}), ...b.rolePermissions };
+      settings.rolePermissions = sanitizeRolePermissions(b.rolePermissions, settings.rolePermissions);
     }
     await settings.save();
     appCache.del('system:publicStatus');
@@ -500,12 +506,15 @@ async function updateAdminSettings(req, res, next) {
       actor: req.user,
       action: 'system_settings_updated',
       targetType: 'system',
+      summary: 'Updated system controls, auto-mod, and role permissions',
       meta: {
         maintenanceMode: settings.maintenanceMode,
         postingFreeze: settings.postingFreeze,
         uploadsFreeze: settings.uploadsFreeze,
         signupsFreeze: settings.signupsFreeze,
-        automodEnabled: settings.automodEnabled
+        automodEnabled: settings.automodEnabled,
+        blockSpamLinks: settings.blockSpamLinks,
+        bannedWordsCount: (settings.bannedWords || []).length
       }
     });
     return res.status(200).json({ success: true, message: 'System settings saved.', settings });

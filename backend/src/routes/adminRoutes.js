@@ -18,17 +18,17 @@ const {
   validateInvite,
   redeemInvite
 } = require('../controllers/adminInviteController');
-const { requireAuth, requireRole } = require('../middleware/authMiddleware');
+const { requireAuth, requireRole, requireRolePermission } = require('../middleware/authMiddleware');
 const { authLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 
 // Staff metrics & verification review accessible to Admin and Moderator
 router.get('/metrics', requireAuth, requireRole('admin', 'moderator'), getAdminMetrics);
-router.get('/verifications', requireAuth, requireRole('admin', 'moderator'), getVerificationQueue);
-router.post('/verifications/bulk', requireAuth, requireRole('admin', 'moderator'), bulkVerifications);
-router.post('/verifications/:id/approve', requireAuth, requireRole('admin', 'moderator'), approveVerification);
-router.post('/verifications/:id/reject', requireAuth, requireRole('admin', 'moderator'), rejectVerification);
+router.get('/verifications', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('verifications'), getVerificationQueue);
+router.post('/verifications/bulk', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('verifications'), bulkVerifications);
+router.post('/verifications/:id/approve', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('verifications'), approveVerification);
+router.post('/verifications/:id/reject', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('verifications'), rejectVerification);
 
 // User account and role administration (Admin only)
 router.get('/users', requireAuth, requireRole('admin', 'moderator'), listUsers);
@@ -85,20 +85,20 @@ const {
 router.get('/system-status', getPublicSystemStatus);
 
 // Audit logs & export + targeted broadcast
-router.get('/audit-logs', requireAuth, requireRole('admin', 'moderator'), getAuditLogs);
-router.get('/audit-logs/export', requireAuth, requireRole('admin', 'moderator'), exportAuditLogsCsv);
+router.get('/audit-logs', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('audit'), getAuditLogs);
+router.get('/audit-logs/export', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('audit'), exportAuditLogsCsv);
 router.post('/broadcast', requireAuth, requireRole('admin'), sendBroadcast);
 
 // 1. Content moderation (Posts & Comments)
-router.get('/content/posts', requireAuth, requireRole('admin', 'moderator'), listAdminPosts);
-router.delete('/content/posts/:id', requireAuth, requireRole('admin', 'moderator'), deleteAdminPost);
-router.get('/content/comments', requireAuth, requireRole('admin', 'moderator'), listAdminComments);
-router.delete('/content/comments/:id', requireAuth, requireRole('admin', 'moderator'), deleteAdminComment);
+router.get('/content/posts', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), listAdminPosts);
+router.delete('/content/posts/:id', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), deleteAdminPost);
+router.get('/content/comments', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), listAdminComments);
+router.delete('/content/comments/:id', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), deleteAdminComment);
 
 // 2. Vault moderation queue
-router.get('/content/materials', requireAuth, requireRole('admin', 'moderator'), listAdminMaterials);
-router.post('/content/materials/:id/verify', requireAuth, requireRole('admin', 'moderator'), toggleVerifyAdminMaterial);
-router.delete('/content/materials/:id', requireAuth, requireRole('admin', 'moderator'), deleteAdminMaterial);
+router.get('/content/materials', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('vault'), listAdminMaterials);
+router.post('/content/materials/:id/verify', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('vault'), toggleVerifyAdminMaterial);
+router.delete('/content/materials/:id', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('vault'), deleteAdminMaterial);
 
 // 4, 6, 7, 8, 9. User warnings, temp mute, direct notice, revoke sessions, edit profile, bulk promotion
 router.get('/users/:id/warnings', requireAuth, requireRole('admin', 'moderator'), getUserWarnings);
@@ -111,8 +111,8 @@ router.post('/users/promote-levels', requireAuth, requireRole('admin'), promoteC
 router.patch('/users/:id/leaderboard-visibility', requireAuth, requireRole('admin'), toggleLeaderboardVisibility);
 
 // 5. Trash / Restore
-router.get('/trash', requireAuth, requireRole('admin', 'moderator'), listTrash);
-router.post('/trash/:type/:id/restore', requireAuth, requireRole('admin', 'moderator'), restoreTrashItem);
+router.get('/trash', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), listTrash);
+router.post('/trash/:type/:id/restore', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('content'), restoreTrashItem);
 
 // 10, 11, 15. System settings (maintenance, freezes, automod, role permissions)
 router.get('/settings', requireAuth, requireRole('admin'), getAdminSettings);
@@ -124,6 +124,6 @@ router.post('/points/adjust', requireAuth, requireRole('admin'), adjustUserPoint
 router.post('/points/badge', requireAuth, requireRole('admin'), awardBadgeAdmin);
 
 // 14. Reported DM / post context viewer
-router.get('/reports/:reportId/context', requireAuth, requireRole('admin', 'moderator'), getReportContext);
+router.get('/reports/:reportId/context', requireAuth, requireRole('admin', 'moderator'), requireRolePermission('reports'), getReportContext);
 
 module.exports = router;

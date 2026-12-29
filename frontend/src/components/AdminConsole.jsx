@@ -83,6 +83,26 @@ const SECONDARY_TOOL_LABELS = {
   audit: 'Audit Log'
 };
 
+const TAB_LABELS = {
+  verifications: 'Verifications',
+  reports: 'Reports & Disputes',
+  users: 'Students & Roles',
+  content: 'Content Moderation',
+  vaultmod: 'Vault Moderation',
+  trash: 'Trash & Restore',
+  announcements: 'Announcements',
+  support: 'Help & Support',
+  faqfeedback: 'FAQ & Feedback',
+  points: 'Points & Badges',
+  analytics: 'Analytics',
+  academic: 'Courses & Sessions',
+  broadcast: 'Broadcast Alert',
+  quizzes: 'Quizzes & Quests',
+  invites: 'Admin Invites',
+  settings: 'Controls & Auto-Mod',
+  audit: 'Audit Log'
+};
+
 const AUDIT_ACTION_LABELS = {
   user_role_updated: 'Role updated',
   user_suspended: 'User suspended',
@@ -93,7 +113,8 @@ const AUDIT_ACTION_LABELS = {
   verification_rejected: 'Rejected',
   report_resolved: 'Report resolved',
   report_dismissed: 'Report dismissed',
-  broadcast_sent: 'Broadcast sent'
+  broadcast_sent: 'Broadcast sent',
+  system_settings_updated: 'Settings updated'
 };
 
 const REJECT_PRESETS = [
@@ -915,7 +936,7 @@ export default function AdminConsole({
             <button type="button" className="btn-secondary btn-sm" onClick={() => setSidebarOpen(true)} aria-label="Open admin menu">
               <Menu size={15} /> Menu
             </button>
-            <strong style={{ fontSize: '13px', textTransform: 'capitalize' }}>{activeTab}</strong>
+            <strong style={{ fontSize: '13px' }}>{TAB_LABELS[activeTab] || activeTab}</strong>
             {onExitAdmin && (
               <button type="button" className="btn-secondary btn-sm" onClick={onExitAdmin}>
                 Exit
@@ -985,7 +1006,7 @@ export default function AdminConsole({
           )}
 
       {/* Main Workspace Surface */}
-      <div className="admin-workspace">
+      <div className={`admin-workspace ${activeTab === 'settings' ? 'admin-workspace--flush' : ''}`}>
         {loading && activeTab !== 'analytics' && activeTab !== 'users' && (
           <div className="admin-loading" data-testid="admin-loading">
             <Loader2 size={22} className="admin-spin" />

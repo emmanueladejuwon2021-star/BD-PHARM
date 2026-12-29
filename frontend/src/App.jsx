@@ -70,6 +70,13 @@ export default function App() {
 
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('pharmalink_token') || null);
+  const [systemStatus, setSystemStatus] = useState({
+    maintenanceMode: false,
+    postingFreeze: false,
+    uploadsFreeze: false,
+    signupsFreeze: false,
+    maintenanceMessage: ''
+  });
   const [activeView, setActiveView] = useState(() => {
     try {
       const h = (window.location.hash || '').replace(/^#/, '');
@@ -432,6 +439,18 @@ export default function App() {
           error: err.message
         });
       });
+
+    const loadSystemStatus = () => {
+      fetch('/api/admin/system-status')
+        .then((res) => (res && res.ok && res.json ? res.json() : null))
+        .then((data) => {
+          if (data?.status) setSystemStatus(data.status);
+        })
+        .catch(() => {});
+    };
+    loadSystemStatus();
+    window.addEventListener('bdpharm:system-status-updated', loadSystemStatus);
+    return () => window.removeEventListener('bdpharm:system-status-updated', loadSystemStatus);
   }, []);
 
   // Fetch authenticated session if token exists
@@ -840,6 +859,28 @@ export default function App() {
 
         {/* Content */}
         <main className="main-content">
+          {systemStatus?.maintenanceMode && (
+            <div className="system-status-banner" role="alert" data-testid="maintenance-banner">
+              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong>Maintenance Notice:</strong>{' '}
+                {systemStatus.maintenanceMessage || 'BD-Pharm is undergoing brief maintenance. Please check back shortly.'}
+              </div>
+            </div>
+          )}
+          {!systemStatus?.maintenanceMode && (systemStatus?.postingFreeze || systemStatus?.uploadsFreeze || systemStatus?.signupsFreeze) && activeView !== 'admin' && (
+            <div className="system-status-banner" role="status" data-testid="freeze-banner">
+              <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong>Temporary Pause:</strong>{' '}
+                {[
+                  systemStatus.postingFreeze ? 'new posts & comments' : null,
+                  systemStatus.uploadsFreeze ? 'Vault uploads' : null,
+                  systemStatus.signupsFreeze ? 'new registrations' : null
+                ].filter(Boolean).join(', ')} are temporarily paused by administration.
+              </div>
+            </div>
+          )}
           <Suspense
             fallback={<SkeletonList count={2} lines={3} withAvatar />}
           >

@@ -22,6 +22,14 @@ async function createAnnouncement(req, res, next) {
         message: 'Only PANS Executives, Level Representatives, and Admins can publish official announcements.'
       });
     }
+    const { hasRolePermission } = require('../services/systemSettingsService');
+    const allowedByMatrix = await hasRolePermission(user, 'announcements');
+    if (!allowedByMatrix) {
+      return res.status(403).json({
+        success: false,
+        message: 'Publishing announcements is currently disabled for your role by administration.'
+      });
+    }
 
     const {
       title,

@@ -12,42 +12,164 @@ import {
 import { fetchFaqs, createFaq, deleteFaq, fetchFeedback, updateFeedback } from '../../api/support';
 import { SkeletonList, EmptyState } from '../ui/StatePrimitives';
 
+const ROLE_LABELS = {
+  moderator: 'Moderator',
+  pans_exec: 'PANS Executive',
+  level_rep: 'Level Representative'
+};
+
+const PERM_LABELS = {
+  verifications: 'Student Verifications',
+  reports: 'Reports & Disputes',
+  content: 'Content Moderation',
+  vault: 'Vault Moderation',
+  vaultVerify: 'Verify Official Vault Files',
+  support: 'Help & Support',
+  audit: 'Audit Log Access',
+  usersEdit: 'Edit Student Profiles',
+  announcements: 'Publish Announcements'
+};
+
+const DEFAULT_ROLE_KEYS = {
+  moderator: ['verifications', 'reports', 'content', 'vault', 'support', 'audit', 'usersEdit', 'announcements'],
+  pans_exec: ['announcements', 'vaultVerify', 'verifications', 'reports'],
+  level_rep: ['announcements', 'vaultVerify', 'verifications', 'reports']
+};
+
+function parseKeywords(rawText) {
+  return Array.from(
+    new Set(
+      String(rawText || '')
+        .split(',')
+        .map((w) => w.trim().toLowerCase().slice(0, 60))
+        .filter(Boolean)
+    )
+  ).slice(0, 200);
+}
+
+function buildSettingsSnapshot(s, wordsText) {
+  if (!s) return '';
+  return JSON.stringify({
+    maintenanceMode: Boolean(s.maintenanceMode),
+    postingFreeze: Boolean(s.postingFreeze),
+    uploadsFreeze: Boolean(s.uploadsFreeze),
+    signupsFreeze: Boolean(s.signupsFreeze),
+    maintenanceMessage: String(s.maintenanceMessage || '').trim(),
+    automodEnabled: Boolean(s.automodEnabled),
+    blockSpamLinks: Boolean(s.blockSpamLinks),
+    bannedWords: parseKeywords(wordsText),
+    rolePermissions: s.rolePermissions || {}
+  });
+}
+
 export function AdminSettingsPanel({ token, onFeedback }) {
   const [settings, setSettings] = useState(null);
+  const [savedSnapshot, setSavedSnapshot] = useState('');
+  const [savedSettings, setSavedSettings] = useState(null);
+  const [savedWordsText, setSavedWordsText] = useState('');
   const [bannedWordsText, setBannedWordsText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [localFeedback, setLocalFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    fetchAdminSettings(token)
-      .then((res) => {
-        setSettings(res.settings);
-        setBannedWordsText((res.settings?.bannedWords || []).join(', '));
-      })
-      .catch((err) => onFeedback?.('error', err.message))
-      .finally(() => setLoading(false));
+  const loadSettings = React.useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await fetchAdminSettings(token);
+      const next = res.settings || {};
+      const wordsText = (next.bannedWords || []).join(', ');
+      setSettings(next);
+      setSavedSettings(next);
+      setBannedWordsText(wordsText);
+      setSavedWordsText(wordsText);
+      setSavedSnapshot(buildSettingsSnapshot(next, wordsText));
+    } catch (err) {
+      const msg = err.message || 'Could not load system settings.';
+      setLoadError(msg);
+      onFeedback?.('error', msg);
+    } finally {
+      setLoading(false);
+    }
   }, [token]);
 
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
+
+  const currentSnapshot = buildSettingsSnapshot(settings, bannedWordsText);
+  const isDirty = Boolean(settings && savedSnapshot && currentSnapshot !== savedSnapshot);
+
+  const handleDiscard = () => {
+    if (!savedSettings) return;
+    setSettings(savedSettings);
+    setBannedWordsText(savedWordsText);
+    setLocalFeedback(null);
+  };
+
   const handleSave = async () => {
+    if (!settings || saving) return;
     setSaving(true);
+    setLocalFeedback(null);
     try {
+      const cleanedWords = parseKeywords(bannedWordsText);
       const payload = {
-        ...settings,
-        bannedWords: bannedWordsText.split(',').map((w) => w.trim()).filter(Boolean)
+        maintenanceMode: Boolean(settings.maintenanceMode),
+        postingFreeze: Boolean(settings.postingFreeze),
+        uploadsFreeze: Boolean(settings.uploadsFreeze),
+        signupsFreeze: Boolean(settings.signupsFreeze),
+        maintenanceMessage: String(settings.maintenanceMessage || '').trim().slice(0, 300),
+        automodEnabled: Boolean(settings.automodEnabled),
+        blockSpamLinks: Boolean(settings.blockSpamLinks),
+        bannedWords: cleanedWords,
+        rolePermissions: settings.rolePermissions || {}
       };
       const res = await saveAdminSettings(token, payload);
-      setSettings(res.settings);
+      const next = res.settings || payload;
+      const nextWordsText = (next.bannedWords || cleanedWords).join(', ');
+      setSettings(next);
+      setSavedSettings(next);
+      setBannedWordsText(nextWordsText);
+      setSavedWordsText(nextWordsText);
+      setSavedSnapshot(buildSettingsSnapshot(next, nextWordsText));
+      setLocalFeedback({ type: 'success', message: 'System settings saved and applied.' });
       onFeedback?.('success', 'System settings & auto-mod rules saved.');
+      try {
+        window.dispatchEvent(new CustomEvent('bdpharm:system-status-updated'));
+      } catch (_) {}
     } catch (err) {
-      onFeedback?.('error', err.message);
+      const msg = err.message || 'Failed to save system settings.';
+      setLocalFeedback({ type: 'error', message: msg });
+      onFeedback?.('error', msg);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading || !settings) return <SkeletonList count={3} lines={2} />;
+  if (loading) return <SkeletonList count={3} lines={2} />;
+
+  if (loadError || !settings) {
+    return (
+      <section className="card" style={{ margin: 0 }} data-testid="admin-settings-error">
+        <h3 className="card-title" style={{ marginBottom: '6px' }}>Unable to load settings</h3>
+        <p style={{ fontSize: '13px', color: 'var(--error-text)', margin: '0 0 12px' }}>
+          {loadError || 'Settings data is currently unavailable.'}
+        </p>
+        <button type="button" className="btn-primary btn-sm" onClick={loadSettings}>
+          Retry Loading Settings
+        </button>
+      </section>
+    );
+  }
+
+  const toggleFlag = (key) => {
+    setLocalFeedback(null);
+    setSettings((prev) => ({ ...prev, [key]: !prev?.[key] }));
+  };
 
   const toggleRolePerm = (role, perm) => {
+    setLocalFeedback(null);
     setSettings((prev) => ({
       ...prev,
       rolePermissions: {
@@ -60,86 +182,165 @@ export function AdminSettingsPanel({ token, onFeedback }) {
     }));
   };
 
+  const activeFreezeCount = [
+    settings.maintenanceMode,
+    settings.postingFreeze,
+    settings.uploadsFreeze,
+    settings.signupsFreeze
+  ].filter(Boolean).length;
+
+  const parsedWords = parseKeywords(bannedWordsText);
+  const maintenanceLen = String(settings.maintenanceMessage || '').length;
+  const automodHasNoRules = settings.automodEnabled && !settings.blockSpamLinks && parsedWords.length === 0;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }} data-testid="admin-settings-panel">
-      <section className="card" style={{ margin: 0 }}>
-        <h3 className="card-title" style={{ marginBottom: '8px' }}>Maintenance &amp; Emergency Freezes</h3>
+    <div className="admin-settings-stack" data-testid="admin-settings-panel">
+      <section className="card admin-settings-card">
+        <div className="admin-settings-card-head">
+          <h3 className="card-title" style={{ margin: 0 }}>Maintenance &amp; Emergency Freezes</h3>
+          <span className={`admin-settings-badge ${activeFreezeCount > 0 ? 'warn' : 'ok'}`}>
+            {activeFreezeCount > 0 ? `${activeFreezeCount} active` : 'All clear'}
+          </span>
+        </div>
         <div className="privacy-grid">
           <label className="privacy-row">
             <span><strong>Maintenance Mode</strong><small>Show site-wide notice banner</small></span>
-            <input type="checkbox" checked={Boolean(settings.maintenanceMode)} onChange={() => setSettings({ ...settings, maintenanceMode: !settings.maintenanceMode })} />
+            <input type="checkbox" role="switch" aria-checked={Boolean(settings.maintenanceMode)} checked={Boolean(settings.maintenanceMode)} onChange={() => toggleFlag('maintenanceMode')} />
           </label>
           <label className="privacy-row">
             <span><strong>Posting Freeze</strong><small>Pause new student posts &amp; comments</small></span>
-            <input type="checkbox" checked={Boolean(settings.postingFreeze)} onChange={() => setSettings({ ...settings, postingFreeze: !settings.postingFreeze })} />
+            <input type="checkbox" role="switch" aria-checked={Boolean(settings.postingFreeze)} checked={Boolean(settings.postingFreeze)} onChange={() => toggleFlag('postingFreeze')} />
           </label>
           <label className="privacy-row">
             <span><strong>Vault Uploads Freeze</strong><small>Pause new Vault file uploads</small></span>
-            <input type="checkbox" checked={Boolean(settings.uploadsFreeze)} onChange={() => setSettings({ ...settings, uploadsFreeze: !settings.uploadsFreeze })} />
+            <input type="checkbox" role="switch" aria-checked={Boolean(settings.uploadsFreeze)} checked={Boolean(settings.uploadsFreeze)} onChange={() => toggleFlag('uploadsFreeze')} />
           </label>
           <label className="privacy-row">
             <span><strong>Signups Freeze</strong><small>Pause new account registrations</small></span>
-            <input type="checkbox" checked={Boolean(settings.signupsFreeze)} onChange={() => setSettings({ ...settings, signupsFreeze: !settings.signupsFreeze })} />
+            <input type="checkbox" role="switch" aria-checked={Boolean(settings.signupsFreeze)} checked={Boolean(settings.signupsFreeze)} onChange={() => toggleFlag('signupsFreeze')} />
           </label>
         </div>
-        <textarea
-          rows="2"
-          className="ui-select"
-          style={{ width: '100%', marginTop: '10px' }}
-          placeholder="Maintenance message shown to students..."
-          value={settings.maintenanceMessage || ''}
-          onChange={(e) => setSettings({ ...settings, maintenanceMessage: e.target.value })}
-        />
+        <div className="admin-settings-field">
+          <div className="admin-settings-field-head">
+            <label htmlFor="admin-maintenance-msg">Maintenance notice message</label>
+            <span className="admin-settings-counter">{maintenanceLen}/300</span>
+          </div>
+          <textarea
+            id="admin-maintenance-msg"
+            rows={2}
+            maxLength={300}
+            className="settings-textarea"
+            placeholder="Message shown to students while maintenance mode is active..."
+            value={settings.maintenanceMessage || ''}
+            onChange={(e) => {
+              setLocalFeedback(null);
+              setSettings((prev) => ({ ...prev, maintenanceMessage: e.target.value }));
+            }}
+          />
+        </div>
       </section>
 
-      <section className="card" style={{ margin: 0 }}>
-        <h3 className="card-title" style={{ marginBottom: '8px' }}>Auto-Mod &amp; Spam Filter</h3>
+      <section className="card admin-settings-card">
+        <div className="admin-settings-card-head">
+          <h3 className="card-title" style={{ margin: 0 }}>Auto-Mod &amp; Spam Filter</h3>
+          <span className={`admin-settings-badge ${settings.automodEnabled ? 'ok' : ''}`}>
+            {settings.automodEnabled ? 'Enabled' : 'Off'}
+          </span>
+        </div>
         <div className="privacy-grid">
           <label className="privacy-row">
             <span><strong>Enable Auto-Mod</strong><small>Auto-flag posts/comments matching rules</small></span>
-            <input type="checkbox" checked={Boolean(settings.automodEnabled)} onChange={() => setSettings({ ...settings, automodEnabled: !settings.automodEnabled })} />
+            <input type="checkbox" role="switch" aria-checked={Boolean(settings.automodEnabled)} checked={Boolean(settings.automodEnabled)} onChange={() => toggleFlag('automodEnabled')} />
           </label>
           <label className="privacy-row">
             <span><strong>Block Spam Links</strong><small>Flag Telegram/WhatsApp invite &amp; shortener links</small></span>
-            <input type="checkbox" checked={Boolean(settings.blockSpamLinks)} onChange={() => setSettings({ ...settings, blockSpamLinks: !settings.blockSpamLinks })} />
+            <input type="checkbox" role="switch" aria-checked={Boolean(settings.blockSpamLinks)} checked={Boolean(settings.blockSpamLinks)} onChange={() => toggleFlag('blockSpamLinks')} />
           </label>
         </div>
-        <label style={{ display: 'block', marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)' }}>
-          Restricted keywords (comma-separated)
-        </label>
-        <textarea
-          rows="2"
-          className="ui-select"
-          style={{ width: '100%', marginTop: '4px' }}
-          placeholder="e.g. scam, betting, giveaway"
-          value={bannedWordsText}
-          onChange={(e) => setBannedWordsText(e.target.value)}
-        />
-      </section>
-
-      <section className="card" style={{ margin: 0 }}>
-        <h3 className="card-title" style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Shield size={16} color="var(--primary-text)" /> Role Permissions Matrix
-        </h3>
-        {['moderator', 'pans_exec', 'level_rep'].map((role) => (
-          <div key={role} style={{ marginBottom: '10px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
-            <strong style={{ fontSize: '12.5px', textTransform: 'uppercase', color: 'var(--primary-text)' }}>{role.replace('_', ' ')}</strong>
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '6px' }}>
-              {Object.keys(settings.rolePermissions?.[role] || {}).map((perm) => (
-                <label key={perm} style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(settings.rolePermissions[role][perm])} onChange={() => toggleRolePerm(role, perm)} />
-                  {perm}
-                </label>
-              ))}
-            </div>
+        <div className="admin-settings-field">
+          <div className="admin-settings-field-head">
+            <label htmlFor="admin-banned-words">Restricted keywords (comma-separated)</label>
+            <span className="admin-settings-counter">{parsedWords.length}/200</span>
           </div>
-        ))}
+          <textarea
+            id="admin-banned-words"
+            rows={2}
+            className="settings-textarea"
+            placeholder="e.g. scam, betting, giveaway"
+            value={bannedWordsText}
+            onChange={(e) => {
+              setLocalFeedback(null);
+              setBannedWordsText(e.target.value);
+            }}
+          />
+          {automodHasNoRules && (
+            <p className="admin-settings-hint warn">
+              Auto-Mod is on, but no spam links or restricted keywords are set yet.
+            </p>
+          )}
+        </div>
       </section>
 
-      <div>
-        <button type="button" className="btn-primary" disabled={saving} onClick={handleSave}>
-          {saving ? 'Saving...' : 'Save All System Settings'}
-        </button>
+      <section className="card admin-settings-card">
+        <div className="admin-settings-card-head">
+          <h3 className="card-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Shield size={16} color="var(--primary-text)" /> Role Permissions Matrix
+          </h3>
+        </div>
+        <p className="admin-settings-hint" style={{ marginTop: 0, marginBottom: '10px' }}>
+          Full Admins and Super Admins always retain all permissions.
+        </p>
+        <div className="admin-perm-groups">
+          {['moderator', 'pans_exec', 'level_rep'].map((role) => {
+            const keys = DEFAULT_ROLE_KEYS[role] || Object.keys(settings.rolePermissions?.[role] || {});
+            return (
+              <div key={role} className="admin-perm-group">
+                <strong className="admin-perm-role">{ROLE_LABELS[role] || role.replace(/_/g, ' ')}</strong>
+                <div className="admin-perm-grid">
+                  {keys.map((perm) => {
+                    const checked = Boolean(settings.rolePermissions?.[role]?.[perm]);
+                    return (
+                      <label key={perm} className={`admin-perm-chip ${checked ? 'is-on' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleRolePerm(role, perm)}
+                        />
+                        <span>{PERM_LABELS[perm] || perm}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {localFeedback && (
+        <div
+          className={`alert-box ${localFeedback.type === 'error' ? 'error' : 'success'}`}
+          role={localFeedback.type === 'error' ? 'alert' : 'status'}
+          style={{ margin: 0 }}
+        >
+          <span>{localFeedback.message}</span>
+        </div>
+      )}
+
+      <div className={`admin-settings-savebar ${isDirty ? 'is-dirty' : ''}`}>
+        <span className="admin-settings-save-status">
+          {isDirty ? 'You have unsaved changes' : 'All changes saved'}
+        </span>
+        <div className="admin-settings-save-actions">
+          {isDirty && (
+            <button type="button" className="btn-secondary btn-sm" disabled={saving} onClick={handleDiscard}>
+              Discard
+            </button>
+          )}
+          <button type="button" className="btn-primary btn-sm" disabled={saving || !isDirty} onClick={handleSave}>
+            {saving ? 'Saving...' : 'Save Settings'}
+          </button>
+        </div>
       </div>
     </div>
   );

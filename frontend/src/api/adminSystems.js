@@ -64,6 +64,9 @@ export const promoteCohortLevelsAdmin = (token, payload) =>
   reqJson(`${API_BASE}/users/promote-levels`, { method: 'POST', headers: headers(token), body: JSON.stringify(payload) }, 'Failed to promote levels');
 
 // System Settings (Maintenance, Freezes, Auto-Mod, Role Permissions)
+export const fetchSystemStatus = () =>
+  reqJson(`${API_BASE}/system-status`, { method: 'GET' }, 'Failed to load system status');
+
 export const fetchAdminSettings = (token) =>
   reqJson(`${API_BASE}/settings`, { headers: headers(token) }, 'Failed to load settings');
 

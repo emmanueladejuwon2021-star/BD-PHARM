@@ -130,9 +130,34 @@ function requireVerified(req, res, next) {
   });
 }
 
+function requireRolePermission(perm) {
+  return async (req, res, next) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ success: false, message: 'Authentication required.' });
+      }
+      if (req.user.isSuperAdmin || req.user.role === 'admin') {
+        return next();
+      }
+      const { hasRolePermission } = require('../services/systemSettingsService');
+      const allowed = await hasRolePermission(req.user, perm);
+      if (!allowed) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: This action is disabled for your role in System Settings.'
+        });
+      }
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 module.exports = {
   requireAuth,
   requireNotMuted,
   requireRole,
+  requireRolePermission,
   requireVerified
 };
