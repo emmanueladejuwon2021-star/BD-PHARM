@@ -1,44 +1,90 @@
 # BD-Pharm
 
-**Where UNILAG Pharmacy connects, learns, and shares.**
+**One private home for UNILAG Pharmacy students: study together, share what you know, and stay in the loop.**
 
 **Live site:** [https://bdpharm.vercel.app](https://bdpharm.vercel.app)
 
-BD-Pharm is a private, student-only campus platform built for **University of Lagos (UNILAG) Faculty of Pharmacy** students across **200L to 600L** (with the full course handbook covering **100L to 600L**). It brings together study resources, honest class discussions, official updates, messaging, and everyday campus life in one clean, distraction-free space.
+BD-Pharm is a private online community for **University of Lagos (UNILAG) Faculty of Pharmacy** students. It is open to students from **200L to 600L**. The course handbook also covers **100L to 600L**.
+
+It brings study materials, class discussions, direct messages, official PANS notices, and everyday campus life into one calm space.
 
 ---
 
-## Why BD-Pharm Exists
+## What BD-Pharm Is For
 
-Important notes get buried in group chats, new students often don’t know who to ask, and past questions get lost every session. BD-Pharm gives Pharmacy students one trusted home where:
+BD-Pharm is made for Pharm. D. students who want one trusted place to:
 
-- Useful study materials stay organized and easy to find for every new set of students.
-- Only verified UNILAG Pharmacy students can enter the private community.
-- Freshers, middle levels, and seniors can actually connect, trade advice, and help one another.
-- PANS updates and urgent faculty notices never get drowned out by random chatter.
+- Find lecture notes, past questions, and course information without asking around.
+- Ask questions and get honest answers from classmates and seniors.
+- Keep up with PANS news and faculty notices.
+- Chat privately with coursemates and seniors.
+- Take a break, play a quick quiz, and cheer for their level.
 
 ---
 
-## What’s Inside Right Now
+## The Problem It Solves
 
-### 1. Verified Student Access
-- New sign-ups verify they are UNILAG Pharmacy students using their school email, matric number, level, a clear photo, and proof of studentship (such as a student ID card, signed course form, or exam docket).
-- Until reviewed and approved by the team, new accounts wait peacefully on a verification waiting list so the private community stays safe and authentic.
+Pharmacy students at UNILAG face the same problems every session:
 
-### 2. Home Feed & Discussions
-- Share study tips, questions, updates, and discussions with your class or the entire faculty.
-- Reply in organized comment threads, like helpful posts, re-share posts to your network, and bookmark important ones for later.
-- Post view counts are fair and real-each student is counted properly rather than inflating numbers.
+- **Important notes get lost in group chats.** A helpful explanation or past question is buried under hundreds of messages, and new students cannot find it again.
+- **Past questions disappear.** Each set repeats the same search for materials that older students already had.
+- **Freshers do not know who to ask.** They are unsure about courses, practicals, SIWES, hostels, and exams, so they ask in the wrong places or stay silent.
+- **Official notices get drowned out.** PANS updates and faculty notices mix with chatter and are easy to miss.
+- **Anyone can join a random group.** Students have no simple way to keep discussions inside a trusted circle of verified Pharmacy students.
+- **Students are spread across levels.** Juniors and seniors rarely meet online, so useful advice and materials do not pass down.
+- **Studying feels lonely and dry.** Students need a light, friendly way to test themselves and feel part of their class.
 
-### 3. Direct Messages
-- Send private one-on-one messages to classmates and seniors in a clean, familiar messaging layout with instant updates and unread badges.
+BD-Pharm fixes this by giving verified UNILAG Pharmacy students one organized home that keeps knowledge, conversations, and official updates in the right place.
 
-### 4. Materials Vault
-- Upload, browse, search, and download lecture notes, past questions, lab guides, and summary sheets.
-- Filter easily by level, semester, course area, material type, and academic session.
+---
 
-### 5. Complete Course Handbook (100L–600L)
-- Includes all **151 official UNILAG Pharm. D. courses** organized across all **8 course areas**:
+## Who It Is For
+
+- **Verified UNILAG Pharmacy students** from 200L to 600L.
+- **New students** who need materials, advice, and a place to ask questions.
+- **Seniors** who want to share notes and advice and keep in touch.
+- **PANS executives and level representatives** who need to reach students with official updates.
+- **Admins and moderators** who keep the community safe and helpful.
+
+---
+
+## What You Can Do Inside BD-Pharm
+
+### 1. Join as a Verified Student
+
+- Create an account with your name, UNILAG student email or matric number, level, a clear photo of yourself, and a proof document. The proof can be your student ID card, a signed course form, or an exam docket.
+- New accounts wait on a simple waiting list while the team checks the details. This keeps the community private and real.
+- If a document is not clear, you can see the reason and submit fresh details.
+- Suspended accounts can see their status and contact support.
+
+### 2. Share Posts and Discussions
+
+- Write posts with text and photos for your level or the whole faculty.
+- Reply in comment threads and edit or delete your own replies.
+- Like helpful posts, bookmark posts to read later, and re-share posts to your network.
+- Copy a link to a post and share it with a friend.
+- Report a post or reply if it breaks the rules.
+- View counts are real: each student is counted once per post, so numbers do not inflate.
+
+### 3. Send Direct Messages
+
+- Start private one-on-one chats with classmates and seniors.
+- See unread badges and get new messages as they arrive.
+- See when the other person is typing.
+- Edit or delete your own messages, delete a chat, and pick a chat wallpaper.
+- See who is online.
+
+### 4. Use the Materials Vault
+
+- Upload lecture notes, past questions, lab guides, and summary sheets.
+- Browse and search materials with filters for level, semester, course area, material type, and academic session.
+- Preview a document before you download it.
+- Download materials and see how many times each one was downloaded.
+- Materials can be marked as reviewed by the admin team.
+
+### 5. Browse the Complete Course Handbook
+
+- See all **151 official UNILAG Pharm. D. courses** across **100L to 600L**, grouped into **8 course areas**:
   - Clinical Pharmacy & Biopharmacy
   - Pharmaceutical Chemistry
   - Pharmaceutics & Pharmaceutical Technology
@@ -47,50 +93,122 @@ Important notes get buried in group chats, new students often don’t know who t
   - Pharmacology, Therapeutics & Toxicology
   - Social & Administrative Pharmacy
   - General & Basic Sciences
-- Reflects how Pharmacy actually works: students aren’t locked into a single department-everyone takes all compulsory courses together, and only electives are optional.
+- Filter by level, semester, and course area, and search by course code or title.
+- Read each course's title, units, objectives, and description.
+- The handbook follows Pharmacy as it really works: almost all courses are compulsory for everyone, and only electives are optional.
 
-### 6. Community Hub
-One calm, easy-to-swipe space built to keep every level engaged-including seniors:
-- **One-Tap Polls:** Start quick votes with 2 to 4 choices, pick how long they stay open, and watch results update live.
-- **Ask a Senior:** Honest Q&A about courses, practicals, SIWES, exams, and campus life-with an **optional anonymous mode** so students can ask freely without feeling shy.
-- **Class Battle & Monthly Leader:** Friendly live scoreboard tracking 200L, 300L, 400L, 500L, and 600L points earned automatically from participating, plus a Monthly Leader highlight.
-- **Community Reviews:** Honest 1–5 star ratings and short tips for SIWES placements, hostels, food spots, reading rooms, labs, and more.
-- **Campus Moments:** A lightweight photo wall for PANS events, lab days, white-coat moments, Pharmacy Week recaps, and study squads, with previews and likes.
+### 6. Visit the Community Hub
 
-### 7. Official PANS Announcements
-- Dedicated space for official circulars, election news, academic notices, events, and welfare updates.
-- Searchable and filterable by category and level, with urgent and pinned notices clearly highlighted at the top.
+The Community Hub has five spaces that are easy to swipe between:
 
-### 8. Daily Dose Quizzes, Side Quests & Leaderboards
-- Short daily practice drills and bonus challenges with streak tracking.
-- Earn points and unlock badges for helpful participation across the app (each badge awarded cleanly once).
-- Friendly weekly and all-time leaderboards filterable by level.
+- **Polls:** Start a quick vote with 2 to 4 choices, choose how long it stays open, and watch results update live.
+- **Ask a Senior:** Ask honest questions about courses, practicals, SIWES, exams, and campus life. You can post with your name or anonymously. Seniors can mark an answer as helpful.
+- **Class Battle:** A friendly live scoreboard for 200L, 300L, 400L, 500L, and 600L. Points come from taking part in the app. A **Monthly Leader** is highlighted.
+- **Community Reviews:** Give 1 to 5 stars and a short tip about SIWES placements, hostels, food spots, reading rooms, labs, and more.
+- **Campus Moments:** A photo wall for PANS events, lab days, white-coat moments, Pharmacy Week, and study squads. You can like photos and preview them full screen.
 
-### 9. Global Search, Alerts & Privacy
-- Search across **discussions, materials, courses, and students** from one place with plain-English filters.
-- Real-time notification inbox with unread filters, mute toggles per notification type, and optional phone/browser alerts.
-- Safety tools including **block**, **mute**, **report content**, and profile privacy switches (hide/show email, matric number, and social links).
+You can delete your own polls, questions, reviews, and moments.
 
-### 10. Dedicated Admin & Moderation Center
-- Separate sidebar workspace for admins, moderators, and super admins.
-- Covers student verification review, content moderation, post removal with feedback reasons, user warnings and suspensions, role management, analytics, admin invites, password reset assistance, and quiz publishing.
+### 7. Read Official PANS Announcements
 
-### 11. Clean, Phone-Friendly Design
-- Crisp, calm design inspired by modern phone apps, with **Light Mode** and a **pure black Dark Mode** built for comfortable late-night reading.
-- Pinned top navigation bar, decluttered round icon controls, and smooth **Back button & swipe-back** navigation across pages, posts, and pop-up windows.
+- See official circulars, election news, academic notices, events, and welfare updates in one place.
+- Search by keyword and filter by category and level.
+- Urgent and pinned notices stay at the top so you do not miss them.
+- Each notice shows who sent it and its category.
+
+### 8. Play Daily Dose Quizzes and Side Quests
+
+- Take short daily practice quizzes and extra side quests.
+- Keep a streak going and see your progress.
+- Earn points and badges for helpful participation across the app. Each badge is awarded once.
+- Check weekly and all-time leaderboards, filtered by level.
+- See your recent points activity.
+
+### 9. Search Everything from One Place
+
+- Use global search to find discussions, materials, courses, and students in one search.
+- Use plain-English filters to narrow results.
+- Browse the student directory by name or matric number, and filter by level, department, and area of interest.
+
+### 10. Get Notifications Your Way
+
+- A notification inbox keeps you up to date on likes, replies, follows, announcements, and more.
+- Filter unread notifications and delete ones you do not need.
+- Choose which types of notifications you want to mute.
+- Turn on phone or browser alerts so you do not miss important updates.
+
+### 11. Build Your Profile
+
+- Add your bio, area of interest, academic and research interests, and links to GitHub, LinkedIn, and X (Twitter).
+- Choose what other students can see. You can hide or show your email, matric number, and social links.
+- See your followers and following lists, your posts, and your materials.
+- See your reputation, badges, and profile views.
+- Follow other verified students so their posts reach your feed.
+- Choose whether you appear on leaderboards.
+- Connect with peers from other levels and keep in touch.
+- Block or mute students who bother you, with tools to manage your blocked list.
+
+### 12. Manage Your Account Safely
+
+- Change your password or ask for a password reset link by email.
+- Delete your own account with your password and a clear warning.
+- Keep personal details private with profile privacy switches.
+
+### 13. Get Help and Give Feedback
+
+- Read common answers in the Help section and search the FAQs.
+- Open a support ticket and follow the conversation with the admin team until it is resolved.
+- Send feedback or a rating about your experience in the app.
+
+### 14. Use It Comfortably on Your Phone
+
+- A calm, phone-friendly design that feels like a real mobile app on both phones and laptops.
+- **Light Mode** and a **pure black Dark Mode** for comfortable reading at night.
+- Add the app to your phone's home screen and open it like a normal app.
+- Back button and swipe-back navigation across pages, posts, and pop-up windows.
+- Each section loads only when you open it, so the site stays fast on slower campus data.
 
 ---
 
-## How BD-Pharm Is Built (In Plain English)
+## For Admins and Moderators
 
-Instead of listing confusing buzzwords, here is what powers the app behind the scenes:
+BD-Pharm has a separate workspace for admins, moderators, and super admins. It covers:
 
-- **What you see and tap (The Interface):** Built with modern web tools that make pages feel fast, smooth, and responsive-like a real mobile app-on both phones and laptops. Each section only loads when you visit it so the site stays light even on slower campus data connections.
-- **Behind the scenes (The Engine):** A custom-built online engine handles accounts, verification, messaging, polls, quizzes, uploads, safety checks, notifications, and spam protection securely around the clock.
-- **Where information is safely stored (The Database):** Student accounts, courses, discussions, reviews, votes, and materials live in a fast, reliable cloud database designed to keep records organized and prevent duplicates or lost data.
-- **Hosting & Delivery:** Hosted on a global cloud platform that automatically puts updates live whenever improvements are completed, keeping the site fast and dependable worldwide.
-- **Safety & Privacy:** Passwords are protected using modern scrambling so no one can read them, uploaded files are checked before saving, repeated abusive requests are slowed down automatically, and private student areas stay locked behind verification.
-- **Quality Checking:** Every major update goes through automated checks and practice tests to catch mistakes before students ever see them.
+- **Student verification:** Review new applications, see photos and proof documents, approve students, or reject with a clear reason.
+- **Moderation reports:** See reported posts, comments, and materials, read the full context, and resolve each report.
+- **Content removal:** Remove posts, comments, or materials with a reason, and restore them from the trash if needed.
+- **Student discipline:** Warn students, mute or suspend accounts, and restore them later.
+- **Roles:** Manage student roles, including moderator, PANS executive, level representative, and admin.
+- **Admin invites:** Create one-time invite links for new admins and revoke them if needed.
+- **Password reset help:** See reset requests and help students get back into their accounts.
+- **Analytics:** View numbers for members, posts, materials, engagement, and growth over time.
+- **Courses and sessions:** Add, edit, and delete courses and academic sessions.
+- **Quizzes and quests:** Publish and manage daily quizzes, quests, and their questions.
+- **Announcements and alerts:** Post official announcements and send urgent broadcast alerts to students.
+- **FAQs, feedback, and support:** Manage FAQs, read feedback, and reply to support tickets.
+- **Site controls:** Adjust automatic moderation and leaderboard settings.
+- **Student directory:** Search students and open their profiles.
+- **Audit log:** See a record of staff actions and export it for review.
+
+---
+
+## How We Keep the Community Safe
+
+- **Verified members only.** Private student areas stay locked until an admin approves your student status.
+- **Protected accounts.** Passwords are scrambled so no one can read them, including the team.
+- **Safe uploads.** Uploaded files are checked before they are saved.
+- **Spam and abuse limits.** Repeated abusive requests are slowed down automatically.
+- **Clear reporting.** Any student can report content, block or mute another student, and control their own privacy.
+- **Real view counts.** Views are counted fairly so popularity numbers stay honest.
+- **No paid materials.** There is no marketplace or paid content, just students helping students.
+
+---
+
+## Good to Know
+
+- BD-Pharm is built and run by UNILAG Pharm. D. students. It is an independent student project and does not claim official university endorsement unless that is formally granted.
+- Official announcements are always clearly marked with their sender and category.
+- The course handbook follows the official UNILAG Pharm. D. curriculum. If the faculty changes a course, admins can update it.
 
 ---
 
@@ -100,14 +218,6 @@ BD-Pharm is built and led by University of Lagos Pharm. D. students:
 
 - **Adejuwon Emmanuel** - *Web Developer* (200 Level, UNILAG Pharm. D.)
 - **Ifeka Chidera Charles** - *Innovator* (200 Level, UNILAG Pharm. D.)
-
----
-
-## Good to Know
-
-- BD-Pharm is an independent student-built platform for UNILAG Faculty of Pharmacy students and does not claim official university endorsement unless formally granted.
-- Every official announcement is clearly marked with its sender and category.
-- There are no paid materials or marketplace clutter-just students helping students.
 
 ---
 
