@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   UserPlus,
   LogIn,
@@ -44,7 +44,22 @@ export default function AuthModal({ onAuthSuccess }) {
   const [forgotNote, setForgotNote] = useState('');
   const [resetSuccess, setResetSuccess] = useState(null);
   const [regStep, setRegStep] = useState(1); // 1: Account details, 2: Proof & photo
+  const [signupsPaused, setSignupsPaused] = useState(false);
   const submitLockRef = useRef(false);
+
+  useEffect(() => {
+    const loadStatus = () => {
+      fetch('/api/admin/system-status')
+        .then((res) => (res && res.ok && res.json ? res.json() : null))
+        .then((data) => {
+          if (data?.status) setSignupsPaused(Boolean(data.status.signupsFreeze));
+        })
+        .catch(() => {});
+    };
+    loadStatus();
+    window.addEventListener('bdpharm:system-status-updated', loadStatus);
+    return () => window.removeEventListener('bdpharm:system-status-updated', loadStatus);
+  }, []);
 
   const handleNextRegStep = () => {
     setError(null);
@@ -289,7 +304,7 @@ export default function AuthModal({ onAuthSuccess }) {
         </button>
       </div>
 
-      {mode === 'register' && (
+      {mode === 'register' && !signupsPaused && (
         <div
           className="alert-box info"
           data-testid="waitlist-register-notice"
@@ -320,6 +335,30 @@ export default function AuthModal({ onAuthSuccess }) {
         </div>
       )}
 
+      {mode === 'register' && signupsPaused ? (
+        <div
+          className="alert-box info"
+          role="status"
+          data-testid="signups-paused-notice"
+          style={{
+            marginBottom: '4px',
+            display: 'flex',
+            gap: '8px',
+            alignItems: 'flex-start',
+            fontSize: '0.86rem',
+            lineHeight: 1.5,
+            background: 'var(--warn-bg)',
+            border: '1px solid var(--warn-border)',
+            color: 'var(--text-main)'
+          }}
+        >
+          <Clock size={16} style={{ flexShrink: 0, marginTop: '2px', color: 'var(--warn-text)' }} />
+          <span>
+            <strong>Sign-ups are paused:</strong> New student registrations are paused by the administration.
+            Please check back shortly. If you already have an account, you can still sign in.
+          </span>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit} className="auth-form" data-testid="auth-form">
         {mode === 'register' ? (
           <>
@@ -777,6 +816,7 @@ export default function AuthModal({ onAuthSuccess }) {
           </button>
         )}
       </form>
+      )}
     </div>
   );
 }
