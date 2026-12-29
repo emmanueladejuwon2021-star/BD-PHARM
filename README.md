@@ -10,6 +10,16 @@ It brings study materials, class discussions, direct messages, official PANS not
 
 ---
 
+## Screenshots
+
+![Sign-in screen on a desktop browser](docs/screenshots/sign-in.webp)
+
+![Sign-in screen on a phone](docs/screenshots/mobile.webp) ![Help and Support page in dark mode](docs/screenshots/help.webp)
+
+The site shows a maintenance notice and pauses new sign-ups while the team does work. The Help and Support page has answers to common questions.
+
+---
+
 ## What BD-Pharm Is For
 
 BD-Pharm is made for Pharm. D. students who want one trusted place to:
