@@ -350,17 +350,23 @@ export default function AdminConsole({
     if (!previewDoc && !reviewItem && !rejectModal && !sidebarOpen) return;
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        if (rejectModal) setRejectModal(null);
-        else if (previewDoc) setPreviewDoc(null);
-        else if (reviewItem) {
-          setReviewItem(null);
-          setReviewError('');
-        } else if (sidebarOpen) setSidebarOpen(false);
+        if (rejectModal) {
+          if (!bulkProcessing) setRejectModal(null);
+        } else if (previewDoc) {
+          setPreviewDoc(null);
+        } else if (reviewItem) {
+          if (!bulkProcessing && processingId !== reviewItem._id) {
+            setReviewItem(null);
+            setReviewError('');
+          }
+        } else if (sidebarOpen) {
+          setSidebarOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [previewDoc, reviewItem, rejectModal, sidebarOpen]);
+  }, [previewDoc, reviewItem, rejectModal, sidebarOpen, bulkProcessing, processingId]);
 
   useEffect(() => {
     if (!isStaff || !token) return;

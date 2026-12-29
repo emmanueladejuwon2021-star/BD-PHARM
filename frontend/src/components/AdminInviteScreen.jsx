@@ -123,7 +123,7 @@ export default function AdminInviteScreen({ inviteToken, currentUser, onAuthSucc
           <ShieldCheck size={20} style={{ color: 'var(--primary-text)' }} />
           <h3 className="auth-title" style={{ margin: 0 }}>One-Time Admin Invite</h3>
         </div>
-        <button type="button" onClick={onClose} className="btn-icon-close" aria-label="Close invite">
+        <button type="button" onClick={onClose} disabled={submitting} className="btn-icon-close" aria-label="Close invite">
           <X size={16} />
         </button>
       </div>
@@ -161,7 +161,11 @@ export default function AdminInviteScreen({ inviteToken, currentUser, onAuthSucc
               {inviteInfo?.label ? ` (${inviteInfo.label})` : ''}.
             </div>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '3px' }}>
-              Single-use link &middot; Expires {new Date(inviteInfo?.expiresAt).toLocaleString()}
+              Single-use link
+              {(() => {
+                const d = inviteInfo?.expiresAt ? new Date(inviteInfo.expiresAt) : null;
+                return d && !Number.isNaN(d.getTime()) ? ` · Expires ${d.toLocaleString()}` : '';
+              })()}
             </div>
           </div>
 
@@ -297,14 +301,25 @@ export default function AdminInviteScreen({ inviteToken, currentUser, onAuthSucc
                 </div>
                 <div className="form-group">
                   <label htmlFor="invite-existing-password">Your Current Password *</label>
-                  <input
-                    id="invite-existing-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      id="invite-existing-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={formData.password}
+                      onChange={handleChange}
+                      style={{ width: '100%', paddingRight: '36px' }}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+                    >
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
                 </div>
               </>
             )}

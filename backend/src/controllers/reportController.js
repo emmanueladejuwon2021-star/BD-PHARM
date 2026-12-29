@@ -214,13 +214,59 @@ async function resolveReport(req, res, next) {
         message: 'Suspend User can only be executed directly on user reports.'
       });
     }
+    if (report.status !== 'pending' && status !== 'pending') {
+      return res.status(409).json({
+        success: false,
+        message: `This report has already been ${report.status}.`
+      });
+    }
+
+    let suspendTarget = null;
+    if (resolutionAction === 'user_suspended') {
+      if (moderator.role !== 'admin' && !moderator.isSuperAdmin) {
+        return res.status(403).json({ success: false, message: 'Only administrators can suspend user accounts.' });
+      }
+      suspendTarget = await User.findById(report.contentId);
+      if (suspendTarget) {
+        if (String(suspendTarget._id) === String(moderator._id)) {
+          return res.status(400).json({ success: false, message: 'Cannot suspend your own account.' });
+        }
+        if (isProtectedSuperAdmin(suspendTarget)) {
+          return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended.' });
+        }
+      }
+    }
 
     const db = getTursoClient();
     const nowIso = new Date().toISOString();
     const cleanNotes = typeof resolutionNotes === 'string' ? resolutionNotes.trim() : '';
     const deleteReason = cleanNotes || `Removed via moderation report (${report.reason || 'policy violation'}).`;
 
-    // Execute enforcement actions if content removal or suspension selected
+    if (status !== 'pending') {
+      const reportClaim = await db.execute({
+        sql: `UPDATE reports
+              SET data = json_set(data, '$.status', ?, '$.resolutionAction', ?, '$.resolutionNotes', ?, '$.resolvedBy', ?, '$.resolvedAt', ?),
+                  updated_at = ?
+              WHERE id = ? AND json_extract(data, '$.status') = 'pending'`,
+        args: [status, resolutionAction, cleanNotes, String(moderator._id), nowIso, nowIso, String(report._id)]
+      });
+      if ((reportClaim.rowsAffected || 0) !== 1) {
+        return res.status(409).json({
+          success: false,
+          message: 'This report has already been reviewed by another staff member.'
+        });
+      }
+    } else {
+      await db.execute({
+        sql: `UPDATE reports
+              SET data = json_set(data, '$.status', ?, '$.resolutionAction', ?, '$.resolutionNotes', ?, '$.resolvedBy', ?, '$.resolvedAt', ?),
+                  updated_at = ?
+              WHERE id = ?`,
+        args: [status, resolutionAction, cleanNotes, String(moderator._id), nowIso, nowIso, String(report._id)]
+      });
+    }
+
+    // Execute enforcement actions after claiming the report so concurrent calls cannot double-apply
     if (resolutionAction === 'content_removed') {
       if (report.contentType === 'post') {
         const post = await Post.findById(report.contentId);
@@ -282,23 +328,11 @@ async function resolveReport(req, res, next) {
           }
         }
       }
-    } else if (resolutionAction === 'user_suspended') {
-      if (moderator.role !== 'admin' && !moderator.isSuperAdmin) {
-        return res.status(403).json({ success: false, message: 'Only administrators can suspend user accounts.' });
-      }
-      const targetUser = await User.findById(report.contentId);
-      if (targetUser) {
-        if (String(targetUser._id) === String(moderator._id)) {
-          return res.status(400).json({ success: false, message: 'Cannot suspend your own account.' });
-        }
-        if (isProtectedSuperAdmin(targetUser)) {
-          return res.status(403).json({ success: false, message: 'Super Admin accounts cannot be suspended.' });
-        }
-        await db.execute({
-          sql: `UPDATE users SET data = json_set(data, '$.isSuspended', json('true')), updated_at = ? WHERE id = ?`,
-          args: [nowIso, String(targetUser._id)]
-        });
-      }
+    } else if (resolutionAction === 'user_suspended' && suspendTarget) {
+      await db.execute({
+        sql: `UPDATE users SET data = json_set(data, '$.isSuspended', json('true')), updated_at = ? WHERE id = ?`,
+        args: [nowIso, String(suspendTarget._id)]
+      });
     }
 
     report.status = status;
@@ -306,7 +340,6 @@ async function resolveReport(req, res, next) {
     report.resolutionNotes = cleanNotes;
     report.resolvedBy = moderator._id;
     report.resolvedAt = new Date(nowIso);
-    await report.save();
 
     await recordAudit({
       actor: moderator,
@@ -359,6 +392,17 @@ async function bulkResolveReports(req, res, next) {
       }
       const nowIso = new Date().toISOString();
       const deleteReason = `Removed via bulk report resolution (${report.reason || 'policy violation'}).`;
+      const reportClaim = await db.execute({
+        sql: `UPDATE reports
+              SET data = json_set(data, '$.status', ?, '$.resolutionAction', ?, '$.resolvedBy', ?, '$.resolvedAt', ?),
+                  updated_at = ?
+              WHERE id = ? AND json_extract(data, '$.status') = 'pending'`,
+        args: [status, resolutionAction, String(req.user._id), nowIso, nowIso, String(report._id)]
+      });
+      if ((reportClaim.rowsAffected || 0) !== 1) {
+        skipped += 1;
+        continue;
+      }
       if (resolutionAction === 'content_removed') {
         if (report.contentType === 'post') {
           const post = await Post.findById(report.contentId);
@@ -421,11 +465,6 @@ async function bulkResolveReports(req, res, next) {
           }
         }
       }
-      report.status = status;
-      report.resolutionAction = resolutionAction;
-      report.resolvedBy = req.user._id;
-      report.resolvedAt = new Date(nowIso);
-      await report.save();
       processed += 1;
     }
 
