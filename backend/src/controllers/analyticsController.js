@@ -103,24 +103,27 @@ function parseDays(raw) {
   return Math.min(Math.max(n, 1), 365);
 }
 
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
+
 async function buildTimeSeries(metric, days) {
   const Model = SERIES[metric];
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  start.setUTCDate(start.getUTCDate() - (days - 1));
+  const nowLagos = new Date(Date.now() + LAGOS_OFFSET_MS);
+  nowLagos.setUTCHours(0, 0, 0, 0);
+  nowLagos.setUTCDate(nowLagos.getUTCDate() - (days - 1));
+  const start = new Date(nowLagos.getTime() - LAGOS_OFFSET_MS);
   const docs = await Model.find({ createdAt: { $gte: start } }).select('createdAt');
   const map = new Map();
   for (const doc of docs) {
     if (!doc.createdAt) continue;
     const d = new Date(doc.createdAt);
     if (Number.isNaN(d.getTime())) continue;
-    const key = d.toISOString().slice(0, 10);
+    const key = new Date(d.getTime() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
     map.set(key, (map.get(key) || 0) + 1);
   }
   const points = [];
   for (let i = 0; i < days; i += 1) {
-    const d = new Date(start);
-    d.setUTCDate(start.getUTCDate() + i);
+    const d = new Date(nowLagos);
+    d.setUTCDate(nowLagos.getUTCDate() + i);
     const key = d.toISOString().slice(0, 10);
     points.push({ date: key, count: map.get(key) || 0 });
   }

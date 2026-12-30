@@ -43,6 +43,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
   const [activeTab, setActiveTab] = useState('status'); // 'status' or 'admin'
   const [adminRequests, setAdminRequests] = useState([]);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [reviewingId, setReviewingId] = useState('');
   const [rejectingId, setRejectingId] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
 
@@ -162,6 +163,8 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
   };
 
   const handleReview = async (requestId, action) => {
+    if (reviewingId === requestId) return;
+    setReviewingId(requestId);
     try {
       setError(null);
       if (action === 'reject' && !rejectionReason.trim()) {
@@ -180,6 +183,8 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
       await loadStatus();
     } catch (err) {
       setError(err.message || 'Failed to review verification request.');
+    } finally {
+      setReviewingId('');
     }
   };
 
@@ -453,6 +458,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                           <button
                             type="button"
                             className="btn-approve"
+                            disabled={reviewingId === req._id}
                             onClick={() => handleReview(req._id, 'approve')}
                             data-testid={`approve-btn-${req._id}`}
                           >
@@ -461,6 +467,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                           <button
                             type="button"
                             className="btn-reject"
+                            disabled={reviewingId === req._id}
                             onClick={() => {
                               setRejectingId((prev) => (prev === req._id ? null : req._id));
                               setRejectionReason('');
@@ -484,6 +491,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
                             />
                             <button
                               type="button"
+                              disabled={reviewingId === req._id}
                               onClick={() => handleReview(req._id, 'reject')}
                               style={{ background: 'var(--danger)', color: '#fff', fontSize: '10px', padding: '4px 8px', borderRadius: '4px' }}
                               data-testid="confirm-reject-btn"

@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 export async function getDepartments(filters = {}) {
@@ -6,31 +8,19 @@ export async function getDepartments(filters = {}) {
   if (filters.semester && filters.semester !== 'all') params.set('semester', filters.semester);
   const qs = params.toString();
   const res = await fetch(`${API_BASE}/academic/departments${qs ? `?${qs}` : ''}`);
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch departments');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch departments');
 }
 
 export async function getCurrentAcademicSession() {
   const res = await fetch(`${API_BASE}/academic/sessions/current`);
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch current academic session');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch current academic session');
 }
 
 export async function getAcademicSessions(token) {
   const res = await fetch(`${API_BASE}/academic/sessions`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch academic sessions');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch academic sessions');
 }
 
 export async function createAcademicSession(token, sessionData) {
@@ -42,11 +32,7 @@ export async function createAcademicSession(token, sessionData) {
     },
     body: JSON.stringify(sessionData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to create academic session');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to create academic session');
 }
 
 export async function setCurrentAcademicSession(token, sessionId, sessionData = {}) {
@@ -58,11 +44,7 @@ export async function setCurrentAcademicSession(token, sessionId, sessionData = 
     },
     body: JSON.stringify(sessionData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to set current academic session');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to set current academic session');
 }
 
 export async function getCourses(token, filters = {}) {
@@ -79,11 +61,7 @@ export async function getCourses(token, filters = {}) {
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch courses');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch courses');
 }
 
 export async function createCourse(token, courseData) {
@@ -95,11 +73,7 @@ export async function createCourse(token, courseData) {
     },
     body: JSON.stringify(courseData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to register course');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to register course');
 }
 
 export async function updateCourse(token, courseId, updateData) {
@@ -111,11 +85,7 @@ export async function updateCourse(token, courseId, updateData) {
     },
     body: JSON.stringify(updateData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to update course');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to update course');
 }
 
 export async function deleteCourse(token, courseId) {
@@ -123,9 +93,5 @@ export async function deleteCourse(token, courseId) {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to delete course');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to delete course');
 }

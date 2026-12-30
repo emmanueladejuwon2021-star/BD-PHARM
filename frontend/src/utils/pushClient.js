@@ -35,12 +35,19 @@ export async function getCurrentPushSubscription() {
 export async function fetchPushConfig() {
   const res = await fetch(`${API_BASE}/vapid-public-key`);
   if (!res.ok) return { configured: false, publicKey: null };
-  return res.json();
+  const contentType = res.headers?.get?.('content-type') || '';
+  if (contentType && !contentType.includes('application/json')) {
+    return { configured: false, publicKey: null };
+  }
+  return res.json().catch(() => ({ configured: false, publicKey: null }));
 }
 
 export async function subscribeToPush(token) {
   if (!isPushSupported()) {
     throw new Error('This browser does not support push notifications.');
+  }
+  if (!token) {
+    throw new Error('Please sign in to enable push notifications.');
   }
 
   const permission = await Notification.requestPermission();
@@ -88,6 +95,7 @@ export async function unsubscribeFromPush(token) {
   if (sub) {
     await sub.unsubscribe().catch(() => {});
   }
+  if (!token || !endpoint) return;
   await fetch(`${API_BASE}/unsubscribe`, {
     method: 'POST',
     headers: {
@@ -99,6 +107,9 @@ export async function unsubscribeFromPush(token) {
 }
 
 export async function sendTestPushNotification(token) {
+  if (!token) {
+    throw new Error('Please sign in to send a test notification.');
+  }
   const res = await fetch(`${API_BASE}/test`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }

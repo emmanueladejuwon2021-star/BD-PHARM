@@ -222,6 +222,7 @@ export default function NotificationsModal({
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllRead}
+                disabled={busyAction}
                 data-testid="mark-all-read-btn"
                 style={{
                   fontSize: '11px',
@@ -230,9 +231,10 @@ export default function NotificationsModal({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  cursor: 'pointer',
+                  cursor: busyAction ? 'not-allowed' : 'pointer',
                   background: 'none',
-                  border: 'none'
+                  border: 'none',
+                  opacity: busyAction ? 0.6 : 1
                 }}
               >
                 <Check size={13} /> Mark all read
@@ -241,6 +243,7 @@ export default function NotificationsModal({
             {notifications.length > 0 && (
               <button
                 onClick={handleClearAll}
+                disabled={busyAction}
                 data-testid="clear-all-notifications-btn"
                 style={{
                   fontSize: '11px',
@@ -248,6 +251,7 @@ export default function NotificationsModal({
                   fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
+                  opacity: busyAction ? 0.6 : 1,
                   gap: '3px',
                   cursor: 'pointer',
                   background: 'none',

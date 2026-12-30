@@ -93,26 +93,38 @@ async function submitVerification(req, res, next) {
     const previousRequest = await VerificationRequest.findOne({ user: student._id });
 
     // Create verification request
-    const verificationRequest = await VerificationRequest.create({
-      user: student._id,
-      matricNumber: student.matricNumber,
-      fullName: student.fullName,
-      email: student.email,
-      level: student.level,
-      department: validDepartment,
-      documentType,
-      documentUrl: cleanDocUrl,
-      fileName: typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 120) : 'verification_document',
-      fileSize: typeof fileSize === 'number' && Number.isFinite(fileSize) ? fileSize : null,
-      studentPhotoUrl: cleanPhotoUrl,
-      studentPhotoName:
-        typeof studentPhotoName === 'string' && studentPhotoName.trim()
-          ? studentPhotoName.trim().slice(0, 120)
-          : 'student_photo',
-      status: VERIFICATION_STATUS.PENDING,
-      isResubmission: Boolean(previousRequest || student.verificationStatus === VERIFICATION_STATUS.REJECTED),
-      submittedAt: new Date()
-    });
+    let verificationRequest;
+    try {
+      verificationRequest = await VerificationRequest.create({
+        user: student._id,
+        matricNumber: student.matricNumber,
+        fullName: student.fullName,
+        email: student.email,
+        level: student.level,
+        department: validDepartment,
+        documentType,
+        documentUrl: cleanDocUrl,
+        fileName: typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 120) : 'verification_document',
+        fileSize: typeof fileSize === 'number' && Number.isFinite(fileSize) ? fileSize : null,
+        studentPhotoUrl: cleanPhotoUrl,
+        studentPhotoName:
+          typeof studentPhotoName === 'string' && studentPhotoName.trim()
+            ? studentPhotoName.trim().slice(0, 120)
+            : 'student_photo',
+        status: VERIFICATION_STATUS.PENDING,
+        isResubmission: Boolean(previousRequest || student.verificationStatus === VERIFICATION_STATUS.REJECTED),
+        submittedAt: new Date()
+      });
+    } catch (createErr) {
+      const msg = String(createErr?.message || '');
+      if (createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint')) {
+        return res.status(409).json({
+          success: false,
+          message: 'You already have an active verification request pending review. Please wait for an admin decision.'
+        });
+      }
+      throw createErr;
+    }
 
     // Update student's verification status to pending
     student.verificationStatus = VERIFICATION_STATUS.PENDING;

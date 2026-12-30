@@ -106,7 +106,7 @@ export default function ResetPasswordScreen({ resetToken, onDone }) {
             <CheckCircle2 size={16} />
             <span>{doneMessage}</span>
           </div>
-          <button type="button" className="submit-button" onClick={onDone}>
+          <button type="button" className="submit-button" onClick={() => onDone(true)}>
             Go to Sign In
           </button>
         </div>
@@ -116,7 +116,7 @@ export default function ResetPasswordScreen({ resetToken, onDone }) {
             <AlertCircle size={16} />
             <span>{error || 'This password reset link is no longer valid.'}</span>
           </div>
-          <button type="button" className="btn-secondary" onClick={onDone} style={{ width: '100%' }}>
+          <button type="button" className="btn-secondary" onClick={() => onDone(false)} style={{ width: '100%' }}>
             Back to Sign In
           </button>
         </div>

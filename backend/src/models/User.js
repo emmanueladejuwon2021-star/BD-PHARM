@@ -76,6 +76,9 @@ const User = createTursoModel('users', {
     toSafeObject() {
       const obj = typeof this.toObject === 'function' ? this.toObject() : { ...this };
       delete obj.password;
+      delete obj.passwordResetToken;
+      delete obj.passwordResetExpires;
+      delete obj.refreshToken;
       if (!obj.privacy || typeof obj.privacy !== 'object') {
         obj.privacy = {
           showEmail: false,

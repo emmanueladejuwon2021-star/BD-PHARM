@@ -28,18 +28,22 @@ export default function AnalyticsPanel({ token, embedded = false }) {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const seriesReqIdRef = React.useRef(0);
+  const summaryReqIdRef = React.useRef(0);
 
   async function loadSummary() {
     if (!token) return;
+    const reqId = ++summaryReqIdRef.current;
     setLoading(true);
     setError('');
     try {
       const data = await fetchAnalyticsSummary({ token });
+      if (reqId !== summaryReqIdRef.current) return;
       setSummary(data.summary);
     } catch (err) {
+      if (reqId !== summaryReqIdRef.current) return;
       setError(err.message || 'Failed to load analytics summary.');
     } finally {
-      setLoading(false);
+      if (reqId === summaryReqIdRef.current) setLoading(false);
     }
   }
 
@@ -94,7 +98,7 @@ export default function AnalyticsPanel({ token, embedded = false }) {
     }
   }
 
-  const maxCount = Math.max(1, ...points.map((p) => p.count));
+  const maxCount = Math.max(1, ...points.map((p) => Number(p.count) || 0));
   const totalInRange = points.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
 
   return (

@@ -8,10 +8,11 @@ async function start() {
     console.log(`BD-Pharm API running on http://0.0.0.0:${PORT} (Turso/libSQL)`);
   });
 
-  const shutdown = async () => {
-    server.close();
-    await disconnectDatabase();
-    process.exit(0);
+  const shutdown = () => {
+    server.close(async () => {
+      await disconnectDatabase();
+      process.exit(0);
+    });
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

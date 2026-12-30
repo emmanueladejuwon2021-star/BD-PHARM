@@ -89,10 +89,22 @@ async function toggleFollowUser(req, res, next) {
       });
     } else {
       // Follow peer
-      await Follow.create({
-        follower: user._id,
-        following: targetUser._id
-      });
+      try {
+        await Follow.create({
+          follower: user._id,
+          following: targetUser._id
+        });
+      } catch (createErr) {
+        const msg = String(createErr?.message || '');
+        if (createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint')) {
+          return res.status(200).json({
+            success: true,
+            isFollowing: true,
+            message: 'Now following student.'
+          });
+        }
+        throw createErr;
+      }
 
       // Atomic increment on follower (+1 followingCount, +1 reputation point) and target (+1 followersCount)
       await Promise.all([

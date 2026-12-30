@@ -15,14 +15,14 @@ const {
   getUserFollowing,
   getFollowStatus
 } = require('../controllers/followController');
-const { requireAuth, requireVerified } = require('../middleware/authMiddleware');
+const { requireAuth, requireNotMuted, requireVerified } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 router.use(requireAuth, requireVerified);
 
 // Active student's profile
 router.get('/me', requireAuth, getMyProfile);
-router.patch('/me', requireAuth, updateMyProfile);
+router.patch('/me', requireAuth, requireNotMuted, updateMyProfile);
 router.get('/safety/list', requireAuth, getSafetyList);
 
 // Student directory

@@ -43,8 +43,19 @@ export default function WaitingListScreen({
   const onUserUpdatedRef = useRef(onUserUpdated);
   onUserUpdatedRef.current = onUserUpdated;
 
+  const statusReqIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      statusReqIdRef.current += 1;
+    };
+  }, []);
+
   const checkStatus = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
+    const reqId = ++statusReqIdRef.current;
     if (!silent) {
       setChecking(true);
       setError(null);
@@ -54,15 +65,18 @@ export default function WaitingListScreen({
         fetch('/api/verification/status', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
       ]);
+      if (!mountedRef.current || reqId !== statusReqIdRef.current) return;
 
       if (statusRes.ok) {
         const sData = await parseJsonResponse(statusRes);
+        if (!mountedRef.current || reqId !== statusReqIdRef.current) return;
         setStatusData(sData);
       } else if (!silent) {
         setError(`Could not refresh verification status (HTTP ${statusRes.status}). Please try again.`);
       }
       if (meRes.ok) {
         const mData = await parseJsonResponse(meRes);
+        if (!mountedRef.current || reqId !== statusReqIdRef.current) return;
         if (mData?.user && onUserUpdatedRef.current) {
           onUserUpdatedRef.current(mData.user);
         }
@@ -70,11 +84,11 @@ export default function WaitingListScreen({
         setError(`Could not refresh account status (HTTP ${meRes.status}). Please try again.`);
       }
     } catch (_) {
-      if (!silent) {
+      if (!silent && mountedRef.current && reqId === statusReqIdRef.current) {
         setError('Unable to refresh verification status right now. Please check your internet connection.');
       }
     } finally {
-      if (!silent) setChecking(false);
+      if (!silent && mountedRef.current && reqId === statusReqIdRef.current) setChecking(false);
     }
   }, [token]);
 

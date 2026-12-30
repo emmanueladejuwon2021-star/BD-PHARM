@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 export async function submitVerification(token, submissionData) {
@@ -9,11 +11,7 @@ export async function submitVerification(token, submissionData) {
     },
     body: JSON.stringify(submissionData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Verification submission failed');
-  }
-  return data;
+  return parseJsonResponse(res, 'Verification submission failed');
 }
 
 export async function getVerificationStatus(token) {
@@ -22,11 +20,7 @@ export async function getVerificationStatus(token) {
       Authorization: `Bearer ${token}`
     }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch verification status');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch verification status');
 }
 
 export async function listVerificationRequests(token, params = {}) {
@@ -37,11 +31,7 @@ export async function listVerificationRequests(token, params = {}) {
       Authorization: `Bearer ${token}`
     }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch verification requests');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch verification requests');
 }
 
 export async function reviewVerificationRequest(token, requestId, reviewData) {
@@ -53,9 +43,5 @@ export async function reviewVerificationRequest(token, requestId, reviewData) {
     },
     body: JSON.stringify(reviewData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to review verification request');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to review verification request');
 }

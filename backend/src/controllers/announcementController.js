@@ -88,13 +88,17 @@ async function createAnnouncement(req, res, next) {
           .slice(0, 10)
       : [];
 
+    const validTargetLevels = ['All Levels', '200L', '300L', '400L', '500L', '600L'];
+    const rawTargets = Array.isArray(targetLevels) ? targetLevels : [targetLevels];
+    const cleanedTargets = [...new Set(rawTargets.map((l) => String(l || '').trim()).filter((l) => validTargetLevels.includes(l)))];
+
     const announcement = new Announcement({
       title: title.trim(),
       content: content.trim(),
       category,
       priority,
       isPinned: !!isPinned,
-      targetLevels: Array.isArray(targetLevels) ? targetLevels : [targetLevels],
+      targetLevels: cleanedTargets.length > 0 ? cleanedTargets : ['All Levels'],
       author: user._id,
       officialRole: roleName,
       attachments: safeAttachments
@@ -105,7 +109,7 @@ async function createAnnouncement(req, res, next) {
 
     // Asynchronously dispatch broadcast notifications to target students
     try {
-      const studentQuery = { isSuspended: { $ne: true }, _id: { $ne: user._id } };
+      const studentQuery = { isSuspended: { $ne: true }, isDeleted: { $ne: true }, _id: { $ne: user._id } };
       const normalizedTargets = Array.isArray(saved.targetLevels) ? saved.targetLevels : [];
       if (!normalizedTargets.includes('All Levels') && normalizedTargets.length > 0) {
         studentQuery.level = { $in: normalizedTargets };
@@ -290,7 +294,10 @@ async function deleteAnnouncement(req, res, next) {
       });
     }
 
-    if (announcement.author.toString() !== user._id.toString() && user.role !== 'admin') {
+    const { hasRolePermission } = require('../services/systemSettingsService');
+    const isAdmin = user.role === 'admin' || user.isSuperAdmin;
+    const isAuthor = announcement.author.toString() === user._id.toString();
+    if (!isAdmin && !(isAuthor && (await hasRolePermission(user, 'announcements')))) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to delete this announcement.'
@@ -326,7 +333,10 @@ async function updateAnnouncement(req, res, next) {
       });
     }
 
-    if (announcement.author.toString() !== user._id.toString() && user.role !== 'admin') {
+    const { hasRolePermission } = require('../services/systemSettingsService');
+    const isAdmin = user.role === 'admin' || user.isSuperAdmin;
+    const isAuthor = announcement.author.toString() === user._id.toString();
+    if (!isAdmin && !(isAuthor && (await hasRolePermission(user, 'announcements')))) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to edit this announcement.'

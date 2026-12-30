@@ -75,6 +75,16 @@ export default function AccountSecurityCard({ token, user, onTokenUpdated }) {
       });
       await parseJsonResponse(res, 'Could not delete account.');
       try {
+        const { unsubscribeFromPush } = await import('../utils/pushClient');
+        await unsubscribeFromPush(token);
+      } catch (_) {}
+      if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter((k) => k.startsWith('bdpharm-')).map((k) => caches.delete(k)));
+        } catch (_) {}
+      }
+      try {
         localStorage.removeItem('pharmalink_token');
         localStorage.removeItem('pharmalink_user');
       } catch (_) {}

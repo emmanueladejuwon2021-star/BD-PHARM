@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -20,9 +22,7 @@ export async function fetchAnnouncements({ category, priority, level, pinned, q,
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch announcements');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch announcements');
 }
 
 export async function createAnnouncement(payload, { token } = {}) {
@@ -31,9 +31,7 @@ export async function createAnnouncement(payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to publish announcement');
-  return data;
+  return parseJsonResponse(res, 'Failed to publish announcement');
 }
 
 export async function togglePinAnnouncement(id, { token } = {}) {
@@ -41,9 +39,7 @@ export async function togglePinAnnouncement(id, { token } = {}) {
     method: 'POST',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to toggle pin');
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle pin');
 }
 
 export async function updateAnnouncement(id, payload, { token } = {}) {
@@ -52,9 +48,7 @@ export async function updateAnnouncement(id, payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update announcement');
-  return data;
+  return parseJsonResponse(res, 'Failed to update announcement');
 }
 
 export async function deleteAnnouncement(id, { token } = {}) {
@@ -62,7 +56,5 @@ export async function deleteAnnouncement(id, { token } = {}) {
     method: 'DELETE',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to delete announcement');
-  return data;
+  return parseJsonResponse(res, 'Failed to delete announcement');
 }

@@ -1,9 +1,10 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 export async function checkHealth() {
   const res = await fetch(`${API_BASE}/health`);
-  if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-  return res.json();
+  return parseJsonResponse(res, `HTTP error ${res.status}`);
 }
 
 export async function registerUser(userData) {
@@ -12,11 +13,7 @@ export async function registerUser(userData) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(userData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Registration failed');
-  }
-  return data;
+  return parseJsonResponse(res, 'Registration failed');
 }
 
 export async function loginUser(credentials) {
@@ -25,11 +22,7 @@ export async function loginUser(credentials) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(credentials)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Login failed');
-  }
-  return data;
+  return parseJsonResponse(res, 'Login failed');
 }
 
 export async function getMe(token) {
@@ -38,9 +31,5 @@ export async function getMe(token) {
       Authorization: `Bearer ${token}`
     }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch user session');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch user session');
 }

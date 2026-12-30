@@ -238,6 +238,8 @@ exports.updateTicket = async (req, res, next) => {
       updates.status = nextStatus;
       if (nextStatus === 'resolved' || nextStatus === 'closed') {
         updates.resolvedAt = new Date();
+      } else {
+        updates.resolvedAt = null;
       }
       notifyMessage = `Your support ticket "${ticket.subject}" is now marked ${nextStatus.replace('_', ' ')}.`;
     }

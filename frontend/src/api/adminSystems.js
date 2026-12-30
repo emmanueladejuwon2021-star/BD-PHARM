@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api/admin';
 
 function headers(token) {
@@ -9,9 +11,7 @@ function headers(token) {
 
 async function reqJson(url, options, fallbackMsg) {
   const res = await fetch(url, options);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || fallbackMsg);
-  return data;
+  return parseJsonResponse(res, fallbackMsg);
 }
 
 // Content Moderation

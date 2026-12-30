@@ -28,6 +28,9 @@ function sanitizePopulatedDoc(table, refData, selectSpec) {
   delete refData.password;
   delete refData.passwordResetToken;
   delete refData.passwordResetExpires;
+  if (table === 'users') {
+    delete refData.refreshToken;
+  }
   if (selectSpec && typeof selectSpec === 'string' && selectSpec.trim()) {
     const tokens = selectSpec.trim().split(/\s+/).filter(Boolean);
     const hasInclude = tokens.some((t) => !t.startsWith('-'));
@@ -45,8 +48,6 @@ function sanitizePopulatedDoc(table, refData, selectSpec) {
         delete refData[token.slice(1)];
       }
     }
-  } else if (table === 'users') {
-    delete refData.refreshToken;
   }
   return refData;
 }
@@ -245,8 +246,13 @@ class TursoQuery {
       const entries = Object.entries(this._sort);
       rows.sort((a, b) => {
         for (const [field, dir] of entries) {
-          const av = getFieldValue(a, field) ?? '';
-          const bv = getFieldValue(b, field) ?? '';
+          const rawA = getFieldValue(a, field);
+          const rawB = getFieldValue(b, field);
+          if (rawA === rawB) continue;
+          if (rawA === undefined || rawA === null) return dir < 0 ? 1 : -1;
+          if (rawB === undefined || rawB === null) return dir < 0 ? -1 : 1;
+          const av = toComparable(rawA);
+          const bv = toComparable(rawB);
           if (av < bv) return dir < 0 ? 1 : -1;
           if (av > bv) return dir < 0 ? -1 : 1;
         }
@@ -332,6 +338,7 @@ function createTursoModel(tableName, options = {}) {
   Model.find = (filter = {}) => new TursoQuery(async () => (await allRows()).filter((d) => matchesFilter(d, filter)));
   Model.findOne = (filter = {}) => new TursoQuery(async () => (await allRows()).find((d) => matchesFilter(d, filter)) || null);
   Model.findById = (id) => new TursoQuery(async () => {
+    if (id === null || id === undefined || id === '') return null;
     const res = await db().execute({ sql: `SELECT id, data, created_at, updated_at FROM ${tableName} WHERE id = ?`, args: [String(id)] });
     return res.rows[0] ? hydrate(res.rows[0]) : null;
   });
@@ -402,10 +409,28 @@ function createTursoModel(tableName, options = {}) {
     const existing = await Model.findOne(filter);
     if (!existing) {
       if (opts.upsert) {
-        const base = { ...filter, ...(update.$set || update) };
-        delete base.$inc;
-        delete base.$unset;
-        if (update.$inc && typeof update.$inc === 'object') {
+        const base = {};
+        if (filter && typeof filter === 'object') {
+          for (const [k, v] of Object.entries(filter)) {
+            if (k.startsWith('$')) continue;
+            if (v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date) && !(v instanceof RegExp)) {
+              if (Object.keys(v).some((sk) => sk.startsWith('$'))) continue;
+            }
+            if (k.includes('.')) setNested(base, k, v);
+            else base[k] = v;
+          }
+        }
+        const topPatch = update && typeof update === 'object' ? { ...update } : {};
+        delete topPatch.$set;
+        delete topPatch.$inc;
+        delete topPatch.$unset;
+        const setPatch = update?.$set && typeof update.$set === 'object' ? update.$set : {};
+        for (const [k, v] of Object.entries({ ...topPatch, ...setPatch })) {
+          if (k.startsWith('$')) continue;
+          if (k.includes('.')) setNested(base, k, v);
+          else base[k] = v;
+        }
+        if (update?.$inc && typeof update.$inc === 'object') {
           for (const [k, v] of Object.entries(update.$inc)) {
             const curVal = k.includes('.') ? getNested(base, k) : base[k];
             const newVal = (Number(curVal) || 0) + Number(v);
@@ -494,8 +519,13 @@ function createTursoModel(tableName, options = {}) {
         const entries = Object.entries(stage.$sort);
         docs.sort((a, b) => {
           for (const [field, dir] of entries) {
-            const av = getFieldValue(a, field) ?? '';
-            const bv = getFieldValue(b, field) ?? '';
+            const rawA = getFieldValue(a, field);
+            const rawB = getFieldValue(b, field);
+            if (rawA === rawB) continue;
+            if (rawA === undefined || rawA === null) return dir < 0 ? 1 : -1;
+            if (rawB === undefined || rawB === null) return dir < 0 ? -1 : 1;
+            const av = toComparable(rawA);
+            const bv = toComparable(rawB);
             if (av < bv) return dir < 0 ? 1 : -1;
             if (av > bv) return dir < 0 ? -1 : 1;
           }

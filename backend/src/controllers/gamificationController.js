@@ -4,12 +4,14 @@ const { getTotalPoints, BADGES } = require('../services/pointsService');
 
 const LEVELS = ['200L', '300L', '400L', '500L', '600L'];
 
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
+
 function startOfWeek(d = new Date()) {
-  const s = new Date(d);
-  const day = (s.getUTCDay() + 6) % 7; // Monday start
-  s.setUTCHours(0, 0, 0, 0);
-  s.setUTCDate(s.getUTCDate() - day);
-  return s;
+  const lagos = new Date(d.getTime() + LAGOS_OFFSET_MS);
+  const day = (lagos.getUTCDay() + 6) % 7; // Monday start in Africa/Lagos
+  lagos.setUTCHours(0, 0, 0, 0);
+  lagos.setUTCDate(lagos.getUTCDate() - day);
+  return new Date(lagos.getTime() - LAGOS_OFFSET_MS);
 }
 
 async function getMyGamification(req, res, next) {

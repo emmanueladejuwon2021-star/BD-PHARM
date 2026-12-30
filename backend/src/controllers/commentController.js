@@ -154,11 +154,39 @@ async function getComments(req, res, next) {
       });
     }
 
-    const comments = await Comment.find({ post: postId })
-      .sort({ createdAt: 1 })
-      .populate('author', 'fullName level department verificationStatus role avatar');
-
     const currentUserId = req.user ? req.user._id : null;
+    const myIdStr = currentUserId ? String(currentUserId) : '';
+    const myBlocked = new Set(Array.isArray(req.user?.blockedUsers) ? req.user.blockedUsers.map(String) : []);
+    if (currentUserId && post.author) {
+      const postAuthorId = String(typeof post.author === 'object' ? post.author._id : post.author);
+      if (postAuthorId && postAuthorId !== myIdStr) {
+        const postAuthorDoc = await User.findById(postAuthorId).select('blockedUsers');
+        const authorBlocked = Array.isArray(postAuthorDoc?.blockedUsers) ? postAuthorDoc.blockedUsers.map(String) : [];
+        if (myBlocked.has(postAuthorId) || authorBlocked.includes(myIdStr)) {
+          return res.status(404).json({
+            success: false,
+            message: 'Post not found.'
+          });
+        }
+      }
+    }
+
+    const rawComments = await Comment.find({ post: postId })
+      .sort({ createdAt: 1 })
+      .populate('author', 'fullName level department verificationStatus role avatar blockedUsers');
+    const comments = currentUserId
+      ? rawComments.filter((c) => {
+          if (!c.author || typeof c.author !== 'object') return true;
+          const aid = String(c.author._id || c.author.id || '');
+          if (!aid || aid === myIdStr) {
+            delete c.author.blockedUsers;
+            return true;
+          }
+          const theirBlocked = Array.isArray(c.author.blockedUsers) ? c.author.blockedUsers.map(String) : [];
+          delete c.author.blockedUsers;
+          return !myBlocked.has(aid) && !theirBlocked.includes(myIdStr);
+        })
+      : rawComments;
     let likedCommentIds = new Set();
     if (currentUserId && comments.length > 0) {
       const commentIds = comments.map((c) => c._id);
@@ -223,6 +251,17 @@ async function updateComment(req, res, next) {
       });
     }
 
+    const { getSystemSettings, evaluateAutoMod } = require('../services/systemSettingsService');
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const settings = await getSystemSettings();
+      if (settings.postingFreeze) {
+        return res.status(503).json({
+          success: false,
+          message: 'Community commenting is temporarily paused by administration.'
+        });
+      }
+    }
+
     const { content } = req.body;
     if (!content || typeof content !== 'string' || content.trim().length === 0) {
       return res.status(400).json({
@@ -236,6 +275,16 @@ async function updateComment(req, res, next) {
         success: false,
         message: 'Comment cannot exceed 1000 characters.'
       });
+    }
+
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const modCheck = await evaluateAutoMod(content);
+      if (modCheck.flagged) {
+        return res.status(400).json({
+          success: false,
+          message: `Comment blocked by automated moderation: ${modCheck.reasons.join('; ')}`
+        });
+      }
     }
 
     comment.content = content.trim();
@@ -284,6 +333,33 @@ async function deleteComment(req, res, next) {
 
     comment.isDeleted = true;
     await comment.save();
+
+    // Reverse creation points so create-then-delete cannot farm points
+    const authorId = comment.author && typeof comment.author === 'object' ? comment.author._id : comment.author;
+    if (authorId) {
+      const authorDoc = await User.findById(authorId);
+      if (authorDoc) {
+        await User.findByIdAndUpdate(authorId, {
+          $set: { 'stats.reputationPoints': Math.max(0, (Number(authorDoc.stats?.reputationPoints) || 0) - 2) }
+        });
+      }
+      try {
+        const PointTransaction = require('../models/PointTransaction');
+        const createdTx = await PointTransaction.findOne({
+          user: String(authorId),
+          dedupeKey: `comment_created:${comment._id}`
+        });
+        if (createdTx) {
+          await PointTransaction.create({
+            user: String(authorId),
+            action: 'comment_deleted_reversal',
+            points: -Math.abs(Number(createdTx.points) || 2),
+            dedupeKey: `comment_deleted:${comment._id}`,
+            meta: { commentId: String(comment._id) }
+          });
+        }
+      } catch (_) {}
+    }
 
     // Decrement post replies count (clamped >= 0)
     const parentPost = await Post.findById(postId);

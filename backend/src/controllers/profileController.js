@@ -199,7 +199,7 @@ async function listStudentDirectory(req, res, next) {
   try {
     const { level, department, search, page = 1, limit = 20 } = req.query;
 
-    const query = {};
+    const query = { isSuspended: { $ne: true }, isDeleted: { $ne: true } };
 
     if (level && isValidLevel(level)) {
       query.level = level;
@@ -221,13 +221,19 @@ async function listStudentDirectory(req, res, next) {
     const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    const [students, total] = await Promise.all([
-      User.find(query)
-        .sort({ level: 1, fullName: 1 })
-        .skip(skip)
-        .limit(limitNum),
-      User.countDocuments(query)
-    ]);
+    const allStudents = await User.find(query).sort({ level: 1, fullName: 1 });
+    const meId = req.user ? String(req.user._id) : '';
+    const myBlocked = new Set((req.user?.blockedUsers || []).map(String));
+    const visibleStudents = req.user
+      ? allStudents.filter((s) => {
+          const sid = String(s._id);
+          if (myBlocked.has(sid)) return false;
+          const theirBlocked = Array.isArray(s.blockedUsers) ? s.blockedUsers.map(String) : [];
+          return !theirBlocked.includes(meId);
+        })
+      : allStudents;
+    const total = visibleStudents.length;
+    const students = visibleStudents.slice(skip, skip + limitNum);
 
     const publicProfiles = students.map((s) => s.toPublicProfile());
 
@@ -417,8 +423,13 @@ async function toggleBlockUser(req, res, next) {
         }
       } catch (_) {}
     }
+    const { getTursoClient } = require('../config/turso');
+    const nowIso = new Date().toISOString();
+    await getTursoClient().execute({
+      sql: `UPDATE users SET data = json_set(data, '$.blockedUsers', json(?)), updated_at = ? WHERE id = ?`,
+      args: [JSON.stringify(blocked), nowIso, String(me._id)]
+    });
     me.blockedUsers = blocked;
-    await me.save({ validateBeforeSave: false });
 
     return res.status(200).json({
       success: true,

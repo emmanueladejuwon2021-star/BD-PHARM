@@ -1,14 +1,12 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 export async function getMyProfile(token) {
   const res = await fetch(`${API_BASE}/profile/me`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch profile');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch profile');
 }
 
 export async function updateMyProfile(token, profileData) {
@@ -20,22 +18,14 @@ export async function updateMyProfile(token, profileData) {
     },
     body: JSON.stringify(profileData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to update profile');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to update profile');
 }
 
 export async function getUserProfile(token, userId) {
   const res = await fetch(`${API_BASE}/profile/${userId}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch student profile');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch student profile');
 }
 
 export async function listStudentDirectory(token, filters = {}) {
@@ -52,11 +42,7 @@ export async function listStudentDirectory(token, filters = {}) {
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch student directory');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch student directory');
 }
 
 export async function toggleFollowUser(token, userId) {
@@ -67,44 +53,28 @@ export async function toggleFollowUser(token, userId) {
       Authorization: `Bearer ${token}`
     }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to toggle follow');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle follow');
 }
 
 export async function fetchFollowers(token, userId) {
   const res = await fetch(`${API_BASE}/profile/${userId}/followers`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch followers');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch followers');
 }
 
 export async function fetchFollowing(token, userId) {
   const res = await fetch(`${API_BASE}/profile/${userId}/following`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch following');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch following');
 }
 
 export async function fetchFollowStatus(token, userId) {
   const res = await fetch(`${API_BASE}/profile/${userId}/follow-status`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch follow status');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch follow status');
 }
 
 export async function fetchUserPosts(token, userId, { tab = 'posts', mediaOnly = false, page = 1, limit = 20 } = {}) {
@@ -115,11 +85,7 @@ export async function fetchUserPosts(token, userId, { tab = 'posts', mediaOnly =
   const res = await fetch(`${API_BASE}/profile/${userId}/posts?${params.toString()}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to load user posts');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to load user posts');
 }
 
 export async function toggleBlockUser(token, userId) {
@@ -127,9 +93,7 @@ export async function toggleBlockUser(token, userId) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update block status');
-  return data;
+  return parseJsonResponse(res, 'Failed to update block status');
 }
 
 export async function toggleMuteUser(token, userId) {
@@ -137,16 +101,12 @@ export async function toggleMuteUser(token, userId) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update mute status');
-  return data;
+  return parseJsonResponse(res, 'Failed to update mute status');
 }
 
 export async function fetchSafetyList(token) {
   const res = await fetch(`${API_BASE}/profile/safety/list`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to load blocked/muted list');
-  return data;
+  return parseJsonResponse(res, 'Failed to load blocked/muted list');
 }

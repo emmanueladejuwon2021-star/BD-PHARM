@@ -122,6 +122,7 @@ async function globalSearch(req, res, next) {
     if (type === 'all' || type === 'students') {
       const studentFilter = {
         isSuspended: { $ne: true },
+        isDeleted: { $ne: true },
         $or: [
           { fullName: safeRegex },
           { matricNumber: safeRegex, 'privacy.showMatricNumber': true }
@@ -131,9 +132,18 @@ async function globalSearch(req, res, next) {
       if (level) studentFilter.level = level;
       if (department) studentFilter.department = department.toUpperCase();
 
-      const matchedStudents = await User.find(studentFilter)
+      const meId = String(req.user?._id || '');
+      const myBlocked = new Set((req.user?.blockedUsers || []).map(String));
+      const matchedStudents = (await User.find(studentFilter)
         .sort({ 'stats.reputationPoints': -1, fullName: 1 })
-        .limit(parsedLimit);
+        .limit(parsedLimit * 2))
+        .filter((u) => {
+          const uid = String(u._id);
+          if (myBlocked.has(uid)) return false;
+          const theirBlocked = Array.isArray(u.blockedUsers) ? u.blockedUsers.map(String) : [];
+          return !theirBlocked.includes(meId);
+        })
+        .slice(0, parsedLimit);
 
       results.students = matchedStudents.map((u) => u.toPublicProfile());
     }

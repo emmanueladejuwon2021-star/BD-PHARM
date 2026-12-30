@@ -441,32 +441,42 @@ export default function PeerProfileModal({
           {/* Social links (if public) */}
           {hasSocials && (
             <div className="x-profile-socials">
-              {socialLinks.twitter && (() => {
-                const raw = String(socialLinks.twitter).trim();
-                const href = /^https?:\/\//i.test(raw) ? raw : /^(javascript|data|vbscript):/i.test(raw) ? '' : `https://x.com/${raw.replace(/^@/, '')}`;
-                return href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink size={12} /> X / Twitter
-                  </a>
-                ) : null;
-              })()}
-              {socialLinks.linkedin && (() => {
-                const raw = String(socialLinks.linkedin).trim();
-                const href = /^https?:\/\//i.test(raw) ? raw : /^(javascript|data|vbscript):/i.test(raw) ? '' : `https://${raw}`;
-                return href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink size={12} /> LinkedIn
-                  </a>
-                ) : null;
-              })()}
-              {socialLinks.github && (() => {
-                const raw = String(socialLinks.github).trim();
-                const href = /^https?:\/\//i.test(raw) ? raw : /^(javascript|data|vbscript):/i.test(raw) ? '' : `https://github.com/${raw.replace(/^@/, '')}`;
-                return href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink size={12} /> GitHub
-                  </a>
-                ) : null;
+              {(() => {
+                const safeSocialHref = (rawVal, basePrefix = 'https://', stripAt = false) => {
+                  const raw = String(rawVal || '').trim();
+                  if (!raw) return '';
+                  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(raw)
+                    ? raw
+                    : `${basePrefix}${stripAt ? raw.replace(/^@/, '') : raw}`;
+                  try {
+                    const parsed = new URL(candidate);
+                    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+                  } catch {
+                    return '';
+                  }
+                };
+                const twitterHref = socialLinks.twitter ? safeSocialHref(socialLinks.twitter, 'https://x.com/', true) : '';
+                const linkedinHref = socialLinks.linkedin ? safeSocialHref(socialLinks.linkedin, 'https://', false) : '';
+                const githubHref = socialLinks.github ? safeSocialHref(socialLinks.github, 'https://github.com/', true) : '';
+                return (
+                  <>
+                    {twitterHref && (
+                      <a href={twitterHref} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={12} /> X / Twitter
+                      </a>
+                    )}
+                    {linkedinHref && (
+                      <a href={linkedinHref} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={12} /> LinkedIn
+                      </a>
+                    )}
+                    {githubHref && (
+                      <a href={githubHref} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={12} /> GitHub
+                      </a>
+                    )}
+                  </>
+                );
               })()}
             </div>
           )}

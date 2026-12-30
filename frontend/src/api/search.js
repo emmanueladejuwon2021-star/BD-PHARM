@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -19,9 +21,5 @@ export async function searchAll(query, { type = 'all', level, department, limit 
     headers: getAuthHeaders(token)
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Search failed');
-  }
-  return data;
+  return parseJsonResponse(res, 'Search failed');
 }

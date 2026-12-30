@@ -740,14 +740,19 @@ async function adjustUserPoints(req, res, next) {
     }
     const target = await User.findById(userId);
     if (!target || target.isDeleted) return res.status(404).json({ success: false, message: 'User not found.' });
-    const dedupeKey = `admin_adjust:${req.user._id}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
-    await PointTransaction.create({
-      user: target._id,
-      action: delta > 0 ? 'admin_bonus' : 'admin_penalty',
-      points: delta,
-      reason: String(reason || 'Adjusted by admin').trim(),
-      dedupeKey
-    });
+    const { getTotalPoints } = require('../services/pointsService');
+    const currentLedger = await getTotalPoints(target._id);
+    const appliedDelta = delta < 0 ? Math.max(delta, -Math.max(0, Number(currentLedger) || 0)) : delta;
+    if (appliedDelta !== 0) {
+      const dedupeKey = `admin_adjust:${req.user._id}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
+      await PointTransaction.create({
+        user: target._id,
+        action: appliedDelta > 0 ? 'admin_bonus' : 'admin_penalty',
+        points: appliedDelta,
+        reason: String(reason || 'Adjusted by admin').trim(),
+        dedupeKey
+      });
+    }
     const nextRep = Math.max(0, (Number(target.stats?.reputationPoints) || 0) + delta);
     const nowIso = new Date().toISOString();
     const db = getTursoClient();

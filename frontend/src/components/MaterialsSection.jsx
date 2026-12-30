@@ -62,13 +62,26 @@ const ACCEPTED_FILE_TYPES = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jp
 function isSafeOpenUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/uploads/')) return true;
+  if (trimmed.startsWith('/uploads/')) {
+    return !trimmed.includes('..') && /^\/uploads\/[A-Za-z0-9._/%-]+$/.test(trimmed);
+  }
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
+}
+
+function isInlinePdfMaterialUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return true;
+  return (
+    trimmed.startsWith('/uploads/') &&
+    !trimmed.includes('..') &&
+    /\.pdf(\?|#|$)/i.test(trimmed)
+  );
 }
 
 function getEffectiveSourceType(material) {
@@ -1860,7 +1873,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                 const urlStr = String(viewingMaterial.fileUrl || '');
                 const mime = String(viewingMaterial.mimeType || '').toLowerCase();
                 const isImage = mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)(\?|#|$)/i.test(urlStr);
-                const isPdf = mime === 'application/pdf' || /\.pdf(\?|#|$)/i.test(urlStr);
+                const isPdf = isInlinePdfMaterialUrl(urlStr);
                 if (isImage) {
                   return (
                     <div
@@ -1897,6 +1910,7 @@ export default function MaterialsSection({ user, token, onSelectUploader = null 
                         <iframe
                           src={urlStr}
                           title={viewingMaterial.title || 'PDF preview'}
+                          referrerPolicy="no-referrer"
                           style={{ width: '100%', height: '100%', border: 'none' }}
                         />
                       </div>

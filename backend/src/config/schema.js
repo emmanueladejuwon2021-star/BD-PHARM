@@ -174,8 +174,8 @@ async function initializeTursoSchema(db) {
   for (const idxSql of expressionIndexes) {
     try {
       await db.execute(idxSql);
-    } catch (_) {
-      // Non-fatal: continue if engine/version does not support a specific expression index or existing dupes exist
+    } catch (err) {
+      console.warn('[Turso Schema] Could not ensure index:', idxSql.slice(0, 80), err?.message || err);
     }
   }
 }

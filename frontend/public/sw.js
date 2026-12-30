@@ -24,7 +24,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
 
   event.respondWith(
     fetch(req)
@@ -95,10 +95,14 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windowClients) {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
           client.focus();
+          if (typeof client.postMessage === 'function') {
+            client.postMessage({ type: 'BDPHARM_NAVIGATE', url: targetUrl });
+            return undefined;
+          }
           if ('navigate' in client) {
             return client.navigate(targetUrl).catch(() => {});
           }
-          return client.postMessage({ type: 'BDPHARM_NAVIGATE', url: targetUrl });
+          return undefined;
         }
       }
       if (self.clients.openWindow) {

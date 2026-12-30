@@ -57,8 +57,10 @@ async function toggleLikePost(req, res, next) {
         { new: true }
       );
 
-      // Decrement author reputation points (clamped >= 0)
-      await decrementReputationClamped(post.author, 1);
+      // Decrement author reputation points (clamped >= 0), matching non-self award guard
+      if (String(post.author) !== String(user._id)) {
+        await decrementReputationClamped(post.author, 1);
+      }
 
       return res.status(200).json({
         success: true,
@@ -163,7 +165,9 @@ async function toggleLikeComment(req, res, next) {
         { new: true }
       );
 
-      await decrementReputationClamped(comment.author, 1);
+      if (String(comment.author) !== String(user._id)) {
+        await decrementReputationClamped(comment.author, 1);
+      }
 
       return res.status(200).json({
         success: true,
@@ -259,7 +263,9 @@ async function toggleReLinkPost(req, res, next) {
         { new: true }
       );
 
-      await decrementReputationClamped(post.author, 1);
+      if (String(post.author) !== String(user._id)) {
+        await decrementReputationClamped(post.author, 1);
+      }
 
       return res.status(200).json({
         success: true,
@@ -268,10 +274,23 @@ async function toggleReLinkPost(req, res, next) {
         message: 'Post removed from your re-links.'
       });
     } else {
-      await ReLink.create({
-        user: user._id,
-        post: id
-      });
+      try {
+        await ReLink.create({
+          user: user._id,
+          post: id
+        });
+      } catch (createErr) {
+        const msg = String(createErr?.message || '');
+        if (createErr?.code === 'SQLITE_CONSTRAINT' || msg.includes('UNIQUE constraint')) {
+          return res.status(200).json({
+            success: true,
+            relinked: true,
+            reLinksCount: Math.max(0, Number(post.reLinksCount) || 0),
+            message: 'Post re-linked to your network!'
+          });
+        }
+        throw createErr;
+      }
       const updatedPost = await Post.findByIdAndUpdate(
         id,
         { $inc: { reLinksCount: 1 } },

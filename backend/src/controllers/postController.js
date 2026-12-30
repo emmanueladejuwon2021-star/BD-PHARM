@@ -482,7 +482,7 @@ async function getPostById(req, res, next) {
     const { id } = req.params;
 
     const post = await Post.findOne({ _id: id, isDeleted: false })
-      .populate('author', 'fullName level department verificationStatus role avatar matricNumber isSuperAdmin privacy');
+      .populate('author', 'fullName level department verificationStatus role avatar matricNumber privacy blockedUsers');
 
     if (!post) {
       return res.status(404).json({
@@ -492,6 +492,20 @@ async function getPostById(req, res, next) {
     }
 
     const currentUserId = req.user ? req.user._id : null;
+    if (currentUserId && post.author && typeof post.author === 'object') {
+      const myIdStr = String(currentUserId);
+      const authorIdStr = String(post.author._id || post.author.id || '');
+      const myBlocked = Array.isArray(req.user?.blockedUsers) ? req.user.blockedUsers.map(String) : [];
+      const theirBlocked = Array.isArray(post.author.blockedUsers) ? post.author.blockedUsers.map(String) : [];
+      if (authorIdStr && authorIdStr !== myIdStr && (myBlocked.includes(authorIdStr) || theirBlocked.includes(myIdStr))) {
+        return res.status(404).json({
+          success: false,
+          message: 'Post not found.'
+        });
+      }
+      delete post.author.blockedUsers;
+    }
+
     const shouldTrackView = req.query.trackView !== '0' && req.query.trackView !== 'false';
     const { viewsCount: exactViews } = await recordUniquePostView(
       id,
@@ -554,6 +568,17 @@ async function updatePost(req, res, next) {
       });
     }
 
+    const { getSystemSettings, evaluateAutoMod } = require('../services/systemSettingsService');
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      const settings = await getSystemSettings();
+      if (settings.postingFreeze) {
+        return res.status(503).json({
+          success: false,
+          message: 'Community posting is temporarily paused by administration.'
+        });
+      }
+    }
+
     const { title, content, category, level, department, courseCode, tags, media } = req.body;
 
     if (media !== undefined) {
@@ -578,6 +603,16 @@ async function updatePost(req, res, next) {
 
     if (title !== undefined) {
       post.title = typeof title === 'string' ? title.trim() : '';
+    }
+
+    if (user.role !== 'admin' && !user.isSuperAdmin && (content !== undefined || title !== undefined)) {
+      const modCheck = await evaluateAutoMod(`${post.title || ''} ${post.content || ''}`);
+      if (modCheck.flagged) {
+        return res.status(400).json({
+          success: false,
+          message: `Post blocked by automated moderation: ${modCheck.reasons.join('; ')}`
+        });
+      }
     }
 
     if (category !== undefined) {
@@ -707,14 +742,34 @@ async function deletePost(req, res, next) {
     }
     await post.save();
 
-    // Decrement author post count (prevent negative)
+    // Decrement author post count and reverse creation points (prevent negative / farming)
     const authorId = post.author && typeof post.author === 'object' ? post.author._id : post.author;
     const authorDoc = await User.findById(authorId);
     if (authorDoc) {
       const currentCount = Number(authorDoc.stats?.postsCount) || 0;
+      const currentRep = Number(authorDoc.stats?.reputationPoints) || 0;
       await User.findByIdAndUpdate(authorId, {
-        $set: { 'stats.postsCount': Math.max(0, currentCount - 1) }
+        $set: {
+          'stats.postsCount': Math.max(0, currentCount - 1),
+          'stats.reputationPoints': Math.max(0, currentRep - 5)
+        }
       });
+      try {
+        const PointTransaction = require('../models/PointTransaction');
+        const createdTx = await PointTransaction.findOne({
+          user: String(authorId),
+          dedupeKey: `post_created:${post._id}`
+        });
+        if (createdTx) {
+          await PointTransaction.create({
+            user: String(authorId),
+            action: 'post_deleted_reversal',
+            points: -Math.abs(Number(createdTx.points) || 5),
+            dedupeKey: `post_deleted:${post._id}`,
+            meta: { postId: String(post._id) }
+          });
+        }
+      } catch (_) {}
     }
 
     // Notify poster and log audit entry when removed by admin/super-admin

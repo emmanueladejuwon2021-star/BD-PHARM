@@ -87,7 +87,9 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
       });
       setLabel('');
       setSuccessMsg('One-time invite link generated! Send it securely - it works only once.');
-      setInvites((prev) => [data.invite, ...prev]);
+      if (data?.invite) {
+        setInvites((prev) => [data.invite, ...prev]);
+      }
     } catch (err) {
       setError(err.message || 'Failed to generate invite link.');
     } finally {
@@ -103,7 +105,9 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
     setSuccessMsg('');
     try {
       const data = await revokeAdminInvite(id, { token });
-      setInvites((prev) => prev.map((inv) => (inv._id === id ? data.invite : inv)));
+      if (data?.invite) {
+        setInvites((prev) => prev.map((inv) => (inv._id === id ? data.invite : inv)));
+      }
       setSuccessMsg('Invite link revoked.');
     } catch (err) {
       setSuccessMsg('');
@@ -122,8 +126,9 @@ export default function AdminInvitesPanel({ token, isPreview = false }) {
         input.value = url;
         document.body.appendChild(input);
         input.select();
-        document.execCommand('copy');
+        const ok = document.execCommand('copy');
         document.body.removeChild(input);
+        if (!ok) throw new Error('Copy failed');
       }
       setCopied(true);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);

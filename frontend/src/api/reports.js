@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -12,9 +14,7 @@ export async function submitReport(payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to submit report');
-  return data;
+  return parseJsonResponse(res, 'Failed to submit report');
 }
 
 export async function fetchReportsQueue({ status = 'pending', contentType, token } = {}) {
@@ -26,9 +26,7 @@ export async function fetchReportsQueue({ status = 'pending', contentType, token
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch reports');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch reports');
 }
 
 export async function resolveReport(id, payload, { token } = {}) {
@@ -37,9 +35,7 @@ export async function resolveReport(id, payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to resolve report');
-  return data;
+  return parseJsonResponse(res, 'Failed to resolve report');
 }
 
 export async function bulkResolveReports(ids, { status = 'dismissed', resolutionAction = 'none', token } = {}) {
@@ -48,7 +44,5 @@ export async function bulkResolveReports(ids, { status = 'dismissed', resolution
     headers: getAuthHeaders(token),
     body: JSON.stringify({ ids, status, resolutionAction })
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Bulk report action failed');
-  return data;
+  return parseJsonResponse(res, 'Bulk report action failed');
 }

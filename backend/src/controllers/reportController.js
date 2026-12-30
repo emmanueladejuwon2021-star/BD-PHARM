@@ -257,12 +257,21 @@ async function resolveReport(req, res, next) {
         });
       }
     } else {
+      const isReopen = status === 'pending';
       await db.execute({
         sql: `UPDATE reports
               SET data = json_set(data, '$.status', ?, '$.resolutionAction', ?, '$.resolutionNotes', ?, '$.resolvedBy', ?, '$.resolvedAt', ?),
                   updated_at = ?
               WHERE id = ?`,
-        args: [status, resolutionAction, cleanNotes, String(moderator._id), nowIso, nowIso, String(report._id)]
+        args: [
+          status,
+          resolutionAction,
+          cleanNotes,
+          isReopen ? null : String(moderator._id),
+          isReopen ? null : nowIso,
+          nowIso,
+          String(report._id)
+        ]
       });
     }
 
@@ -286,6 +295,13 @@ async function resolveReport(req, res, next) {
                 $set: { 'stats.postsCount': Math.max(0, (Number(authorDoc.stats?.postsCount) || 0) - 1) }
               });
             }
+            const { sendNotification } = require('./notificationController');
+            await sendNotification({
+              recipient: authorId,
+              sender: moderator._id,
+              type: 'post_removed',
+              message: `Your post was removed after review. Reason: ${deleteReason}`
+            }).catch(() => {});
           }
         }
       } else if (report.contentType === 'comment') {
@@ -298,12 +314,24 @@ async function resolveReport(req, res, next) {
                   WHERE id = ? AND COALESCE(json_extract(data, '$.isDeleted'), 0) != 1`,
             args: [nowIso, String(moderator._id), deleteReason, nowIso, String(comment._id)]
           });
-          if ((claim.rowsAffected || 0) === 1 && comment.post) {
-            const parentPost = await Post.findById(comment.post);
-            if (parentPost) {
-              await Post.findByIdAndUpdate(comment.post, {
-                $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
-              });
+          if ((claim.rowsAffected || 0) === 1) {
+            if (comment.post) {
+              const parentPost = await Post.findById(comment.post);
+              if (parentPost) {
+                await Post.findByIdAndUpdate(comment.post, {
+                  $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
+                });
+              }
+            }
+            if (comment.author) {
+              const authorId = typeof comment.author === 'object' ? comment.author._id : comment.author;
+              const { sendNotification } = require('./notificationController');
+              await sendNotification({
+                recipient: authorId,
+                sender: moderator._id,
+                type: 'announcement',
+                message: `Your comment was removed after review. Reason: ${deleteReason}`
+              }).catch(() => {});
             }
           }
         }
@@ -325,6 +353,13 @@ async function resolveReport(req, res, next) {
                 $set: { 'stats.materialsCount': Math.max(0, (Number(uploaderDoc.stats?.materialsCount) || 0) - 1) }
               });
             }
+            const { sendNotification } = require('./notificationController');
+            await sendNotification({
+              recipient: uploaderId,
+              sender: moderator._id,
+              type: 'announcement',
+              message: `Your uploaded material was removed after review. Reason: ${deleteReason}`
+            }).catch(() => {});
           }
         }
       }

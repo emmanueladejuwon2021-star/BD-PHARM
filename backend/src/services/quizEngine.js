@@ -19,6 +19,8 @@ function isValidDateKey(key) {
   return new Date(ts).toISOString().slice(0, 10) === key;
 }
 
+const crypto = require('crypto');
+
 /** Validate admin-authored questions. Returns { error } or { questions }. */
 function validateQuestions(raw, { min = 1, max = 20 } = {}) {
   if (!Array.isArray(raw) || raw.length < min || raw.length > max) {
@@ -40,7 +42,9 @@ function validateQuestions(raw, { min = 1, max = 20 } = {}) {
     if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= options.length) {
       return { error: `Question ${i + 1}: correctIndex must point to an option.` };
     }
+    const id = typeof q._id === 'string' && q._id.trim() ? q._id.trim() : crypto.randomUUID();
     questions.push({
+      _id: id,
       text,
       options,
       correctIndex: q.correctIndex,

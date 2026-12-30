@@ -348,7 +348,7 @@ async function answerQuestion(req, res, next) {
     }
 
     if (String(q.authorId) !== String(req.user._id || req.user.id)) {
-      await awardPoints(req.user._id, 'hub_qa_answered', { targetId: `qa_ans:${answer.id}`, points: 3 });
+      await awardPoints(req.user._id, 'hub_qa_answered', { targetId: `qa_ans:${q._id}:${req.user._id || req.user.id}`, points: 3 });
     }
     appCache.del('engagement:classBattle');
 

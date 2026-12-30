@@ -357,7 +357,8 @@ async function getMessages(req, res, next) {
       ).catch(() => {});
     }
 
-    const peerTypingAt = conv.typing?.[peerId] ? new Date(conv.typing[peerId]).getTime() : 0;
+    const blockedBetween = isMutuallyBlocked(me, peer);
+    const peerTypingAt = !blockedBetween && conv.typing?.[peerId] ? new Date(conv.typing[peerId]).getTime() : 0;
     const peerTyping = Boolean(peerTypingAt && Date.now() - peerTypingAt < 7000);
 
     return res.status(200).json({
@@ -563,10 +564,21 @@ async function deleteMessage(req, res, next) {
         }
       }
     } else {
-      const deletedFor = new Set((msg.deletedFor || []).map(String));
-      deletedFor.add(meId);
-      msg.deletedFor = Array.from(deletedFor);
-      await msg.save();
+      const nowIso = new Date().toISOString();
+      await getTursoClient().execute({
+        sql: `UPDATE messages
+              SET data = CASE
+                WHEN json_type(data, '$.deletedFor') = 'array' THEN json_insert(data, '$.deletedFor[#]', ?)
+                ELSE json_set(data, '$.deletedFor', json_array(?))
+              END,
+              updated_at = ?
+              WHERE id = ?
+                AND NOT EXISTS (
+                  SELECT 1 FROM json_each(COALESCE(json_extract(data, '$.deletedFor'), '[]'))
+                  WHERE value = ?
+                )`,
+        args: [meId, meId, nowIso, String(msg._id), meId]
+      });
     }
 
     return res.status(200).json({ success: true, scope });

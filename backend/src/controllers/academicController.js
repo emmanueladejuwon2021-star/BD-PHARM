@@ -197,6 +197,13 @@ async function setCurrentAcademicSession(req, res, next) {
       });
     }
 
+    if (currentSemester !== undefined && currentSemester !== '' && !isValidSemester(currentSemester)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid semester. Must be "First Semester" or "Second Semester".'
+      });
+    }
+
     const prevCurrent = await AcademicSession.find({ isCurrent: true });
     await Promise.all(
       prevCurrent
@@ -359,17 +366,22 @@ async function createCourse(req, res, next) {
       });
     }
 
-    // Check duplicate code
-    const existing = await Course.findOne({ code: code.trim().toUpperCase() });
+    // Check duplicate code (normalized so "PCH301" and "PCH 301" match)
+    const cleanCode = code.trim().toUpperCase().replace(/\s+/g, ' ');
+    const compactCode = cleanCode.replace(/[\s-]+/g, '');
+    const allCourses = await Course.find({}).select('code');
+    const existing = allCourses.find(
+      (c) => String(c.code || '').trim().toUpperCase().replace(/[\s-]+/g, '') === compactCode
+    );
     if (existing) {
       return res.status(409).json({
         success: false,
-        message: `Course with code ${code.toUpperCase()} already exists.`
+        message: `Course with code ${cleanCode} already exists.`
       });
     }
 
     const course = await Course.create({
-      code: code.trim().toUpperCase(),
+      code: cleanCode,
       title: title.trim(),
       department: department.trim().toUpperCase(),
       level,

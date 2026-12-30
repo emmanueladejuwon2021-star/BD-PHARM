@@ -92,14 +92,14 @@ export default function AnnouncementsSection({ user, token }) {
   useEffect(() => {
     if (!showCreateModal) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !submitting) {
         setShowCreateModal(false);
         resetForm();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showCreateModal]);
+  }, [showCreateModal, submitting]);
 
   async function loadAnnouncements() {
     const reqId = ++reqIdRef.current;

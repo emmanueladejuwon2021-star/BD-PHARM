@@ -34,6 +34,7 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
     ...(profile?.notificationPreferences || {})
   });
   const [saving, setSaving] = useState(false);
+  const [busySafetyId, setBusySafetyId] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -388,13 +389,19 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
+                  disabled={busySafetyId === `b-${u._id}`}
                   onClick={async () => {
+                    const key = `b-${u._id}`;
+                    if (busySafetyId === key) return;
+                    setBusySafetyId(key);
                     try {
                       setErr('');
                       await toggleBlockUser(token, u._id);
                       setSafetyList((prev) => ({ ...prev, blocked: prev.blocked.filter((x) => x._id !== u._id) }));
                     } catch (e) {
                       setErr(e.message || 'Could not unblock user.');
+                    } finally {
+                      setBusySafetyId('');
                     }
                   }}
                 >
@@ -408,13 +415,19 @@ export default function PrivacySettingsCard({ profile, token, onUpdated }) {
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
+                  disabled={busySafetyId === `m-${u._id}`}
                   onClick={async () => {
+                    const key = `m-${u._id}`;
+                    if (busySafetyId === key) return;
+                    setBusySafetyId(key);
                     try {
                       setErr('');
                       await toggleMuteUser(token, u._id);
                       setSafetyList((prev) => ({ ...prev, muted: prev.muted.filter((x) => x._id !== u._id) }));
                     } catch (e) {
                       setErr(e.message || 'Could not unmute user.');
+                    } finally {
+                      setBusySafetyId('');
                     }
                   }}
                 >

@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -11,9 +13,7 @@ export async function fetchAnalyticsSummary({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch analytics summary');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch analytics summary');
 }
 
 export async function fetchAnalyticsTimeSeries({ metric = 'users', days = 30, token } = {}) {
@@ -25,9 +25,7 @@ export async function fetchAnalyticsTimeSeries({ metric = 'users', days = 30, to
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch analytics time series');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch analytics time series');
 }
 
 export async function exportAnalyticsCsv({ dataset = 'summary', days = 30, token } = {}) {

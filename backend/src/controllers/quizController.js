@@ -209,6 +209,8 @@ function parseQuizBody(body, partial = false) {
       return { error: 'Invalid target levels.' };
     }
     out.targetLevels = lv;
+  } else if (!partial) {
+    out.targetLevels = ['All Levels'];
   }
   if (!partial || body.questions !== undefined) {
     const v = validateQuestions(body.questions, { min: 1, max: 20 });

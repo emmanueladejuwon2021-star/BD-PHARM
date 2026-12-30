@@ -34,7 +34,13 @@ export async function processPostMediaFile(file) {
       const url = await readAsDataUrl(file);
       return { type: 'image', url, name: file.name || 'image.gif', mimeType: file.type, size: file.size };
     }
-    const processed = await processStudentPhotoFile(file);
+    let processed;
+    try {
+      processed = await processStudentPhotoFile(file);
+    } catch (err) {
+      const msg = String(err?.message || 'Could not process image.').replace(/student photo/gi, 'Image');
+      throw new Error(msg);
+    }
     const mimeMatch = /^data:([^;,]+);/i.exec(processed.dataUrl || '');
     return {
       type: 'image',

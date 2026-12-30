@@ -17,7 +17,9 @@ const ALLOWED_SOURCE_TYPES = new Set(['official', 'unofficial']);
 function isSafeMaterialUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/uploads/')) return true;
+  if (trimmed.startsWith('/uploads/')) {
+    return !trimmed.includes('..') && /^\/uploads\/[A-Za-z0-9._/%-]+$/.test(trimmed);
+  }
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -102,7 +104,8 @@ async function uploadMaterial(req, res, next) {
     let resolvedFileUrl = fileUrl && typeof fileUrl === 'string' ? fileUrl.trim() : '';
     let resolvedFileName = fileName && typeof fileName === 'string' ? fileName.trim() : '';
     let resolvedFileSizeBytes = typeof fileSizeBytes === 'number' && fileSizeBytes >= 0 ? fileSizeBytes : Number(fileSizeBytes) || 0;
-    let resolvedMimeType = mimeType && typeof mimeType === 'string' ? mimeType.trim() : 'application/pdf';
+    const inferredExternalMime = /\.pdf(\?|#|$)/i.test(resolvedFileUrl) ? 'application/pdf' : 'application/octet-stream';
+    let resolvedMimeType = mimeType && typeof mimeType === 'string' && mimeType.trim() ? mimeType.trim() : inferredExternalMime;
 
     if (req.file) {
       const stored = await uploadFile(req.file, { folder: 'materials' });
@@ -486,11 +489,17 @@ async function downloadMaterial(req, res, next) {
       { new: true }
     );
 
-    // Award uploader +2 reputation points (ignore self-downloads)
+    // Award uploader +2 reputation points once per downloader (ignore self-downloads)
     if (material.uploader && String(material.uploader) !== String(req.user._id)) {
-      await User.findByIdAndUpdate(material.uploader, {
-        $inc: { 'stats.reputationPoints': 2 }
+      const award = await awardPoints(material.uploader, 'material_downloaded', {
+        points: 2,
+        dedupeKey: `${id}:${req.user._id}`
       });
+      if (award?.awarded) {
+        await User.findByIdAndUpdate(material.uploader, {
+          $inc: { 'stats.reputationPoints': 2 }
+        });
+      }
     }
 
     return res.status(200).json({
@@ -564,11 +573,16 @@ async function updateMaterial(req, res, next) {
       }
       if (isVerifiedOfficial !== undefined) {
         material.isVerifiedOfficial = Boolean(isVerifiedOfficial);
-        if (material.isVerifiedOfficial) material.sourceType = 'official';
+        material.sourceType = material.isVerifiedOfficial ? 'official' : 'unofficial';
       }
       if (sourceType !== undefined && typeof sourceType === 'string' && ALLOWED_SOURCE_TYPES.has(sourceType.trim().toLowerCase())) {
-        material.sourceType = sourceType.trim().toLowerCase();
-        if (material.sourceType === 'unofficial') material.isVerifiedOfficial = false;
+        const nextStaffSource = sourceType.trim().toLowerCase();
+        material.sourceType = nextStaffSource;
+        if (nextStaffSource === 'unofficial') {
+          material.isVerifiedOfficial = false;
+        } else if (isVerifiedOfficial === undefined) {
+          material.isVerifiedOfficial = true;
+        }
       }
       if (sourceAttribution !== undefined) {
         material.sourceAttribution = typeof sourceAttribution === 'string' ? sourceAttribution.trim().slice(0, 120) : '';
@@ -688,12 +702,16 @@ async function updateMaterial(req, res, next) {
         });
       }
       const nextSource = sourceType.trim().toLowerCase();
-      material.sourceType = nextSource;
       if (nextSource === 'unofficial') {
+        material.sourceType = 'unofficial';
         material.isVerifiedOfficial = false;
-      } else if (isStaff && isVerifiedOfficial === undefined) {
-        material.isVerifiedOfficial = true;
-      } else if (!isStaff) {
+      } else if (isStaff) {
+        material.sourceType = 'official';
+        if (isVerifiedOfficial === undefined) {
+          material.isVerifiedOfficial = true;
+        }
+      } else {
+        material.sourceType = 'unofficial';
         material.isVerifiedOfficial = false;
       }
     }

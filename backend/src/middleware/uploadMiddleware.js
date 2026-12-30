@@ -63,7 +63,9 @@ const OOXML_MIME_TYPES = new Set([
  * cannot rename scripts/HTML to .png/.pdf/.docx and spoof the Content-Type header.
  */
 function hasValidFileSignature(buffer, mimetype) {
-  if (!buffer || buffer.length < 4) return false;
+  if (!buffer) return false;
+  if (mimetype === 'text/plain') return buffer.length > 0;
+  if (buffer.length < 4) return false;
   if (mimetype === 'image/jpeg') {
     return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   }

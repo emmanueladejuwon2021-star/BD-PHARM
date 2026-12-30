@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -7,7 +9,7 @@ function getAuthHeaders(token) {
 }
 
 async function parseJson(res) {
-  return res.json().catch(() => ({}));
+  return parseJsonResponse(res, 'Request failed');
 }
 
 export async function fetchAdminMetrics({ token } = {}) {

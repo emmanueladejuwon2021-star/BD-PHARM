@@ -50,6 +50,52 @@ function getPublicVapidKey() {
   return getVapidConfig().publicKey || null;
 }
 
+const net = require('net');
+
+function isPrivateIpv4(ip) {
+  const parts = String(ip).split('.').map((n) => Number(n));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+function isPrivateIpv6(host) {
+  const lower = String(host).toLowerCase();
+  if (lower === '::' || lower === '::1') return true;
+  // IPv4-mapped IPv6: dotted form (::ffff:127.0.0.1) or Node-normalized hex form (::ffff:7f00:1)
+  if (lower.startsWith('::ffff:')) {
+    const rest = lower.slice('::ffff:'.length);
+    if (net.isIP(rest) === 4) return isPrivateIpv4(rest);
+    const hexParts = rest.split(':');
+    if (hexParts.length === 2) {
+      const hi = parseInt(hexParts[0], 16);
+      const lo = parseInt(hexParts[1], 16);
+      if (Number.isInteger(hi) && Number.isInteger(lo) && hi >= 0 && hi <= 0xffff && lo >= 0 && lo <= 0xffff) {
+        const ipv4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+        return isPrivateIpv4(ipv4);
+      }
+    }
+    return true;
+  }
+  const firstHextet = lower.split(':')[0];
+  if (firstHextet) {
+    const val = parseInt(firstHextet, 16);
+    // fc00::/7 (unique local fc00–fdff) and fe80::/10 (link-local fe80–febf)
+    if (Number.isInteger(val) && ((val >= 0xfc00 && val <= 0xfdff) || (val >= 0xfe80 && val <= 0xfebf))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isSafePushEndpoint(rawUrl) {
   let parsed;
   try {
@@ -60,8 +106,13 @@ function isSafePushEndpoint(rawUrl) {
   if (parsed.protocol !== 'https:') return false;
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false;
-  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
-  if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return false;
+  const ipVersion = net.isIP(host);
+  if (ipVersion === 4) {
+    return !isPrivateIpv4(host);
+  }
+  if (ipVersion === 6) {
+    return !isPrivateIpv6(host);
+  }
   return true;
 }
 

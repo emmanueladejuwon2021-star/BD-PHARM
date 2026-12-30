@@ -27,6 +27,7 @@ import AdminAccessModal from './components/AdminAccessModal';
 import { SkeletonList } from './components/ui/StatePrimitives';
 import { fetchUnreadCount } from './api/notifications';
 import { fetchUnreadMessagesCount } from './api/chat';
+import { unsubscribeFromPush } from './utils/pushClient';
 
 const VerificationSection = lazy(() => import('./components/VerificationSection'));
 const AcademicSection = lazy(() => import('./components/AcademicSection'));
@@ -460,31 +461,45 @@ export default function App() {
       return;
     }
 
+    let active = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
+      ...(controller ? { signal: controller.signal } : {})
     })
       .then((res) => {
         if (!res.ok) throw new Error('Session invalid');
         return res.json();
       })
       .then((data) => {
+        if (!active) return;
         setUser(data.user);
         // Load initial unread notifications & messages count
         fetchUnreadCount({ token })
-          .then((nd) => setUnreadNotifCount(nd.unreadCount || 0))
+          .then((nd) => {
+            if (active) setUnreadNotifCount(nd.unreadCount || 0);
+          })
           .catch(() => {});
         if (data.user?.verificationStatus === 'verified' || data.user?.role === 'admin' || data.user?.role === 'moderator') {
           fetchUnreadMessagesCount({ token })
-            .then((md) => setUnreadMessagesCount(md.unreadCount || 0))
+            .then((md) => {
+              if (active) setUnreadMessagesCount(md.unreadCount || 0);
+            })
             .catch(() => {});
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        if (!active || err?.name === 'AbortError') return;
         localStorage.removeItem('pharmalink_token');
         localStorage.removeItem('pharmalink_user');
         setToken(null);
         setUser(null);
       });
+
+    return () => {
+      active = false;
+      if (controller) controller.abort();
+    };
   }, [token]);
 
   const handleAuthSuccess = (newToken, newUser) => {
@@ -497,6 +512,15 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    const prevToken = token;
+    if (prevToken) {
+      Promise.resolve(unsubscribeFromPush(prevToken)).catch(() => {});
+    }
+    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+      caches.keys()
+        .then((keys) => Promise.all(keys.filter((k) => k.startsWith('bdpharm-')).map((k) => caches.delete(k))))
+        .catch(() => {});
+    }
     localStorage.removeItem('pharmalink_token');
     localStorage.removeItem('pharmalink_user');
     setToken(null);
@@ -898,9 +922,11 @@ export default function App() {
           ) : passwordResetToken ? (
             <ResetPasswordScreen
               resetToken={passwordResetToken}
-              onDone={() => {
+              onDone={(shouldLogout = true) => {
                 setPasswordResetToken(null);
-                handleLogout();
+                if (shouldLogout) {
+                  handleLogout();
+                }
               }}
             />
           ) : !user ? (
@@ -944,7 +970,12 @@ export default function App() {
                   <ProfileSection
                     user={user}
                     token={token}
-                    onProfileUpdated={(updatedUser) => setUser(updatedUser)}
+                    onProfileUpdated={(updatedUser) => {
+                      setUser(updatedUser);
+                      try {
+                        localStorage.setItem('pharmalink_user', JSON.stringify(updatedUser));
+                      } catch (_) {}
+                    }}
                     onTokenUpdated={(newToken) => setToken(newToken)}
                     onSelectPeer={openPeerProfile}
                   />

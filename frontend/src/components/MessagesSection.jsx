@@ -169,22 +169,27 @@ export default function MessagesSection({
   // Auto-open chat if user clicked "Message" from someone's profile
   useEffect(() => {
     if (!initialPeer?._id || !token) return;
+    let cancelled = false;
     (async () => {
       try {
         const data = await startConversation(initialPeer._id, { token });
+        if (cancelled) return;
         if (data.conversation) {
           setActiveConvId(data.conversation._id);
           setActivePeer(data.conversation.peer);
           setWallpaper(data.conversation.wallpaper || { type: 'theme', value: 'default' });
           await loadMessages(data.conversation._id);
-          loadConversations({ silent: true });
+          if (!cancelled) loadConversations({ silent: true });
         }
       } catch (err) {
-        setError(err.message || 'Could not start chat with this user.');
+        if (!cancelled) setError(err.message || 'Could not start chat with this user.');
       } finally {
-        if (onClearInitialPeer) onClearInitialPeer();
+        if (!cancelled && onClearInitialPeer) onClearInitialPeer();
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [initialPeer, token]);
 
   // Poll active conversation & inbox smoothly every 5s when tab is visible

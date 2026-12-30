@@ -327,9 +327,11 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
     setError('');
     try {
       const res = await answerQuestion(token, qId, text);
-      setQuestions((prev) =>
-        prev.map((q) => (q._id === qId ? { ...q, answers: [...q.answers, res.answer] } : q))
-      );
+      if (res?.answer) {
+        setQuestions((prev) =>
+          prev.map((q) => (q._id === qId ? { ...q, answers: [...(Array.isArray(q.answers) ? q.answers : []), res.answer] } : q))
+        );
+      }
       setReplyDrafts((prev) => ({ ...prev, [qId]: '' }));
       setReplyOpenId(null);
     } catch (err) {
@@ -450,8 +452,8 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                   <div key={poll._id} className="card hub-card" data-testid={`poll-card-${poll._id}`}>
                     <div className="hub-card-head">
                       <span className="hub-meta-line">
-                        <strong>{poll.author.fullName}</strong>
-                        {poll.author.level ? ` · ${poll.author.level}` : ''}
+                        <strong>{poll.author?.fullName || 'Pharmacy Student'}</strong>
+                        {poll.author?.level ? ` · ${poll.author.level}` : ''}
                         {poll.createdAt ? ` · ${formatShortTime(poll.createdAt)}` : ''}
                       </span>
                       {poll.canDelete && (
@@ -547,8 +549,8 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                         {q.answers.map((a) => (
                           <div key={a.id} className="hub-answer-item">
                             <div className="hub-answer-head">
-                              <strong>{a.author.fullName}</strong>
-                              {a.author.level && <span className="hub-pill subtle">{a.author.level}</span>}
+                              <strong>{a.author?.fullName || 'Pharmacy Student'}</strong>
+                              {a.author?.level && <span className="hub-pill subtle">{a.author.level}</span>}
                               {a.createdAt && <span className="hub-time-subtle">{formatShortTime(a.createdAt)}</span>}
                             </div>
                             <p>{a.body}</p>
@@ -597,9 +599,9 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                   <Crown size={22} color="#d97706" />
                   <div>
                     <div className="hub-crown-label">Monthly Leader · {battle.monthLabel}</div>
-                    <strong>{battle.monthlyCrown.user.fullName}</strong>
+                    <strong>{battle.monthlyCrown.user?.fullName || 'Pharmacy Student'}</strong>
                     <span className="hub-meta-line">
-                      {battle.monthlyCrown.user.level ? `${battle.monthlyCrown.user.level} · ` : ''}
+                      {battle.monthlyCrown.user?.level ? `${battle.monthlyCrown.user.level} · ` : ''}
                       {battle.monthlyCrown.points} pts this month
                     </span>
                   </div>
@@ -686,7 +688,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                     <h3 className="hub-card-title">{r.placeName}</h3>
                     <p className="hub-qa-text">{r.tip}</p>
                     <div className="hub-card-foot">
-                      <span>{r.author.fullName}{r.author.level ? ` · ${r.author.level}` : ''}</span>
+                      <span>{r.author?.fullName || 'Pharmacy Student'}{r.author?.level ? ` · ${r.author.level}` : ''}</span>
                       <span>{formatShortTime(r.createdAt)}</span>
                     </div>
                   </div>
@@ -725,7 +727,7 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
                         <span className="hub-pill subtle">{m.tag}</span>
                         {m.caption && <p>{m.caption}</p>}
                         <div className="hub-moment-meta">
-                          <span>{m.author.fullName}{m.author.level ? ` · ${m.author.level}` : ''}</span>
+                          <span>{m.author?.fullName || 'Pharmacy Student'}{m.author?.level ? ` · ${m.author.level}` : ''}</span>
                           {m.createdAt && <span>{formatShortTime(m.createdAt)}</span>}
                         </div>
                         <div className="hub-card-foot" style={{ marginTop: 'auto' }}>

@@ -1069,6 +1069,17 @@ export default function FeedSection({
       </div>
       )}
 
+      {canEngage && (
+        <input
+          ref={mediaInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+          multiple
+          onChange={handlePickPostMedia}
+          style={{ display: 'none' }}
+        />
+      )}
+
       {/* Inline Quick Composer */}
       {canEngage && activeView !== 'bookmarks' && !creatorOpen && !selectedPostId && (
         <form onSubmit={handleCreatePost} className="feed-composer-box">
@@ -1140,14 +1151,6 @@ export default function FeedSection({
                 >
                   <ImageIcon size={14} /> <Film size={14} /> {uploadingMedia ? 'Adding...' : 'Photo / Video'}
                 </button>
-                <input
-                  ref={mediaInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
-                  multiple
-                  onChange={handlePickPostMedia}
-                  style={{ display: 'none' }}
-                />
                 <button
                   type="button"
                   onClick={() => setCreatorOpen(true)}
@@ -2153,7 +2156,7 @@ export default function FeedSection({
                                             gap: '3px',
                                             background: 'none',
                                             border: 'none',
-                                            cursor: isVerified ? 'pointer' : 'not-allowed',
+                                            cursor: canEngage ? 'pointer' : 'not-allowed',
                                             color: comment.hasLiked ? '#ef4444' : 'var(--text-muted)',
                                             fontSize: '11px',
                                             padding: '1px 3px'
@@ -2167,7 +2170,7 @@ export default function FeedSection({
                                       )}
 
                                       {/* Reply to comment button */}
-                                      {!comment.isDeleted && isVerified && (
+                                      {!comment.isDeleted && canEngage && (
                                         <button
                                           type="button"
                                           onClick={() => setReplyingToByPost((prev) => ({ ...prev, [post._id]: comment }))}
@@ -2295,7 +2298,7 @@ export default function FeedSection({
                   )}
 
                   {/* Add comment form */}
-                  {isVerified ? (
+                  {canEngage ? (
                     <form onSubmit={(e) => handleAddComment(post._id, e)} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {replyingToByPost[post._id] && (
                         <div

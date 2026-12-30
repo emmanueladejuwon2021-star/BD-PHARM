@@ -181,18 +181,22 @@ export default function GamificationSection({ token, user, onSelectStudent = nul
   const [leaderboard, setLeaderboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const leaderboardReqIdRef = React.useRef(0);
 
   const loadLeaderboard = useCallback(async () => {
     if (!token) return;
+    const reqId = ++leaderboardReqIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchLeaderboard({ period, level, token });
+      if (reqId !== leaderboardReqIdRef.current) return;
       setLeaderboard(res);
     } catch (err) {
+      if (reqId !== leaderboardReqIdRef.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (reqId === leaderboardReqIdRef.current) setLoading(false);
     }
   }, [period, level, token]);
 

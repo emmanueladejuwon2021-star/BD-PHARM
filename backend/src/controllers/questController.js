@@ -112,8 +112,10 @@ async function attemptQuest(req, res, next) {
         difficulty: quest.difficulty,
         points: quest.rewardPoints
       });
-      attempt.pointsAwarded = quest.rewardPoints;
-      await attempt.save();
+      if (points?.awarded) {
+        attempt.pointsAwarded = Number(points.points) || quest.rewardPoints;
+        await attempt.save();
+      }
     }
 
     res.status(201).json({
@@ -149,6 +151,8 @@ function parseQuestBody(body, partial = false) {
       return { error: 'Invalid target levels.' };
     }
     out.targetLevels = body.targetLevels;
+  } else if (!partial) {
+    out.targetLevels = ['All Levels'];
   }
   if (body.passMark !== undefined) {
     if (!Number.isFinite(body.passMark) || body.passMark < 1 || body.passMark > 100) return { error: 'passMark must be 1-100.' };
