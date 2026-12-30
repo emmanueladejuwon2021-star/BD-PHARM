@@ -16,6 +16,81 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      html.bd-loading,
+      html.bd-loading body {
+        overflow: hidden;
+      }
+      #app-loading-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #f2f2f7;
+        color: #3c3c43;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+        transition: opacity 0.4s ease;
+      }
+      html.dark #app-loading-screen {
+        background: #000000;
+        color: rgba(235, 235, 245, 0.82);
+      }
+      #app-loading-screen.bd-loading-hide {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .bd-load-badge {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        background: #036647;
+        color: #ffffff;
+        font-size: 1.05rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 10px 24px rgba(3, 102, 71, 0.28);
+      }
+      html.dark .bd-load-badge {
+        background: #0b7a53;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+      }
+      .bd-load-title {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: #036647;
+      }
+      html.dark .bd-load-title {
+        color: #34d399;
+      }
+      .bd-load-spinner {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 3px solid rgba(3, 102, 71, 0.18);
+        border-top-color: #036647;
+        animation: bdSpin 0.8s linear infinite;
+      }
+      html.dark .bd-load-spinner {
+        border-color: rgba(255, 255, 255, 0.18);
+        border-top-color: #34d399;
+      }
+      .bd-load-text {
+        font-size: 0.9rem;
+        opacity: 0.75;
+      }
+      @keyframes bdSpin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
     <script>
       (function () {
         try {
@@ -23,12 +98,30 @@
           var isDark = saved ? saved === 'dark' : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           document.documentElement.classList.toggle('dark', Boolean(isDark));
           document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+          document.documentElement.classList.add('bd-loading');
         } catch (e) {}
       })();
     </script>
   </head>
   <body>
-    <div id="root"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:'SF Pro Text',-apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;color:var(--text-muted, #64748b);background:var(--background, #f2f2f7);"><div style="font-size:1.6rem;font-weight:700;color:var(--primary, #036647);margin-bottom:0.5rem;">BD-Pharm</div><div>Loading Faculty of Pharmacy Network...</div></div></div>
+    <div id="app-loading-screen" role="status" aria-live="polite" aria-label="BD-Pharm is loading">
+      <div class="bd-load-badge">PANS</div>
+      <div class="bd-load-title">BD-Pharm</div>
+      <div class="bd-load-spinner" aria-hidden="true"></div>
+      <div class="bd-load-text">Loading Faculty of Pharmacy Network...</div>
+    </div>
+    <div id="root"></div>
+    <script>
+      (function () {
+        window.setTimeout(function () {
+          var el = document.getElementById('app-loading-screen');
+          if (!el) return;
+          el.classList.add('bd-loading-hide');
+          document.documentElement.classList.remove('bd-loading');
+          window.setTimeout(function () { el.remove(); }, 450);
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
