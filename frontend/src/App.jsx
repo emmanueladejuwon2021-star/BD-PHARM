@@ -28,6 +28,8 @@ import { SkeletonList } from './components/ui/StatePrimitives';
 import { fetchUnreadCount } from './api/notifications';
 import { fetchUnreadMessagesCount } from './api/chat';
 import { unsubscribeFromPush } from './utils/pushClient';
+import { SeasonalBackdrop, SeasonalBanner, SeasonalLogoAccent } from './components/SeasonalTouch';
+import { getSeasonalTheme, getNextSeasonChangeDelay } from './utils/seasonalTheme';
 
 const VerificationSection = lazy(() => import('./components/VerificationSection'));
 const AcademicSection = lazy(() => import('./components/AcademicSection'));
@@ -48,6 +50,25 @@ const CommunityHub = lazy(() => import('./components/CommunityHub'));
 import './App.css';
 
 export default function App() {
+  const [season, setSeason] = useState(() => getSeasonalTheme());
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (season && season !== 'none') {
+        document.documentElement.dataset.season = season;
+      } else {
+        delete document.documentElement.dataset.season;
+      }
+    }
+    const delay = getNextSeasonChangeDelay();
+    if (delay === null || delay <= 0) return undefined;
+    const cappedDelay = Math.min(delay, 2_147_000_000);
+    const timer = window.setTimeout(() => {
+      setSeason(getSeasonalTheme());
+    }, cappedDelay);
+    return () => window.clearTimeout(timer);
+  }, [season]);
+
   const [health, setHealth] = useState({
     loading: true,
     status: 'checking',
@@ -598,6 +619,7 @@ export default function App() {
 
   return (
     <div className={`app-container ${hasMobileNav ? 'has-mobile-nav' : ''}`} data-testid="pharmalink-app">
+      <SeasonalBackdrop season={season} />
       {/* Header */}
       <header className="app-header">
         <div className="brand-section">
@@ -612,6 +634,7 @@ export default function App() {
             }}
           >
             PANS
+            <SeasonalLogoAccent season={season} />
           </div>
           <div className="brand-title">BD-Pharm</div>
         </div>
@@ -883,6 +906,7 @@ export default function App() {
 
         {/* Content */}
         <main className="main-content">
+          {activeView !== 'admin' && <SeasonalBanner season={season} />}
           {systemStatus?.maintenanceMode && (
             <div className="system-status-banner" role="alert" data-testid="maintenance-banner">
               <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
