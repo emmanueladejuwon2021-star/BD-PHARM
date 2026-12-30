@@ -39,7 +39,7 @@ html[data-season="christmas"] {
   --surface: #fffdf8;
   --surface-muted: #f2ece0;
   --input-bg: #f4eee2;
-  --header-bg: rgba(4, 58, 41, 0.92);
+  --header-bg: rgba(255, 252, 245, 0.94);
   --border: rgba(159, 124, 52, 0.24);
   --border-subtle: rgba(159, 124, 52, 0.14);
   --border-strong: rgba(159, 124, 52, 0.42);
@@ -51,7 +51,7 @@ html.dark[data-season="christmas"] {
   --surface-muted: #132820;
   --surface-subtle: #1b362b;
   --input-bg: #11241c;
-  --header-bg: rgba(6, 22, 16, 0.92);
+  --header-bg: rgba(6, 22, 16, 0.94);
   --border: rgba(223, 184, 96, 0.24);
   --border-subtle: rgba(223, 184, 96, 0.13);
   --border-strong: rgba(223, 184, 96, 0.42);
@@ -62,7 +62,7 @@ html[data-season="newyear"] {
   --surface: #fffef9;
   --surface-muted: #f1ead9;
   --input-bg: #f4eee0;
-  --header-bg: rgba(16, 14, 12, 0.94);
+  --header-bg: rgba(255, 252, 243, 0.94);
   --border: rgba(182, 142, 54, 0.28);
   --border-subtle: rgba(182, 142, 54, 0.16);
   --border-strong: rgba(182, 142, 54, 0.48);
@@ -165,9 +165,18 @@ html.dark[data-season="newyear"] body {
 }
 
 html[data-season="christmas"] .app-header,
-html[data-season="newyear"] .app-header {
+html[data-season="christmas"] header.app-header {
+  background: linear-gradient(90deg, rgba(3, 52, 36, 0.96) 0%, rgba(5, 72, 50, 0.95) 60%, rgba(96, 14, 28, 0.95) 100%) !important;
   border-bottom: 1.5px solid var(--season-gold) !important;
   box-shadow: 0 6px 26px rgba(0, 0, 0, 0.22);
+  color: #fffdf8;
+}
+
+html[data-season="newyear"] .app-header,
+html[data-season="newyear"] header.app-header {
+  background: linear-gradient(90deg, rgba(14, 12, 10, 0.96) 0%, rgba(28, 22, 14, 0.96) 60%, rgba(56, 42, 14, 0.95) 100%) !important;
+  border-bottom: 1.5px solid var(--season-gold) !important;
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.24);
   color: #fffdf8;
 }
 
