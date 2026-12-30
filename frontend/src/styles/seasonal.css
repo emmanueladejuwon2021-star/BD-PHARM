@@ -1,188 +1,488 @@
 /* ==========================================================================
-   BD-Pharm Seasonal Accent — Restrained Editorial Edition
+   BD-Pharm Holiday Edition — Crafted Editorial Theme
    Christmas 2026 (through Dec 31, 2026 23:59:59 WAT)
      -> Happy New Year 2027 (Jan 1 – Jan 10, 2027 WAT)
      -> Automatically removed on Jan 11, 2027 00:00:00 WAT
 
-   Design rules: flat surfaces, hairline borders, high contrast in both
-   Light and Dark modes, zero clip-art, zero particle spam, zero shimmer.
+   Timeless forest-pine, cranberry, antique-gold & cream-linen palette.
+   Verified high contrast in both Light and Dark themes.
    ========================================================================== */
 
 html[data-season="christmas"] {
-  --background: #f6f4ef;
-  --surface: #ffffff;
-  --surface-muted: #f0ede6;
-  --header-bg: rgba(246, 244, 239, 0.88);
-  --border: rgba(28, 34, 30, 0.11);
-  --border-subtle: rgba(28, 34, 30, 0.06);
-  --season-accent: #8f2431;
-  --season-accent-soft: rgba(143, 36, 49, 0.08);
-  --season-accent-border: rgba(143, 36, 49, 0.20);
+  --background: #f5f0e6;
+  --surface: #fffdf9;
+  --surface-muted: #eee7d8;
+  --input-bg: #f3ede1;
+  --header-bg: rgba(250, 246, 238, 0.94);
+  --border: rgba(139, 108, 48, 0.22);
+  --border-subtle: rgba(139, 108, 48, 0.12);
+  --border-strong: rgba(139, 108, 48, 0.36);
+  --season-pine: #0f3d2e;
+  --season-cranberry: #8b1e2d;
+  --season-gold: #b08935;
+  --season-gold-light: #e7cb83;
+  --season-cream: #fdfaf2;
+  --season-tint: rgba(15, 61, 46, 0.08);
 }
 
 html.dark[data-season="christmas"] {
-  --background: #0a0d0b;
-  --surface: #141917;
-  --surface-muted: #1c2320;
-  --header-bg: rgba(14, 18, 16, 0.88);
-  --border: rgba(255, 255, 255, 0.10);
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --season-accent: #d9828b;
-  --season-accent-soft: rgba(217, 130, 139, 0.12);
-  --season-accent-border: rgba(217, 130, 139, 0.24);
+  --background: #09120e;
+  --surface: #111d18;
+  --surface-muted: #182721;
+  --surface-subtle: #20332b;
+  --input-bg: #15231d;
+  --header-bg: rgba(11, 22, 17, 0.94);
+  --border: rgba(214, 178, 96, 0.22);
+  --border-subtle: rgba(214, 178, 96, 0.11);
+  --border-strong: rgba(214, 178, 96, 0.36);
+  --season-pine: #165943;
+  --season-cranberry: #b83244;
+  --season-gold: #d6b260;
+  --season-gold-light: #f0d797;
+  --season-cream: #fdfaf2;
+  --season-tint: rgba(214, 178, 96, 0.10);
 }
 
 html[data-season="newyear"] {
-  --background: #f6f5f1;
-  --surface: #ffffff;
-  --surface-muted: #efede7;
-  --header-bg: rgba(246, 245, 241, 0.88);
-  --border: rgba(28, 26, 22, 0.11);
-  --border-subtle: rgba(28, 26, 22, 0.06);
-  --season-accent: #8a6c27;
-  --season-accent-soft: rgba(138, 108, 39, 0.09);
-  --season-accent-border: rgba(138, 108, 39, 0.22);
+  --background: #f6f3eb;
+  --surface: #fffef9;
+  --surface-muted: #ede8da;
+  --input-bg: #f3eee1;
+  --header-bg: rgba(250, 247, 240, 0.94);
+  --border: rgba(158, 124, 48, 0.24);
+  --border-subtle: rgba(158, 124, 48, 0.12);
+  --border-strong: rgba(158, 124, 48, 0.40);
+  --season-ink: #16181d;
+  --season-gold: #a9842f;
+  --season-gold-light: #ecd28e;
+  --season-cream: #fdfaf2;
+  --season-tint: rgba(169, 132, 47, 0.10);
 }
 
 html.dark[data-season="newyear"] {
-  --background: #0a0a0b;
-  --surface: #141416;
-  --surface-muted: #1e1e22;
-  --header-bg: rgba(14, 14, 16, 0.88);
-  --border: rgba(255, 255, 255, 0.10);
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --season-accent: #d4b467;
-  --season-accent-soft: rgba(212, 180, 103, 0.12);
-  --season-accent-border: rgba(212, 180, 103, 0.24);
+  --background: #0a0b0e;
+  --surface: #13151a;
+  --surface-muted: #1b1e24;
+  --surface-subtle: #252932;
+  --input-bg: #181b21;
+  --header-bg: rgba(12, 14, 18, 0.94);
+  --border: rgba(226, 194, 114, 0.22);
+  --border-subtle: rgba(226, 194, 114, 0.11);
+  --border-strong: rgba(226, 194, 114, 0.36);
+  --season-ink: #1f222a;
+  --season-gold: #e2c272;
+  --season-gold-light: #f4e0a8;
+  --season-cream: #fdfaf2;
+  --season-tint: rgba(226, 194, 114, 0.12);
 }
 
-/* Single static 2px architectural hairline at the top edge */
-.season-top-ribbon {
+/* Warm, restrained full-page seasonal canvas */
+html[data-season="christmas"] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 75% 40% at 10% 0%, rgba(15, 61, 46, 0.09), transparent 60%),
+    radial-gradient(ellipse 70% 38% at 92% 0%, rgba(139, 30, 45, 0.08), transparent 60%);
+  background-attachment: fixed;
+}
+
+html.dark[data-season="christmas"] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 75% 42% at 10% 0%, rgba(22, 89, 67, 0.24), transparent 58%),
+    radial-gradient(ellipse 68% 38% at 92% 0%, rgba(139, 30, 45, 0.20), transparent 58%);
+  background-attachment: fixed;
+}
+
+html[data-season="newyear"] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% 0%, rgba(169, 132, 47, 0.12), transparent 62%);
+  background-attachment: fixed;
+}
+
+html.dark[data-season="newyear"] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 80% 44% at 50% 0%, rgba(226, 194, 114, 0.16), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Crisp static architectural top band */
+.season-top-band {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 2px;
+  height: 4px;
   z-index: 1000;
   pointer-events: none;
 }
 
-.season-top-ribbon.christmas {
-  background: linear-gradient(90deg, #036647 0%, #036647 58%, #8f2431 100%);
+.season-top-band.christmas {
+  background: linear-gradient(
+    90deg,
+    #0f3d2e 0%,
+    #0f3d2e 33.33%,
+    #b08935 33.33%,
+    #b08935 66.66%,
+    #8b1e2d 66.66%,
+    #8b1e2d 100%
+  );
 }
 
-.season-top-ribbon.newyear {
-  background: linear-gradient(90deg, #036647 0%, #8a6c27 100%);
+.season-top-band.newyear {
+  background: linear-gradient(
+    90deg,
+    #16181d 0%,
+    #16181d 50%,
+    #c9a653 50%,
+    #c9a653 100%
+  );
 }
 
-html.dark .season-top-ribbon.newyear {
-  background: linear-gradient(90deg, #0b7a53 0%, #d4b467 100%);
+/* Header: readable high-contrast surface with refined festive rule */
+html[data-season="christmas"] header.app-header {
+  border-bottom: 1.5px solid rgba(139, 30, 45, 0.28) !important;
 }
 
-/* Clean, flat, single-line editorial greeting bar */
-.season-banner {
+html.dark[data-season="christmas"] header.app-header {
+  border-bottom: 1.5px solid rgba(214, 178, 96, 0.30) !important;
+}
+
+html[data-season="newyear"] header.app-header {
+  border-bottom: 1.5px solid rgba(169, 132, 47, 0.34) !important;
+}
+
+/* Clean seasonal badge beside PANS logo */
+.season-logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  color: var(--season-cranberry, var(--season-gold));
+  flex-shrink: 0;
+}
+
+html[data-season="christmas"] .logo-badge {
+  background: #0f3d2e;
+  color: #fdfaf2;
+  border: 1px solid #b08935;
+}
+
+html[data-season="newyear"] .logo-badge {
+  background: #16181d;
+  color: #f0d797;
+  border: 1px solid #c9a653;
+}
+
+/* Cohesive site-wide surfaces, nav, and primary buttons */
+html[data-season="christmas"] .card,
+html[data-season="newyear"] .card {
+  border-color: var(--border);
+}
+
+html[data-season="christmas"] .nav-link.active {
+  background: var(--season-tint) !important;
+  color: var(--season-pine) !important;
+  border-left: 3px solid var(--season-cranberry);
+  border-radius: 6px;
+}
+
+html.dark[data-season="christmas"] .nav-link.active {
+  color: var(--season-gold-light) !important;
+  border-left: 3px solid var(--season-gold);
+}
+
+html[data-season="newyear"] .nav-link.active {
+  background: var(--season-tint) !important;
+  color: #7c5e1b !important;
+  border-left: 3px solid var(--season-gold);
+  border-radius: 6px;
+}
+
+html.dark[data-season="newyear"] .nav-link.active {
+  color: var(--season-gold-light) !important;
+  border-left: 3px solid var(--season-gold);
+}
+
+html[data-season="christmas"] .btn-primary,
+html[data-season="christmas"] .submit-button {
+  background: #0f3d2e !important;
+  color: #fdfaf2 !important;
+  border: 1px solid rgba(176, 137, 53, 0.45) !important;
+}
+
+html[data-season="christmas"] .btn-primary:hover:not(:disabled),
+html[data-season="christmas"] .submit-button:hover:not(:disabled) {
+  background: #0b2f23 !important;
+}
+
+html[data-season="newyear"] .btn-primary,
+html[data-season="newyear"] .submit-button {
+  background: #16181d !important;
+  color: #f3dc9c !important;
+  border: 1px solid #c9a653 !important;
+}
+
+html[data-season="newyear"] .btn-primary:hover:not(:disabled),
+html[data-season="newyear"] .submit-button:hover:not(:disabled) {
+  background: #232730 !important;
+}
+
+html[data-season="christmas"] .mobile-nav,
+html[data-season="newyear"] .mobile-nav {
+  border-top: 1px solid var(--border-strong) !important;
+}
+
+/* Signature festive footer note */
+html[data-season="christmas"] .app-footer::before {
+  content: 'Merry Christmas from BD-Pharm · UNILAG Faculty of Pharmacy';
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--season-cranberry);
+}
+
+html.dark[data-season="christmas"] .app-footer::before {
+  color: var(--season-gold-light);
+}
+
+html[data-season="newyear"] .app-footer::before {
+  content: 'Happy New Year 2027 · BD-Pharm UNILAG';
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #8a6c27;
+}
+
+html.dark[data-season="newyear"] .app-footer::before {
+  color: var(--season-gold-light);
+}
+
+/* Tasteful editorial holiday hero banner */
+.season-hero {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-lg, 14px);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-main);
-  box-shadow: var(--shadow-sm);
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  padding-right: 40px;
+  border-radius: 16px;
+  color: #fdfaf2;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
-.season-banner-left {
+.season-hero.christmas {
+  background:
+    radial-gradient(circle at 92% 16%, rgba(139, 30, 45, 0.55), transparent 46%),
+    linear-gradient(125deg, #0c3125 0%, #124534 65%, #3d161d 100%);
+  border: 1px solid rgba(231, 203, 131, 0.42);
+}
+
+.season-hero.newyear {
+  background:
+    radial-gradient(circle at 90% 18%, rgba(201, 166, 83, 0.28), transparent 48%),
+    linear-gradient(125deg, #111318 0%, #1c1f26 65%, #2a2417 100%);
+  border: 1px solid rgba(236, 210, 142, 0.42);
+}
+
+.season-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.season-hero-mark {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(253, 250, 242, 0.08);
+  border: 1px solid rgba(231, 203, 131, 0.40);
+  color: #e7cb83;
+}
+
+.season-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.season-hero-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e7cb83;
+}
+
+.season-hero-title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.22;
+  color: #fdfaf2;
+}
+
+.season-hero-sub {
+  font-size: 12.5px;
+  color: rgba(253, 250, 242, 0.84);
+  line-height: 1.38;
+}
+
+.season-hero-countdown {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-.season-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  flex-shrink: 0;
-  background: var(--season-accent);
-}
-
-.season-banner-copy {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.season-banner-title {
-  font-weight: 600;
-  color: var(--text-main);
-  letter-spacing: -0.01em;
-}
-
-.season-banner-sub {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.season-banner-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(231, 203, 131, 0.30);
   flex-shrink: 0;
 }
 
-.season-countdown-pill {
-  font-size: 11.5px;
-  font-weight: 600;
+.season-cd-unit {
+  text-align: center;
+  min-width: 30px;
+}
+
+.season-cd-val {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #f3dc9c;
   font-variant-numeric: tabular-nums;
-  color: var(--season-accent);
-  background: var(--season-accent-soft);
-  border: 1px solid var(--season-accent-border);
-  border-radius: 999px;
-  padding: 2px 9px;
-  white-space: nowrap;
 }
 
-.season-banner-close {
+.season-cd-lbl {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(253, 250, 242, 0.72);
+  margin-top: 2px;
+}
+
+.season-cd-sep {
+  width: 1px;
+  height: 22px;
+  background: rgba(231, 203, 131, 0.24);
+}
+
+.season-hero-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
+  border: 1px solid rgba(253, 250, 242, 0.25);
+  background: rgba(0, 0, 0, 0.2);
+  color: #fdfaf2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
-.season-banner-close:hover {
-  background: var(--surface-muted);
-  color: var(--text-main);
+.season-hero-close:hover {
+  background: rgba(253, 250, 242, 0.16);
+}
+
+/* Soft, calm circular snowfall dots (no Unicode emoji spam) */
+.season-snow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.season-dot-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 999px;
+  background: rgba(255, 252, 244, 0.72);
+  will-change: transform, opacity;
+  animation: seasonSoftFall linear infinite;
+}
+
+html:not(.dark) .season-dot-flake {
+  background: rgba(176, 137, 53, 0.34);
+}
+
+.season-dot-spark {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 999px;
+  background: rgba(226, 194, 114, 0.62);
+  will-change: transform, opacity;
+  animation: seasonSoftRise ease-in-out infinite;
+}
+
+@keyframes seasonSoftFall {
+  0% { transform: translate3d(0, -10px, 0); opacity: 0; }
+  12% { opacity: var(--p-op, 0.6); }
+  55% { transform: translate3d(var(--p-sway, 16px), 54vh, 0); }
+  90% { opacity: var(--p-op, 0.5); }
+  100% { transform: translate3d(calc(var(--p-sway, 16px) * -0.4), 104vh, 0); opacity: 0; }
+}
+
+@keyframes seasonSoftRise {
+  0% { transform: translate3d(0, 0, 0) scale(0.75); opacity: 0; }
+  18% { opacity: var(--p-op, 0.55); }
+  60% { transform: translate3d(var(--p-sway, 14px), -58vh, 0) scale(1.1); }
+  90% { opacity: var(--p-op, 0.4); }
+  100% { transform: translate3d(calc(var(--p-sway, 14px) * -0.5), -106vh, 0) scale(0.6); opacity: 0; }
 }
 
 @media (max-width: 640px) {
-  .season-banner {
-    padding: 9px 12px;
-    gap: 8px;
+  .season-hero {
+    padding: 13px 14px;
+    padding-right: 36px;
+    gap: 10px;
   }
-  .season-banner-copy {
-    font-size: 12.5px;
+  .season-hero-mark {
+    width: 38px;
+    height: 38px;
   }
-  .season-banner-sub {
+  .season-hero-title {
+    font-size: 16px;
+  }
+  .season-hero-sub {
+    font-size: 11.5px;
+  }
+  .season-hero-countdown {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .season-snow-layer > :nth-child(n+10) {
     display: none;
   }
-  .season-countdown-pill {
-    font-size: 11px;
-    padding: 2px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-snow-layer {
+    display: none !important;
   }
 }
