@@ -309,6 +309,7 @@ export default function WaitingListScreen({
       {!needsSubmission ? (
         <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.55, marginBottom: '18px' }}>
           Our PANS verification team is reviewing your student details, proof document, and photo.
+          Approval usually takes about 24 to 48 hours.
           This page checks automatically every 30 seconds - as soon as you are approved, the full site will unlock automatically.
         </div>
       ) : (
