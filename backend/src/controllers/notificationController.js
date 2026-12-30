@@ -60,13 +60,16 @@ async function sendNotification({
 
     const saved = await notification.save();
 
-    // Fire-and-forget outside-app Web Push notification
-    sendPushToUser(recipient, {
-      title: 'BD-Pharm',
-      body: message || 'You have a new notification.',
-      url: resolveNotificationUrl({ post, material, announcement, type }),
-      tag: `bdpharm-${type || 'notif'}-${post || material || announcement || saved?._id || 'general'}`
-    }).catch(() => {});
+    // Await Web Push with bounded timeout so serverless functions (Vercel/Netlify) do not kill it early
+    const { awaitPushSafely } = require('../services/pushService');
+    await awaitPushSafely(
+      sendPushToUser(recipient, {
+        title: 'BD-Pharm',
+        body: message || 'You have a new notification.',
+        url: resolveNotificationUrl({ post, material, announcement, type }),
+        tag: `bdpharm-${type || 'notif'}-${post || material || announcement || saved?._id || 'general'}`
+      })
+    );
 
     return saved;
   } catch (error) {

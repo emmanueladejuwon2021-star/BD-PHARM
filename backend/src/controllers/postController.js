@@ -211,15 +211,15 @@ async function createPost(req, res, next) {
     // Populate author details for immediate client rendering
     await newPost.populate('author', 'fullName level department verificationStatus role avatar matricNumber privacy');
 
-    // Notify followers outside the app via Web Push (non-blocking)
+    // Notify followers outside the app via Web Push (bounded await for serverless reliability)
     try {
       const Follow = require('../models/Follow');
-      const { sendPushToUsers } = require('../services/pushService');
+      const { sendPushToUsers, awaitPushSafely } = require('../services/pushService');
       const snippet = newPost.content.length > 100
         ? `${newPost.content.slice(0, 97)}...`
         : newPost.content;
-      Follow.find({ following: user._id })
-        .then((follows) => {
+      await awaitPushSafely(
+        Follow.find({ following: user._id }).then((follows) => {
           const followerIds = (follows || [])
             .map((f) => f.follower)
             .filter((fid) => fid && String(fid) !== String(user._id));
@@ -231,7 +231,7 @@ async function createPost(req, res, next) {
             tag: `bdpharm-post-${newPost._id}`
           });
         })
-        .catch(() => {});
+      );
     } catch {
       // Non-blocking
     }

@@ -16,10 +16,17 @@ async function getWebPush() {
   return webpushModulePromise;
 }
 
+function stripEnvQuotes(val) {
+  return String(val || '').trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+
 function getVapidConfig() {
-  const publicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
-  const privateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
-  const subject = (process.env.VAPID_SUBJECT || 'mailto:admin@bdpharm.vercel.app').trim();
+  const publicKey = stripEnvQuotes(process.env.VAPID_PUBLIC_KEY);
+  const privateKey = stripEnvQuotes(process.env.VAPID_PRIVATE_KEY);
+  let subject = stripEnvQuotes(process.env.VAPID_SUBJECT) || 'mailto:admin@bdpharm.vercel.app';
+  if (!subject.startsWith('mailto:') && !subject.startsWith('https://') && subject.includes('@')) {
+    subject = `mailto:${subject}`;
+  }
   return { publicKey, privateKey, subject };
 }
 
@@ -121,14 +128,42 @@ function isSafePushEndpoint(rawUrl) {
  * Gracefully no-ops if VAPID env vars are not configured.
  * Automatically deletes expired (404/410) subscriptions.
  */
+async function awaitPushSafely(promise, timeoutMs = 4000) {
+  if (!promise || typeof promise.then !== 'function') return null;
+  let timer = null;
+  try {
+    return await Promise.race([
+      promise.catch((err) => {
+        console.error('[WebPush] Background dispatch failed:', err?.message || err);
+        return null;
+      }),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function sendPushToUser(userId, payload = {}) {
   try {
-    if (!userId) return { sent: 0, skipped: true };
+    if (!userId) return { sent: 0, total: 0, expired: 0, failed: 0, skipped: true };
     const webpush = await ensureVapidConfigured();
-    if (!webpush) return { sent: 0, skipped: true };
+    if (!webpush) {
+      return {
+        sent: 0,
+        total: 0,
+        expired: 0,
+        failed: 1,
+        skipped: true,
+        lastError: 'Web Push VAPID configuration is missing or invalid.'
+      };
+    }
 
     const subs = await PushSubscription.find({ user: String(userId) });
-    if (!subs || subs.length === 0) return { sent: 0 };
+    if (!subs || subs.length === 0) return { sent: 0, total: 0, expired: 0, failed: 0 };
 
     const body = JSON.stringify({
       title: payload.title || 'BD-Pharm',
@@ -138,10 +173,23 @@ async function sendPushToUser(userId, payload = {}) {
     });
 
     let sent = 0;
+    let expired = 0;
+    let failed = 0;
+    let lastError = null;
+    let lastStatus = null;
+
     await Promise.all(
       subs.map(async (sub) => {
-        if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) return;
-        if (!isSafePushEndpoint(sub.endpoint)) return;
+        if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
+          failed += 1;
+          lastError = 'Stored subscription is missing endpoint or encryption keys.';
+          return;
+        }
+        if (!isSafePushEndpoint(sub.endpoint)) {
+          failed += 1;
+          lastError = 'Stored subscription endpoint was rejected by safety check.';
+          return;
+        }
         try {
           await webpush.sendNotification(
             {
@@ -153,20 +201,24 @@ async function sendPushToUser(userId, payload = {}) {
           );
           sent += 1;
         } catch (err) {
-          const status = err?.statusCode;
+          const status = err?.statusCode || null;
           if (status === 404 || status === 410) {
+            expired += 1;
             await PushSubscription.findByIdAndDelete(sub._id).catch(() => {});
           } else {
-            console.error('[WebPush] Delivery error:', status || 'unknown', err?.message || err);
+            failed += 1;
+            lastStatus = status;
+            lastError = String(err?.body || err?.message || 'Push service rejected request').slice(0, 200);
+            console.error('[WebPush] Delivery error:', status || 'unknown', lastError);
           }
         }
       })
     );
 
-    return { sent };
+    return { sent, total: subs.length, expired, failed, lastError, lastStatus };
   } catch (err) {
     console.error('[WebPush] Failed to dispatch push:', err.message);
-    return { sent: 0, error: err.message };
+    return { sent: 0, total: 0, expired: 0, failed: 1, error: err.message, lastError: err.message };
   }
 }
 
@@ -187,6 +239,7 @@ module.exports = {
   isPushConfigured,
   isSafePushEndpoint,
   getPublicVapidKey,
+  awaitPushSafely,
   sendPushToUser,
   sendPushToUsers
 };

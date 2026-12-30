@@ -107,10 +107,40 @@ async function sendTestPush(req, res, next) {
       url: '/#feed',
       tag: 'bdpharm-test'
     });
-    return res.status(200).json({
-      success: true,
-      sent: result.sent || 0,
-      message: result.sent > 0 ? 'Test notification sent!' : 'No active device subscription found. Enable push first.'
+    if (result.sent > 0) {
+      return res.status(200).json({
+        success: true,
+        sent: result.sent,
+        total: result.total || result.sent,
+        message: 'Test notification sent!'
+      });
+    }
+    if (result.total === 0) {
+      return res.status(200).json({
+        success: true,
+        sent: 0,
+        total: 0,
+        message: 'No active device subscription found. Turn push notifications off and on again.'
+      });
+    }
+    if (result.expired > 0 && result.failed === 0) {
+      return res.status(200).json({
+        success: true,
+        sent: 0,
+        total: result.total,
+        expired: result.expired,
+        message: 'Your saved push subscription expired and was cleared. Turn push notifications on again.'
+      });
+    }
+    return res.status(502).json({
+      success: false,
+      sent: 0,
+      total: result.total || 0,
+      failed: result.failed || 0,
+      lastStatus: result.lastStatus || null,
+      message: result.lastError
+        ? `Push delivery failed (${result.lastStatus || 'error'}): ${result.lastError}`
+        : 'Push delivery failed. Verify VAPID keys on the server and re-enable notifications.'
     });
   } catch (error) {
     next(error);

@@ -443,18 +443,20 @@ async function sendMessage(req, res, next) {
       args: [lastMessageText, lastMessageKind, meId, nowIso, nowIso, String(conv._id)]
     });
 
-    // Send outside-app Web Push notification to recipient
+    // Send outside-app Web Push notification to recipient (bounded await for serverless reliability)
     try {
-      const { sendPushToUser } = require('../services/pushService');
+      const { sendPushToUser, awaitPushSafely } = require('../services/pushService');
       const preview = lastMessageText.length > 110
         ? `${lastMessageText.slice(0, 107)}...`
         : lastMessageText;
-      sendPushToUser(peerId, {
-        title: `New message from ${me.fullName || 'a student'}`,
-        body: preview || 'Open BD-Pharm to view this message.',
-        url: '/#messages',
-        tag: `bdpharm-dm-${conv._id}`
-      }).catch(() => {});
+      await awaitPushSafely(
+        sendPushToUser(peerId, {
+          title: `New message from ${me.fullName || 'a student'}`,
+          body: preview || 'Open BD-Pharm to view this message.',
+          url: '/#messages',
+          tag: `bdpharm-dm-${conv._id}`
+        })
+      );
     } catch {
       // Non-blocking
     }

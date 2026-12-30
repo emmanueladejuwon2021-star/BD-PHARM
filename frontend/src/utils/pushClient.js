@@ -60,16 +60,35 @@ export async function subscribeToPush(token) {
     throw new Error('Push notifications are not configured on the server yet (VAPID keys missing).');
   }
 
-  const existingReg = await navigator.serviceWorker.getRegistration();
+  let existingReg = await navigator.serviceWorker.getRegistration();
   if (!existingReg) {
-    throw new Error('Service worker is not registered yet. Reload the page and try again.');
+    try {
+      existingReg = await navigator.serviceWorker.register('/sw.js');
+    } catch {
+      throw new Error('Service worker could not be registered. Make sure you are on HTTPS and try again.');
+    }
   }
   const reg = existingReg.active ? existingReg : await navigator.serviceWorker.ready;
+  const expectedKey = urlBase64ToUint8Array(cfg.publicKey);
   let subscription = await reg.pushManager.getSubscription();
+  if (subscription) {
+    const existingKeyBuf = subscription.options?.applicationServerKey;
+    let keyMatches = false;
+    if (existingKeyBuf) {
+      const existingBytes = new Uint8Array(existingKeyBuf);
+      keyMatches =
+        existingBytes.length === expectedKey.length &&
+        existingBytes.every((b, idx) => b === expectedKey[idx]);
+    }
+    if (!keyMatches) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+  }
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(cfg.publicKey)
+      applicationServerKey: expectedKey
     });
   }
 
