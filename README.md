@@ -264,7 +264,7 @@ Statuses follow the lifecycle in `BLUEPRINT.md`: `Not Started`, `In Progress`, `
 | Profile, Privacy Controls, Follow/Block/Mute | Tested | Covered by `profile.test.js` and `follow.test.js` |
 | Moderation Reports, Help/Support, Analytics & Admin Console | Tested | Covered by `analyticsSupport.test.js`, `coreOperations.test.js`, `AdminConsole.test.jsx`, `ReportModal.test.jsx` |
 | Security Hardening & Static Safeguards | Tested | Covered by `securityHardening.test.js`, `securityAndEdgeCases.test.js`, `permanentSafeguards.test.js`, and `scripts/check-code.js` |
-| Zero External Font Dependency (System Font Stack) | Tested | External Google Fonts links removed from `frontend/index.html` and `frontend/src/styles/index.css`; pending redeploy to production |
+| Zero External Font Dependency (System Font Stack) | Verified in Production | Live `https://bdpharm.vercel.app/` serves no Google Fonts links; uses native system UI font stack |
 | Public Deployment & Health Check (`bdpharm.vercel.app`) | Verified in Production | Live HTTPS, DNS, `/manifest.webmanifest`, `/sw.js`, and Turso-backed `/api/health` verified HTTP 200 |
 
 ---
