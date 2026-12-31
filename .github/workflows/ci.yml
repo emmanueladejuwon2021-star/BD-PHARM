@@ -33,3 +33,9 @@ jobs:
           NODE_ENV: test
           JWT_SECRET: ci_test_jwt_secret_not_for_production
         run: npm test --workspace=backend --if-present
+
+      - name: Run shared tests
+        run: npm test --workspace=shared --if-present
+
+      - name: Run frontend tests
+        run: npm test --workspace=frontend --if-present

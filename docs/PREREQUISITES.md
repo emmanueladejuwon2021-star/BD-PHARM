@@ -1,42 +1,53 @@
 # Prerequisites and Groundwork
 
-This repository currently contains **foundation documents only**. No application code has been written.
+This document describes the prerequisites required to run, test, and contribute to **BD-Pharm (PharmaLink UNILAG)**.
 
-## What Exists Now
+## Current Repository State
 
-- Complete Product Development Blueprint (`BLUEPRINT.md`) - full text preserved.
-- Agent instructions (`AGENTS.md` and `.agents/RULES.md`).
-- README with product overview and master feature checklist (all Not Started).
-- PRD guidance and this prerequisites file.
+The full application is implemented as an **npm workspaces monorepo** containing:
 
-## What Coding Agents Must Do First
+- **`frontend/`** (`@pharmalink/frontend`) — React 18 + Vite 5 + Vitest/Testing Library PWA client.
+- **`backend/`** (`@pharmalink/backend`) — Express 4 REST API backed by **Turso / libSQL** (`@libsql/client`), tested with Jest + Supertest.
+- **`shared/`** (`@pharmalink/shared`) — Shared constants and validation utilities, tested with `node --test`.
+- **`api/index.js`** and **`netlify/functions/api.js`** — Serverless entrypoints for Vercel and Netlify.
+- **Engineering docs:** `BLUEPRINT.md`, `AGENTS.md`, `.agents/RULES.md`, `DEPLOYMENT.md`, `docs/PRD_GUIDE.md`, and this file.
 
-1. Read all foundation documents listed above.
-2. Begin with **EPIC-001 - Project Foundation and Architecture**.
-3. Establish the MERN structure, environment configuration, linting, testing, and documentation patterns.
-4. Do not skip ahead to product features until the foundation is solid and documented.
+## Local Development Prerequisites
 
-## Expected Outcomes of EPIC-001
+- **Node.js:** `>= 18.0.0` (CI runs Node 22)
+- **npm:** `>= 9.0.0`
+- **Database:** Local SQLite/libSQL works automatically with zero setup (`file:./pharmalink_local.db`). For remote staging/production, create a [Turso](https://turso.tech) database and auth token.
 
-- Clear separation of frontend, backend, shared utilities, configuration, and tests.
-- Environment variables for local, test, staging, and production (secrets never committed).
-- Reusable UI patterns, API conventions, error handling, and validation approach.
-- Health checks, linting, formatting, and reliable build/test commands.
-- README updated so a new developer can install, configure, and run the project.
+## Quick Setup
 
-## Technology
+```bash
+# 1. Install all workspace dependencies
+npm ci
 
-Proposed stack: **MERN** (MongoDB, Express.js, React, Node.js).
+# 2. Configure environment variables (optional for local dev; required for production)
+cp .env.example .env
 
-File storage must support private object storage for verification documents and protected academic files.
+# 3. Run static safeguard checks
+npm run check
+
+# 4. Run all workspace test suites (backend, shared, frontend)
+npm test
+
+# 5. Build frontend for production
+npm run build
+```
+
+## Technology Stack
+
+- **Database:** Turso / libSQL (`@libsql/client`) with automatic idempotent schema creation in `backend/src/config/schema.js` (superseding the initial MongoDB proposal).
+- **Backend:** Express.js on Node.js (`backend/src/app.js`).
+- **Frontend:** React + Vite with a zero-dependency system font stack (no external Google Fonts requests).
+- **File Storage:** Local disk for development; **Cloudinary** or **AWS S3** recommended for persistent production uploads on serverless hosts (`STORAGE_PROVIDER=cloudinary` or `s3`).
+- **Email & Push:** Optional **Resend** (`RESEND_API_KEY`) for transactional emails and **Web Push** (`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`) for browser/device notifications.
 
 ## Important Constraints
 
-- Inspect existing work before changing anything (once code exists).
-- Preserve working features.
-- Follow the Definition of Done and status lifecycle strictly.
-- Update the feature checklist in the README after every meaningful change.
-
-## Next Action for Agents
-
-Start EPIC-001. Create a GitHub issue using the template in the Blueprint. Implement the foundation. Report the result and update documentation.
+- Inspect existing code before making changes and preserve working features.
+- Do not call Mongoose-only methods (`.set()`, `findOneAndDelete()`) on `createTursoModel` models.
+- Never commit secrets or `.env` files.
+- Follow the Definition of Done and status lifecycle in `BLUEPRINT.md` and keep `README.md` current.

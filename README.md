@@ -222,6 +222,53 @@ BD-Pharm has a separate workspace for admins, moderators, and super admins. It c
 
 ---
 
+## Running & Testing Locally
+
+```bash
+# Install dependencies (Node.js >= 18)
+npm ci
+
+# Optional: configure environment variables
+cp .env.example .env
+
+# Run static code & serverless entrypoint checks
+npm run check
+
+# Run all tests (backend, shared, frontend)
+npm test
+
+# Build the frontend for production
+npm run build
+```
+
+For full engineering architecture and deployment steps, see [BLUEPRINT.md](BLUEPRINT.md), [docs/PREREQUISITES.md](docs/PREREQUISITES.md), and [DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
+
+## Feature Status Checklist
+
+Statuses follow the lifecycle in `BLUEPRINT.md`: `Not Started`, `In Progress`, `Implemented`, `Tested`, `Verified in Production`.
+
+| Feature Area | Status | Notes |
+| --- | --- | --- |
+| Student Auth & Verification Queue (200L–600L) | Tested | Covered by `backend/tests/auth.test.js`, `verification.test.js`, and frontend `App.test.jsx` |
+| Feed Posts, Comments, Likes, Reposts, Bookmarks & Views | Tested | Covered by `posts.test.js`, `comments.test.js`, `feedImprovements.test.js`, `FeedImprovements.test.jsx` |
+| Direct Messages (`/api/messages`) | Implemented | Participant-only, mutual block, and `privacy.allowDMs` checks enforced |
+| Materials Vault (free academic resources) | Tested | Covered by `backend/tests/materials.test.js` |
+| Complete Course Handbook (151 courses, 100L–600L) | Tested | Covered by `backend/tests/academic.test.js` |
+| Community Hub (Polls, Ask a Senior / Anonymous Q&A, Class Battle, Reviews, Moments) | Tested | Covered by `backend/tests/engagement.test.js` and `GrandFeatures.test.jsx` |
+| Official PANS Announcements | Implemented | Category, priority, pin, and sender attribution supported |
+| Daily Dose Quizzes, Side Quests & Gamification | Tested | Covered by `quizQuests.test.js` and `gamification.test.js` |
+| Global Search & Student Directory | Implemented | Unified search across discussions, materials, courses, and students |
+| Notifications Inbox & Web Push | Implemented | In-app inbox, mute settings, and service worker push delivery |
+| Profile, Privacy Controls, Follow/Block/Mute | Tested | Covered by `profile.test.js` and `follow.test.js` |
+| Moderation Reports, Help/Support, Analytics & Admin Console | Tested | Covered by `analyticsSupport.test.js`, `coreOperations.test.js`, `AdminConsole.test.jsx`, `ReportModal.test.jsx` |
+| Security Hardening & Static Safeguards | Tested | Covered by `securityHardening.test.js`, `securityAndEdgeCases.test.js`, `permanentSafeguards.test.js`, and `scripts/check-code.js` |
+| Zero External Font Dependency (System Font Stack) | Tested | External Google Fonts links removed from `frontend/index.html` and `frontend/src/styles/index.css`; pending redeploy to production |
+| Public Deployment & Health Check (`bdpharm.vercel.app`) | Verified in Production | Live HTTPS, DNS, `/manifest.webmanifest`, `/sw.js`, and Turso-backed `/api/health` verified HTTP 200 |
+
+---
+
 ## The Team
 
 BD-Pharm is built and led by University of Lagos Pharm. D. students:

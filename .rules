@@ -7,5 +7,5 @@ Key non-negotiables:
 - Server-side authorization and validation.
 - Compact, responsive, accessible UI.
 - Honest status updates in README checklist.
-- No direct messages, no paid materials, UNILAG Pharmacy students only.
+- Direct messages must enforce participant-only access, mutual block checks, and `privacy.allowDMs`. No paid materials; UNILAG Pharmacy students only.
 - Preserve existing work and inspect before changing.
