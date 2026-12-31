@@ -23,6 +23,7 @@ import AuthModal from './components/AuthModal';
 import FeedSection from './components/FeedSection';
 import LegalModal from './components/LegalModal';
 import WaitingListScreen from './components/WaitingListScreen';
+import PublicPreviewTeaser from './components/PublicPreviewTeaser';
 import AdminAccessModal from './components/AdminAccessModal';
 import { SkeletonList } from './components/ui/StatePrimitives';
 import { fetchUnreadCount } from './api/notifications';
@@ -960,6 +961,7 @@ export default function App() {
                 restricted strictly to verified 200L–600L Pharmacy students at the University of Lagos.
               </div>
               <AuthModal onAuthSuccess={handleAuthSuccess} />
+              <PublicPreviewTeaser context="landing" />
             </>
           ) : isLockedUnverified ? (
             <WaitingListScreen

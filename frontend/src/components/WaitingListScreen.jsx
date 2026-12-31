@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { parseJsonResponse } from '../api/http';
 import { processProofDocumentFile, processStudentPhotoFile } from '../utils/fileUpload';
+import PublicPreviewTeaser from './PublicPreviewTeaser';
 
 const DOC_TYPE_OPTIONS = [
   'Faculty ID Card',
@@ -214,6 +215,7 @@ export default function WaitingListScreen({
   }
 
   return (
+    <>
     <div
       className="card"
       data-testid="waiting-list-screen"
@@ -487,5 +489,7 @@ export default function WaitingListScreen({
         </button>
       </div>
     </div>
+    <PublicPreviewTeaser context="waiting" />
+    </>
   );
 }
