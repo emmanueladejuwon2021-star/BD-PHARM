@@ -1415,92 +1415,84 @@ export default function App() {
 
       {/* Footer */}
       <footer className="app-footer">
-        BD-Pharm &copy; {new Date().getFullYear()} Faculty of Pharmacy, University of Lagos. All rights reserved.
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setLegalTab('about')}
-          data-testid="open-about-faculty-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-        >
-          About Faculty
-        </button>
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setLegalTab('team')}
-          data-testid="open-tech-team-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-        >
-          Tech Team
-        </button>
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setLegalTab('guidelines')}
-          data-testid="open-guidelines-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-        >
-          Guidelines
-        </button>
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setLegalTab('privacy')}
-          data-testid="open-privacy-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-        >
-          Privacy
-        </button>
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setLegalTab('terms')}
-          data-testid="open-terms-btn"
-          style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary-text)', font: 'inherit', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-        >
-          Terms
-        </button>
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setIsSupportOpen(true)}
-          data-testid="open-support-btn"
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--primary-text)',
-            cursor: 'pointer',
-            padding: 0,
-            font: 'inherit',
-            fontWeight: 600,
-            textDecoration: 'underline'
-          }}
-        >
-          Help & Support
-        </button>
-        {' · '}
-        {systemStatus?.maintenanceMode ? (
-          <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-maintenance">
-            <span className="indicator-dot"></span>
-            Maintenance mode
-          </span>
-        ) : systemStatus?.postingFreeze || systemStatus?.uploadsFreeze || systemStatus?.signupsFreeze ? (
-          <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-limited">
-            <span className="indicator-dot"></span>
-            Some features paused
-          </span>
-        ) : health.status === 'online' ? (
-          <span className="status-pill online footer-status" data-testid="api-status-online">
-            <span className="indicator-dot"></span>
-            All systems online
-          </span>
-        ) : (
-          <span className="status-pill offline footer-status" data-testid="api-status-offline">
-            <span className="indicator-dot"></span>
-            {health.loading ? 'Checking status...' : 'Connection interrupted'}
-          </span>
-        )}
+        <div className="app-footer-inner">
+          <div className="app-footer-meta">
+            <span className="app-footer-brand">
+              BD-Pharm &copy; {new Date().getFullYear()} · Independent UNILAG Pharm. D. student project
+            </span>
+            {systemStatus?.maintenanceMode ? (
+              <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-maintenance">
+                <span className="indicator-dot"></span>
+                Maintenance mode
+              </span>
+            ) : systemStatus?.postingFreeze || systemStatus?.uploadsFreeze || systemStatus?.signupsFreeze ? (
+              <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-limited">
+                <span className="indicator-dot"></span>
+                Some features paused
+              </span>
+            ) : health.status === 'online' ? (
+              <span className="status-pill online footer-status" data-testid="api-status-online">
+                <span className="indicator-dot"></span>
+                All systems online
+              </span>
+            ) : (
+              <span className="status-pill offline footer-status" data-testid="api-status-offline">
+                <span className="indicator-dot"></span>
+                {health.loading ? 'Checking status...' : 'Connection interrupted'}
+              </span>
+            )}
+          </div>
+          <nav className="app-footer-links" aria-label="Footer">
+            <button
+              type="button"
+              className="app-footer-link"
+              onClick={() => setLegalTab('about')}
+              data-testid="open-about-faculty-btn"
+            >
+              About Faculty
+            </button>
+            <button
+              type="button"
+              className="app-footer-link"
+              onClick={() => setLegalTab('team')}
+              data-testid="open-tech-team-btn"
+            >
+              Tech Team
+            </button>
+            <button
+              type="button"
+              className="app-footer-link"
+              onClick={() => setLegalTab('guidelines')}
+              data-testid="open-guidelines-btn"
+            >
+              Guidelines
+            </button>
+            <button
+              type="button"
+              className="app-footer-link"
+              onClick={() => setLegalTab('privacy')}
+              data-testid="open-privacy-btn"
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              className="app-footer-link"
+              onClick={() => setLegalTab('terms')}
+              data-testid="open-terms-btn"
+            >
+              Terms
+            </button>
+            <button
+              type="button"
+              className="app-footer-link"
+              onClick={() => setIsSupportOpen(true)}
+              data-testid="open-support-btn"
+            >
+              Help &amp; Support
+            </button>
+          </nav>
+        </div>
       </footer>
       <LegalModal
         isOpen={Boolean(legalTab)}

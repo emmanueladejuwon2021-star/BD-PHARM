@@ -12,7 +12,8 @@ import {
   Crown,
   Send,
   AlertCircle,
-  Loader2
+  Loader2,
+  ChevronDown
 } from 'lucide-react';
 import {
   fetchPolls,
@@ -33,13 +34,18 @@ import {
   deleteMoment
 } from '../api/engagement';
 
-const TABS = [
-  { id: 'polls', label: 'Polls', icon: BarChart3 },
-  { id: 'qa', label: 'Ask a Senior', icon: MessageCircleQuestion },
-  { id: 'battle', label: 'Class Battle', icon: Trophy },
-  { id: 'reviews', label: 'Reviews', icon: Star },
-  { id: 'moments', label: 'Moments', icon: Camera }
+const CORE_TABS = [
+  { id: 'polls', label: 'Polls', icon: BarChart3, description: 'Quick faculty votes and pulse checks' },
+  { id: 'qa', label: 'Ask a Senior', icon: MessageCircleQuestion, description: 'Named or anonymous advice from seniors' },
+  { id: 'battle', label: 'Class Battle', icon: Trophy, description: 'Monthly 200L–600L points scoreboard' }
 ];
+
+const EXTRA_TABS = [
+  { id: 'reviews', label: 'Reviews', icon: Star, description: 'Tips on SIWES, hostels, food & study spots' },
+  { id: 'moments', label: 'Moments', icon: Camera, description: 'Lab days, PANS events & campus snapshots' }
+];
+
+const ALL_TABS = [...CORE_TABS, ...EXTRA_TABS];
 
 const REVIEW_CATS = ['All', 'SIWES', 'Hostel', 'Food Spot', 'Reading Room', 'Lab / Clinic', 'Other'];
 const MOMENT_TAGS = ['All', 'PANS Event', 'Lab Day', 'White Coat', 'Pharmacy Week', 'Study Squad', 'Campus Life'];
@@ -65,6 +71,9 @@ function formatShortTime(val) {
 
 export default function CommunityHub({ user, token, initialTab = 'polls' }) {
   const [tab, setTab] = useState(initialTab);
+  const [showMoreSpaces, setShowMoreSpaces] = useState(() =>
+    EXTRA_TABS.some((t) => t.id === initialTab)
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
@@ -374,15 +383,18 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
       ? 'Share'
       : null;
 
+  const activeTabMeta = ALL_TABS.find((t) => t.id === tab) || CORE_TABS[0];
+  const isExtraTabActive = EXTRA_TABS.some((t) => t.id === tab);
+
   return (
     <div className="hub-shell" data-testid="community-hub">
-      {/* Compact Header */}
+      {/* Compact Curated Header */}
       <div className="card" style={{ padding: '14px 16px', marginBottom: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
           <div style={{ minWidth: 0 }}>
             <h2 className="card-title" style={{ margin: 0, fontSize: '1.12rem' }}>Community Hub</h2>
             <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              Polls, senior advice, class battles, reviews &amp; moments
+              {activeTabMeta.description}
             </p>
           </div>
           {ctaLabel && (
@@ -402,9 +414,9 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
           )}
         </div>
 
-        {/* Swipeable iOS Segmented Tabs */}
-        <div className="hub-tabs-bar" role="tablist" aria-label="Community Hub sections">
-          {TABS.map(({ id, label, icon: Icon }) => (
+        {/* Core 3 spaces fit cleanly on one row without horizontal scrolling */}
+        <div className="hub-tabs-bar" role="tablist" aria-label="Core Community Hub spaces">
+          {CORE_TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -421,7 +433,52 @@ export default function CommunityHub({ user, token, initialTab = 'polls' }) {
               <span>{label}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className={`hub-tab-btn hub-tab-more ${isExtraTabActive ? 'active' : ''}`}
+            aria-expanded={showMoreSpaces}
+            aria-controls="hub-extra-spaces"
+            onClick={() => setShowMoreSpaces((prev) => !prev)}
+            data-testid="hub-tab-more"
+          >
+            <span>{isExtraTabActive ? activeTabMeta.label : 'More'}</span>
+            <ChevronDown
+              size={13}
+              style={{
+                transform: showMoreSpaces ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.18s ease'
+              }}
+            />
+          </button>
         </div>
+
+        {showMoreSpaces && (
+          <div
+            id="hub-extra-spaces"
+            className="hub-extra-bar"
+            role="tablist"
+            aria-label="Campus life spaces"
+          >
+            <span className="hub-extra-label">Campus life</span>
+            {EXTRA_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                className={`hub-extra-pill ${tab === id ? 'active' : ''}`}
+                onClick={() => {
+                  setError('');
+                  setTab(id);
+                }}
+                data-testid={`hub-tab-${id}`}
+              >
+                <Icon size={12} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
