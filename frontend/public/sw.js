@@ -73,7 +73,27 @@ self.addEventListener('push', (event) => {
     }
   };
 
-  event.waitUntil(self.registration.showNotification(payload.title || 'BD-Pharm', options));
+  const notifyClients = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && typeof client.postMessage === 'function') {
+          client.postMessage({
+            type: 'BDPHARM_PUSH_SYNC',
+            url: payload.url || '/#feed',
+            tag: payload.tag || 'bdpharm-general'
+          });
+        }
+      }
+    })
+    .catch(() => {});
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title || 'BD-Pharm', options),
+      notifyClients
+    ])
+  );
 });
 
 // Clicking a notification focuses an open BD-Pharm tab/window and navigates to the target URL

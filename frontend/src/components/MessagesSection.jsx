@@ -145,22 +145,35 @@ export default function MessagesSection({
   }, [activeConvId]);
 
   const loadMessages = useCallback(async (convId, { silent = false } = {}) => {
-    if (!token || !convId) return;
+    if (!token || !convId) return false;
     if (!silent) setLoadingMsgs(true);
     try {
       const data = await fetchChatMessages(convId, { token });
-      if (String(convId) !== String(activeConvIdRef.current)) return;
-      setMessages(data.messages || []);
+      if (String(convId) !== String(activeConvIdRef.current)) return false;
+      const nextMsgs = data.messages || [];
+      setMessages(nextMsgs);
       if (data.peer) setActivePeer(data.peer);
-      setPeerTyping(Boolean(data.peerTyping));
+      const nextTyping = Boolean(data.peerTyping);
+      setPeerTyping(nextTyping);
       if (data.wallpaper) setWallpaper(data.wallpaper);
+      const lastMsg = nextMsgs[nextMsgs.length - 1];
+      const sig = `${convId}:${nextMsgs.length}:${lastMsg?._id || ''}:${lastMsg?.updatedAt || ''}:${nextTyping ? 1 : 0}`;
+      const changed = sig !== lastMsgSigRef.current;
+      lastMsgSigRef.current = sig;
+      return changed;
     } catch (err) {
-      if (String(convId) !== String(activeConvIdRef.current)) return;
+      if (String(convId) !== String(activeConvIdRef.current)) return false;
       if (!silent) setError(err.message || 'Failed to load messages.');
+      return false;
     } finally {
       if (!silent && String(convId) === String(activeConvIdRef.current)) setLoadingMsgs(false);
     }
   }, [token]);
+
+  const lastMsgSigRef = useRef('');
+  const syncInFlightRef = useRef(false);
+  const idleStepsRef = useRef(0);
+  const syncTimerRef = useRef(null);
 
   useEffect(() => {
     loadConversations();
@@ -192,15 +205,112 @@ export default function MessagesSection({
     };
   }, [initialPeer, token]);
 
-  // Poll active conversation & inbox smoothly every 5s when tab is visible
+  // Event-driven adaptive sync (replaces blind 5s setInterval to save battery & data):
+  // - Skips requests when tab is hidden or browser is offline
+  // - Never overlaps slow in-flight requests
+  // - Backs off progressively while idle (thread: 6s -> 12s -> 24s -> 45s; inbox: 12s -> 24s -> 45s)
+  // - Wakes immediately on tab visibility, window focus, reconnect, or incoming Web Push
   useEffect(() => {
-    if (!token) return;
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      loadConversations({ silent: true });
-      if (activeConvId) loadMessages(activeConvId, { silent: true });
-    }, 5000);
-    return () => clearInterval(timer);
+    if (!token) return undefined;
+    let cancelled = false;
+    idleStepsRef.current = 0;
+
+    const clearTimer = () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
+
+    const getNextDelay = () => {
+      const delays = activeConvId ? [6000, 12000, 24000, 45000] : [12000, 24000, 45000];
+      return delays[Math.min(idleStepsRef.current, delays.length - 1)];
+    };
+
+    const isEligible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      return true;
+    };
+
+    const scheduleNext = () => {
+      clearTimer();
+      if (cancelled || !isEligible()) return;
+      syncTimerRef.current = setTimeout(runSync, getNextDelay());
+    };
+
+    const runSync = async () => {
+      clearTimer();
+      if (cancelled || !isEligible() || syncInFlightRef.current) {
+        scheduleNext();
+        return;
+      }
+      syncInFlightRef.current = true;
+      try {
+        const currentConvId = activeConvIdRef.current;
+        const results = await Promise.all([
+          loadConversations({ silent: true }),
+          currentConvId ? loadMessages(currentConvId, { silent: true }) : Promise.resolve(false)
+        ]);
+        const hadActivity = Boolean(results[1]);
+        idleStepsRef.current = hadActivity ? 0 : idleStepsRef.current + 1;
+      } finally {
+        syncInFlightRef.current = false;
+        scheduleNext();
+      }
+    };
+
+    const wakeUp = () => {
+      if (cancelled || !isEligible()) return;
+      idleStepsRef.current = 0;
+      runSync();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        clearTimer();
+      } else {
+        wakeUp();
+      }
+    };
+
+    const onOffline = () => clearTimer();
+
+    const onSwMessage = (event) => {
+      if (event.data?.type === 'BDPHARM_PUSH_SYNC') {
+        wakeUp();
+      }
+    };
+
+    scheduleNext();
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', wakeUp);
+      window.addEventListener('online', wakeUp);
+      window.addEventListener('offline', onOffline);
+    }
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.addEventListener) {
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+    }
+
+    return () => {
+      cancelled = true;
+      clearTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', wakeUp);
+        window.removeEventListener('online', wakeUp);
+        window.removeEventListener('offline', onOffline);
+      }
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.removeEventListener) {
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      }
+    };
   }, [token, activeConvId, loadConversations, loadMessages]);
 
   useEffect(() => {
