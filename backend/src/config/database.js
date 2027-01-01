@@ -30,6 +30,7 @@ async function connectDatabase(uri) {
   const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL);
   try {
     const db = getTursoClient(uri);
+    await applyLocalSqlitePragmas(db, uri || getDefaultUrl());
     await initializeTursoSchema(db);
     await db.execute('SELECT 1');
     connected = true;
@@ -44,6 +45,7 @@ async function connectDatabase(uri) {
       await closeTursoClient();
       const fallbackUrl = `file:${path.resolve(process.cwd(), 'pharmalink_local.db')}`;
       const db = getTursoClient(fallbackUrl);
+      await applyLocalSqlitePragmas(db, fallbackUrl);
       await initializeTursoSchema(db);
       await db.execute('SELECT 1');
       connected = true;
@@ -53,6 +55,23 @@ async function connectDatabase(uri) {
     connected = false;
     console.error('Database connection failed:', sanitizeErrorMessage(err.message));
     throw err;
+  }
+}
+
+/**
+ * Enable WAL mode and a busy timeout for local SQLite files to reduce SQLITE_BUSY
+ * lock errors under concurrent access (dev, tests, or local fallback).
+ * No-op for remote Turso or in-memory databases.
+ */
+async function applyLocalSqlitePragmas(db, url) {
+  const target = String(url || '');
+  if (!target.startsWith('file:') || target === ':memory:') return;
+  try {
+    await db.execute('PRAGMA journal_mode = WAL');
+    await db.execute('PRAGMA busy_timeout = 5000');
+    await db.execute('PRAGMA synchronous = NORMAL');
+  } catch {
+    // Non-fatal: some libsql builds or restricted environments may ignore PRAGMA
   }
 }
 
