@@ -882,7 +882,7 @@ describe('Frontend Shell & Authentication Flows (EPIC-002)', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('api-status-online')).toBeInTheDocument();
-      expect(screen.getByText('BD-Pharm')).toBeInTheDocument();
+      expect(screen.getAllByText('BD-Pharm').length).toBeGreaterThanOrEqual(1);
     });
   });
 

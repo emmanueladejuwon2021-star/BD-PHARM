@@ -1416,82 +1416,111 @@ export default function App() {
       {/* Footer */}
       <footer className="app-footer">
         <div className="app-footer-inner">
-          <div className="app-footer-meta">
-            <span className="app-footer-brand">
-              BD-Pharm &copy; {new Date().getFullYear()} · Independent UNILAG Pharm. D. student project
-            </span>
-            {systemStatus?.maintenanceMode ? (
-              <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-maintenance">
-                <span className="indicator-dot"></span>
-                Maintenance mode
-              </span>
-            ) : systemStatus?.postingFreeze || systemStatus?.uploadsFreeze || systemStatus?.signupsFreeze ? (
-              <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-limited">
-                <span className="indicator-dot"></span>
-                Some features paused
-              </span>
-            ) : health.status === 'online' ? (
-              <span className="status-pill online footer-status" data-testid="api-status-online">
-                <span className="indicator-dot"></span>
-                All systems online
-              </span>
-            ) : (
-              <span className="status-pill offline footer-status" data-testid="api-status-offline">
-                <span className="indicator-dot"></span>
-                {health.loading ? 'Checking status...' : 'Connection interrupted'}
-              </span>
-            )}
+          <div className="app-footer-top">
+            <div className="app-footer-brand-col">
+              <div className="app-footer-logo">
+                <span className="app-footer-mark" aria-hidden="true">PANS</span>
+                <span className="app-footer-name">BD-Pharm</span>
+              </div>
+              <p className="app-footer-tagline">
+                Private study hub and community for verified UNILAG Pharm. D. students (200L–600L).
+              </p>
+              <div className="app-footer-status-wrap">
+                {systemStatus?.maintenanceMode ? (
+                  <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-maintenance">
+                    <span className="indicator-dot"></span>
+                    Maintenance mode
+                  </span>
+                ) : systemStatus?.postingFreeze || systemStatus?.uploadsFreeze || systemStatus?.signupsFreeze ? (
+                  <span className="status-pill footer-status" style={{ background: 'var(--warn-bg)', color: 'var(--warn-text)' }} data-testid="status-limited">
+                    <span className="indicator-dot"></span>
+                    Some features paused
+                  </span>
+                ) : health.status === 'online' ? (
+                  <span className="status-pill online footer-status" data-testid="api-status-online">
+                    <span className="indicator-dot"></span>
+                    All systems online
+                  </span>
+                ) : (
+                  <span className="status-pill offline footer-status" data-testid="api-status-offline">
+                    <span className="indicator-dot"></span>
+                    {health.loading ? 'Checking status...' : 'Connection interrupted'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <nav className="app-footer-nav" aria-label="Footer navigation">
+              <div className="app-footer-group">
+                <h2 className="app-footer-heading">Community</h2>
+                <button
+                  type="button"
+                  className="app-footer-link"
+                  onClick={() => setLegalTab('about')}
+                  data-testid="open-about-faculty-btn"
+                >
+                  About Faculty
+                </button>
+                <button
+                  type="button"
+                  className="app-footer-link"
+                  onClick={() => setLegalTab('team')}
+                  data-testid="open-tech-team-btn"
+                >
+                  Tech Team
+                </button>
+                <button
+                  type="button"
+                  className="app-footer-link"
+                  onClick={() => setIsSupportOpen(true)}
+                  data-testid="open-support-btn"
+                >
+                  Help &amp; Support
+                </button>
+              </div>
+
+              <div className="app-footer-group">
+                <h2 className="app-footer-heading">Legal</h2>
+                <button
+                  type="button"
+                  className="app-footer-link"
+                  onClick={() => setLegalTab('guidelines')}
+                  data-testid="open-guidelines-btn"
+                >
+                  Guidelines
+                </button>
+                <button
+                  type="button"
+                  className="app-footer-link"
+                  onClick={() => setLegalTab('privacy')}
+                  data-testid="open-privacy-btn"
+                >
+                  Privacy
+                </button>
+                <button
+                  type="button"
+                  className="app-footer-link"
+                  onClick={() => setLegalTab('terms')}
+                  data-testid="open-terms-btn"
+                >
+                  Terms
+                </button>
+              </div>
+            </nav>
           </div>
-          <nav className="app-footer-links" aria-label="Footer">
+
+          <div className="app-footer-bottom">
+            <p className="app-footer-legal">
+              &copy; {new Date().getFullYear()} BD-Pharm. Independent student project &mdash; not officially endorsed by UNILAG.
+            </p>
             <button
               type="button"
-              className="app-footer-link"
-              onClick={() => setLegalTab('about')}
-              data-testid="open-about-faculty-btn"
+              className="app-footer-top-btn"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             >
-              About Faculty
+              Back to top &uarr;
             </button>
-            <button
-              type="button"
-              className="app-footer-link"
-              onClick={() => setLegalTab('team')}
-              data-testid="open-tech-team-btn"
-            >
-              Tech Team
-            </button>
-            <button
-              type="button"
-              className="app-footer-link"
-              onClick={() => setLegalTab('guidelines')}
-              data-testid="open-guidelines-btn"
-            >
-              Guidelines
-            </button>
-            <button
-              type="button"
-              className="app-footer-link"
-              onClick={() => setLegalTab('privacy')}
-              data-testid="open-privacy-btn"
-            >
-              Privacy
-            </button>
-            <button
-              type="button"
-              className="app-footer-link"
-              onClick={() => setLegalTab('terms')}
-              data-testid="open-terms-btn"
-            >
-              Terms
-            </button>
-            <button
-              type="button"
-              className="app-footer-link"
-              onClick={() => setIsSupportOpen(true)}
-              data-testid="open-support-btn"
-            >
-              Help &amp; Support
-            </button>
-          </nav>
+          </div>
         </div>
       </footer>
       <LegalModal
